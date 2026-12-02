@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/syncpack/dist/schema.json",
+  "semverGroups": [
+    {
+      "label": "Pin the better-auth cli to the exact better-auth version",
+      "range": "",
+      "dependencies": ["auth"],
+      "packages": ["@ormod/auth"]
+    },
+    {
+      "label": "Use caret ranges for all dependencies",
+      "range": "^",
+      "dependencies": ["**"],
+      "packages": ["**"]
+    }
+  ]
+}
