@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE / tools
+.idea/
+
+# Working docs (scratch space)
+docs/
+
+# Build output
+dist/
+coverage/
+
+# Secrets
+*.pem
+*.key
+
+# Turbo
+.turbo
+
+compose.override.yaml
+
+# Paraglide output
+apps/web/src/paraglide/
+apps/web/project.inlang/cache/

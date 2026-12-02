@@ -1,0 +1,42 @@
+{
+  "name": "ormod-rcon",
+  "version": "0.1.0",
+  "description": "Self-hosted RCON dashboard for ORMOD: Directive dedicated servers.",
+  "license": "Elastic-2.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=24.0.0",
+    "pnpm": ">=12.11.0"
+  },
+  "scripts": {
+    "dev": "dotenvx run -e NODE_ENV=development --ignore MISSING_ENV_FILE -- turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "vitest run",
+    "test:integration": "dotenvx run -e RUN_DB_TESTS=1 -- vitest run",
+    "db:generate": "pnpm --filter @ormod/database db:generate",
+    "db:seed": "pnpm --filter @ormod/database db:seed",
+    "db:check": "pnpm --filter @ormod/database db:check",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "deps:check": "syncpack lint",
+    "deps:fix": "syncpack fix"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@dotenvx/dotenvx": "^2.38.2",
+    "@ormod/config": "workspace:*",
+    "@types/node": "^24.0.0",
+    "syncpack": "^15.4.0",
+    "tsx": "^4.23.15",
+    "turbo": "^2.11.13",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

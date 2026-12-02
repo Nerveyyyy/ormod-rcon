@@ -1,0 +1,25 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+injectWorkspacePackages: true
+dedupeInjectedDeps: true
+syncInjectedDepsAfterScripts:
+  - build
+
+# minutes; setting it explicitly also turns on minimumReleaseAgeStrict
+minimumReleaseAge: 1440
+
+strictDepBuilds: true
+allowBuilds:
+  "@scarf/scarf": false
+  esbuild: true
+  cpu-features: false
+  protobufjs: false
+  ssh2: false
+
+permissions:
+  "@tanstack/react-router":
+    skills: false
+  "@tanstack/router-plugin":
+    skills: false

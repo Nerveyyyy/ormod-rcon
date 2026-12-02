@@ -1,0 +1,48 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "extends": ["@ormod/config/biome/base.json"],
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "ignoreUnknown": true,
+    "includes": [
+      "**",
+      "!**/routeTree.gen.ts",
+      "!**/*.css",
+      "!**/*.svg",
+      "!**/migrations"
+    ]
+  },
+  "overrides": [
+    {
+      "includes": [
+        "apps/api/src/types.ts",
+        "apps/api/src/lib/errors.ts",
+        "apps/api/src/routes/**/schemas.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "fastify": "The schemas are shared with the web, keep it free of Fastify."
+                },
+                "patterns": [
+                  {
+                    "group": ["**/plugins/**", "**/app.js"],
+                    "message": "The schemas are shared with the web, keep it free of Fastify."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
