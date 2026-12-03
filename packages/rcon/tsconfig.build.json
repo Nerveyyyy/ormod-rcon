@@ -1,0 +1,10 @@
+{
+  "extends": "@ormod/config/typescript/build.json",
+  "compilerOptions": {
+    "lib": ["ES2024"],
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "declaration": true
+  },
+  "include": ["src"]
+}

@@ -1,0 +1,7 @@
+{
+  "extends": "@ormod/config/typescript/base.json",
+  "compilerOptions": {
+    "lib": ["ES2024"]
+  },
+  "include": ["src", "test"]
+}

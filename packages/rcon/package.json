@@ -1,0 +1,52 @@
+{
+  "name": "ormod-rcon",
+  "version": "0.1.0",
+  "description": "Lightweight WebSocket RCON client for Ormod: Directive game servers.",
+  "license": "MIT",
+  "author": "Nerveyyyy",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Nerveyyyy/ormod-rcon.git",
+    "directory": "packages/rcon"
+  },
+  "homepage": "https://github.com/Nerveyyyy/ormod-rcon/tree/main/packages/rcon#readme",
+  "bugs": {
+    "url": "https://github.com/Nerveyyyy/ormod-rcon/issues"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "biome check .",
+    "prepublishOnly": "pnpm run build"
+  },
+  "keywords": [
+    "rcon",
+    "ormod",
+    "websocket",
+    "game-server"
+  ],
+  "dependencies": {
+    "uuidv7": "^1.2.1"
+  },
+  "devDependencies": {
+    "@ormod/config": "workspace:*",
+    "@types/ws": "^8.18.2",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.1"
+  }
+}
