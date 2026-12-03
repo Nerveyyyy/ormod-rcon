@@ -1,0 +1,32 @@
+{
+  "name": "@ormod/redis",
+  "version": "0.0.1",
+  "description": "Shared ioredis client factory for ormod-rcon.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "@ormod/source": "./src/index.ts",
+      "types": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "biome check ."
+  },
+  "dependencies": {
+    "ioredis": "^5.11.1"
+  },
+  "devDependencies": {
+    "@ormod/config": "workspace:*"
+  }
+}
