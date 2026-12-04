@@ -1,0 +1,181 @@
+import { uuidv7 } from 'uuidv7'
+import { betterAuth } from 'better-auth'
+import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { jwt, organization, twoFactor } from 'better-auth/plugins'
+import { mcp } from '@better-auth/mcp'
+import { passkey } from '@better-auth/passkey'
+import { redisStorage } from '@better-auth/redis-storage'
+import type { BetterAuthOptions } from 'better-auth'
+import type { DbClient } from '@ormod/database'
+import type { Redis } from '@ormod/redis'
+import { afterHook, beforeHook } from './hooks.js'
+import { ac, findMembership, roles } from './permissions.js'
+
+export interface CreateAuthOptions {
+  db: DbClient
+  secret: string
+  logger?: BetterAuthOptions['logger']
+  baseURL: string
+  trustedOrigins: string[]
+  redisClient: Redis
+  // the MCP server's URL; MCP stays off without it
+  mcpResource?: string
+}
+
+const secure = process.env.NODE_ENV !== 'development'
+
+export const authBaseOptions = {
+  appName: 'ormod-rcon',
+  emailAndPassword: {
+    enabled: true,
+    disableSignUp: true,
+  },
+  user: {
+    additionalFields: {
+      mustChangePassword: {
+        type: 'boolean',
+        required: false,
+        defaultValue: false,
+        input: false,
+      },
+    },
+    // this only applies to unverified users, and no mail ever verifies one
+    changeEmail: { enabled: true, updateEmailWithoutVerification: true },
+  },
+  hooks: {
+    before: beforeHook,
+    after: afterHook,
+  },
+  // There is one community and sign-up is closed, so organization lifecycle
+  // and invitation paths stay off, as do the email flows (the app sends no
+  // mail) and social account linking (no providers).
+  disabledPaths: [
+    '/organization/create',
+    '/organization/delete',
+    '/organization/set-active',
+    '/organization/get-organization',
+    '/organization/get-full-organization',
+    '/organization/list',
+    '/organization/invite-member',
+    '/organization/cancel-invitation',
+    '/organization/accept-invitation',
+    '/organization/get-invitation',
+    '/organization/reject-invitation',
+    '/organization/list-invitations',
+    '/organization/get-active-member',
+    '/organization/check-slug',
+    '/organization/leave',
+    '/organization/list-user-invitations',
+    '/organization/has-permission',
+    // a session JWT is no MCP token, so nothing needs one
+    '/token',
+    '/request-password-reset',
+    '/reset-password',
+    '/send-verification-email',
+    '/verify-email',
+    '/link-social',
+    '/list-accounts',
+    '/unlink-account',
+  ],
+  session: {
+    expiresIn: 60 * 60 * 24 * 30,
+    updateAge: 60 * 60 * 24,
+    // the OAuth provider refuses to start without sessions in the database
+    storeSessionInDatabase: true,
+  },
+  rateLimit: {
+    enabled: secure,
+    storage: 'secondary-storage',
+    window: 60,
+    max: 100,
+  },
+  advanced: {
+    cookiePrefix: 'ormod',
+    useSecureCookies: secure,
+    database: {
+      generateId: () => {
+        return uuidv7()
+      },
+    },
+  },
+} satisfies Partial<BetterAuthOptions>
+
+export const createAuth = (opts: CreateAuthOptions) => {
+  return betterAuth({
+    ...authBaseOptions,
+    database: drizzleAdapter(opts.db, { provider: 'pg' }),
+    secret: opts.secret,
+    logger: opts.logger,
+    baseURL: opts.baseURL,
+    trustedOrigins: opts.trustedOrigins,
+    secondaryStorage: redisStorage({
+      client: opts.redisClient,
+      keyPrefix: 'better-auth:',
+    }),
+    databaseHooks: {
+      session: {
+        create: {
+          before: async (session) => {
+            const membership = await findMembership(opts.db, session.userId)
+            return {
+              data: {
+                ...session,
+                activeOrganizationId: membership?.organizationId ?? null,
+              },
+            }
+          },
+        },
+      },
+    },
+    // inline, so the plugin types reach the session type
+    plugins: [
+      organization({
+        ac,
+        roles,
+        allowUserToCreateOrganization: false,
+      }),
+      twoFactor(),
+      passkey({ rpName: 'ORMOD RCON' }),
+      ...(opts.mcpResource
+        ? [
+            jwt({ disableSettingJwtHeader: true }),
+            mcp({
+              resource: opts.mcpResource,
+              loginPage: '/login',
+              consentPage: '/oauth/consent',
+              // clients register themselves; only the user's consent gets
+              // one a token
+              allowDynamicClientRegistration: true,
+              allowUnauthenticatedClientRegistration: true,
+              clientRegistrationDefaultApplicationType: 'infer',
+              // a forced password change comes before any client gets a code
+              postLogin: {
+                page: '/login',
+                consentReferenceId: () => {
+                  return undefined
+                },
+                shouldRedirect: ({ user }) => {
+                  return user.mustChangePassword === true
+                },
+              },
+            }),
+          ]
+        : []),
+    ],
+  })
+}
+
+export type Auth = ReturnType<typeof createAuth>
+
+const authConfig = () => {
+  return createAuth({
+    db: {} as never,
+    secret: 'cli-generate-only',
+    baseURL: 'http://localhost',
+    trustedOrigins: [],
+    redisClient: {} as never,
+    mcpResource: 'http://localhost/mcp',
+  })
+}
+
+export default authConfig
