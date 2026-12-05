@@ -1,0 +1,55 @@
+import { type Auth, type CreateAuthOptions, createAuth } from '@ormod/auth'
+import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify'
+import fp from 'fastify-plugin'
+import { withoutParams } from '../../lib/logger.js'
+
+type AuthLogger = NonNullable<CreateAuthOptions['logger']>
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    auth: Auth
+  }
+}
+
+// pino's err serializer cleans errors, so they go out as `err`
+export const authLogger = (log: FastifyBaseLogger): AuthLogger => {
+  return {
+    disableColors: true,
+    log: (level, message, ...args) => {
+      const err = args.find((arg) => {
+        return arg instanceof Error
+      })
+      const rest = args.filter((arg) => {
+        return arg !== err
+      })
+      // better-auth logs some query errors as a bare message string
+      log[level](
+        { err, args: rest.length > 0 ? rest : undefined },
+        withoutParams(message, false) as string
+      )
+    },
+  }
+}
+
+export const mcpResource = (publicUrl: string): string => {
+  return new URL('/mcp', publicUrl).href
+}
+
+const authPlugin: FastifyPluginAsync = async (fastify) => {
+  const { MCP_ENABLED, PUBLIC_URL } = fastify.config
+  const auth = createAuth({
+    logger: authLogger(fastify.log),
+    db: fastify.db,
+    secret: fastify.config.BETTER_AUTH_SECRET,
+    baseURL: PUBLIC_URL,
+    trustedOrigins: [PUBLIC_URL],
+    redisClient: fastify.redis,
+    mcpResource: MCP_ENABLED ? mcpResource(PUBLIC_URL) : undefined,
+  })
+  fastify.decorate('auth', auth)
+}
+
+export default fp(authPlugin, {
+  name: 'auth',
+  dependencies: ['database', 'redis'],
+})
