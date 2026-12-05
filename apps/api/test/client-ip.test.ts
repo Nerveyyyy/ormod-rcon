@@ -1,0 +1,112 @@
+import { Writable } from 'node:stream'
+import rateLimit from '@fastify/rate-limit'
+import Fastify, { type FastifyBaseLogger, type FastifyRequest } from 'fastify'
+import { pino } from 'pino'
+import { describe, expect, it } from 'vitest'
+import { clientIpHook } from '../src/lib/client-ip.js'
+import { RequestLogController } from '../src/lib/logger.js'
+import { parseTrustedProxies } from '../src/lib/trusted-proxies.js'
+import { rateLimitOptions } from '../src/plugins/external/rate-limit.js'
+
+const seen = async (
+  remoteAddress: string,
+  headers: Record<string, string>,
+  clientIpHeader?: string
+) => {
+  const lines: Record<string, unknown>[] = []
+  const stream = new Writable({
+    write(chunk, _encoding, done) {
+      lines.push(JSON.parse(String(chunk)))
+      done()
+    },
+  })
+  const trustedProxies = parseTrustedProxies(undefined)
+  const app = Fastify({
+    trustProxy: trustedProxies,
+    loggerInstance: pino({ level: 'info' }, stream) as FastifyBaseLogger,
+    logController: new RequestLogController(),
+  })
+  app.addHook('onRequest', clientIpHook(trustedProxies, clientIpHeader))
+
+  const keys: string[] = []
+  const options = rateLimitOptions()
+  await app.register(rateLimit, {
+    ...options,
+    keyGenerator: (request: FastifyRequest) => {
+      const key = options.keyGenerator(request)
+      keys.push(key)
+      return key
+    },
+  })
+  app.get('/ip', async (request) => {
+    return {
+      ip: request.ip,
+      forwardedFor: request.headers['x-forwarded-for'],
+    }
+  })
+
+  const res = await app.inject({ url: '/ip', remoteAddress, headers })
+  await app.close()
+  const logged = lines.find((line) => line.msg === 'request completed')
+  return { ...res.json(), key: keys[0], logged: logged?.ip }
+}
+
+const everywhere = (ip: string) => {
+  return { ip, forwardedFor: ip, key: ip, logged: ip }
+}
+
+describe('client ip', () => {
+  it('uses the header from a trusted peer everywhere', async () => {
+    const headers = {
+      'cf-connecting-ip': '198.51.100.7',
+      'x-forwarded-for': '203.0.113.1',
+    }
+    expect(await seen('127.0.0.1', headers, 'CF-Connecting-IP')).toEqual(
+      everywhere('198.51.100.7')
+    )
+    expect(
+      await seen(
+        '::1',
+        { 'cf-connecting-ip': '2001:db8::7' },
+        'cf-connecting-ip'
+      )
+    ).toEqual(everywhere('2001:db8::7'))
+  })
+
+  it('ignores the header from an untrusted peer', async () => {
+    const headers = {
+      'cf-connecting-ip': '198.51.100.7',
+      'x-forwarded-for': '203.0.113.1',
+    }
+    expect(await seen('8.8.8.8', headers, 'cf-connecting-ip')).toEqual(
+      everywhere('8.8.8.8')
+    )
+  })
+
+  it.each(['198.51.100.7, 198.51.100.8', 'not-an-ip', ''])(
+    'ignores a header holding %j',
+    async (value) => {
+      const headers = {
+        'cf-connecting-ip': value,
+        'x-forwarded-for': '203.0.113.1',
+      }
+      expect(await seen('127.0.0.1', headers, 'cf-connecting-ip')).toEqual(
+        everywhere('203.0.113.1')
+      )
+    }
+  )
+
+  it('ignores the header unless it is configured', async () => {
+    const headers = {
+      'cf-connecting-ip': '198.51.100.7',
+      'x-forwarded-for': '203.0.113.1',
+    }
+    expect(await seen('127.0.0.1', headers)).toEqual(everywhere('203.0.113.1'))
+  })
+
+  it('collapses a forwarded chain to the address fastify resolved', async () => {
+    const headers = { 'x-forwarded-for': '198.51.100.2, 198.51.100.3' }
+    expect(await seen('127.0.0.1', headers)).toEqual(everywhere('198.51.100.3'))
+    expect(await seen('8.8.8.8', headers)).toEqual(everywhere('8.8.8.8'))
+  })
+})
