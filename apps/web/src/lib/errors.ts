@@ -1,0 +1,86 @@
+import { m } from '@/paraglide/messages.js'
+import type { ErrorCode } from '@ormod/api/errors'
+import { ApiError, NetworkError } from './api'
+
+export class SessionNotSavedError extends Error {
+  constructor() {
+    super('Session cookie was not saved')
+    this.name = 'SessionNotSavedError'
+  }
+}
+
+const wrongAddress = (): string => {
+  return m.error_wrong_address({ address: window.location.origin })
+}
+
+const API_MESSAGES = {
+  PASSWORD_CHANGE_REQUIRED: m.error_password_change_required,
+  ORIGIN_NOT_ALLOWED: wrongAddress,
+} satisfies Record<ErrorCode, () => string>
+
+const insecureContext = (): string => {
+  return m.error_insecure_context({ address: window.location.origin })
+}
+
+const CODE_MESSAGES = new Map<string, () => string>([
+  ...Object.entries(API_MESSAGES),
+  ['EMAIL_IN_USE', m.error_email_in_use],
+  ['YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER', m.error_last_owner],
+  ['YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER', m.error_last_owner],
+  ['INVALID_ORIGIN', wrongAddress],
+  ['MISSING_OR_NULL_ORIGIN', wrongAddress],
+  ['INVALID_EMAIL_OR_PASSWORD', m.error_invalid_credentials],
+  ['INVALID_PASSWORD', m.error_invalid_password],
+  ['INVALID_CODE', m.error_invalid_code],
+  ['INVALID_BACKUP_CODE', m.error_invalid_backup_code],
+  ['INVALID_TWO_FACTOR_COOKIE', m.error_two_factor_expired],
+  ['TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE', m.error_two_factor_too_many],
+  ['ACCOUNT_TEMPORARILY_LOCKED', m.error_account_locked],
+  ['TOTP_ALREADY_ENABLED', m.error_two_factor_already_on],
+  ['TOTP_NOT_ENABLED', m.error_two_factor_not_on],
+  ['TWO_FACTOR_NOT_ENABLED', m.error_two_factor_not_on],
+  ['TOTP_NOT_CONFIGURED', m.error_two_factor_unavailable],
+  ['BACKUP_CODES_NOT_ENABLED', m.error_two_factor_unavailable],
+  ['OTP_NOT_ENABLED', m.error_two_factor_unavailable],
+  ['OTP_NOT_CONFIGURED', m.error_two_factor_unavailable],
+  ['OTP_HAS_EXPIRED', m.error_two_factor_unavailable],
+  ['SESSION_NOT_FRESH', m.error_session_not_fresh],
+  ['INVALID_EMAIL', m.error_invalid_email],
+  ['AUTH_CANCELLED', m.error_passkey_cancelled],
+  ['ERROR_CEREMONY_ABORTED', m.error_passkey_cancelled],
+  ['ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY', m.error_passkey_cancelled],
+  ['PASSKEY_NOT_FOUND', m.error_passkey_not_found],
+  [
+    'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED',
+    m.error_passkey_already_registered,
+  ],
+  ['PASSWORD_TOO_SHORT', m.error_password_too_short],
+  ['PASSWORD_TOO_LONG', m.error_password_too_long],
+])
+
+// generic server errors carry no code, only a status
+const STATUS_MESSAGES = new Map<number, () => string>([
+  [401, m.error_session_expired],
+  [403, m.error_forbidden],
+  [404, m.error_not_found],
+  [429, m.error_too_many_attempts],
+  [503, m.error_unavailable],
+])
+
+export const errorMessage = (error: unknown): string => {
+  if (error instanceof NetworkError) return m.error_network()
+  if (error instanceof SessionNotSavedError) {
+    return window.isSecureContext
+      ? m.error_session_not_saved()
+      : insecureContext()
+  }
+  if (!(error instanceof ApiError)) return m.error_generic()
+  if (error.code === 'INVALID_TWO_FACTOR_COOKIE' && !window.isSecureContext) {
+    return insecureContext()
+  }
+  const message =
+    (error.code ? CODE_MESSAGES.get(error.code) : undefined) ??
+    STATUS_MESSAGES.get(error.statusCode)
+  if (message) return message()
+  return error.statusCode >= 500 ? m.error_server() : m.error_generic()
+}
