@@ -1,0 +1,8 @@
+/.github/ @Nerveyyyy
+/docker/ @Nerveyyyy
+/compose* @Nerveyyyy
+/package.json @Nerveyyyy
+/pnpm-lock.yaml @Nerveyyyy
+/pnpm-workspace.yaml @Nerveyyyy
+/release-please-config.json @Nerveyyyy
+/.release-please-manifest.json @Nerveyyyy
