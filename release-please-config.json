@@ -6,6 +6,7 @@
   "packages": {
     ".": {
       "release-type": "node",
+      "component": "dashboard",
       "include-component-in-tag": false,
       "pull-request-title-pattern": "chore: release ${version}",
       "extra-files": [
