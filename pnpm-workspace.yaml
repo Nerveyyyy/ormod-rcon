@@ -10,6 +10,9 @@ syncInjectedDepsAfterScripts:
 # minutes; setting it explicitly also turns on minimumReleaseAgeStrict
 minimumReleaseAge: 1440
 
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+
 strictDepBuilds: true
 allowBuilds:
   "@scarf/scarf": false
