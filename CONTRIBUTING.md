@@ -57,7 +57,7 @@ Common types: `feat` for a new feature (minor version bump), `fix` for a bug fix
 
 ### Prerequisites
 
-- Node.js 24 or newer
+- Node.js 26 or newer
 - pnpm 12 (`corepack enable` picks the pinned version)
 - Docker with Compose, for Postgres and Redis
 
