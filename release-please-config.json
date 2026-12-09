@@ -8,7 +8,7 @@
       "release-type": "node",
       "component": "dashboard",
       "include-component-in-tag": false,
-      "pull-request-title-pattern": "chore: release ${version}",
+      "pull-request-title-pattern": "chore(dashboard): release ${version}",
       "extra-files": [
         {
           "type": "json",
@@ -26,7 +26,8 @@
     },
     "packages/rcon": {
       "release-type": "node",
-      "component": "ormod-rcon"
+      "component": "ormod-rcon",
+      "pull-request-title-pattern": "chore(rcon): release${component} ${version}"
     }
   }
 }
