@@ -124,7 +124,7 @@ jobs:
           node-version: 26
 
       - name: Update npm
-        run: npm install -g npm@^11.15.0
+        run: npm install -g npm@^11.15.0 # zizmor: ignore[adhoc-packages] npm stage publish needs a newer npm than the runner ships
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
