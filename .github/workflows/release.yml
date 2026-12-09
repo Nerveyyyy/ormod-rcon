@@ -123,6 +123,9 @@ jobs:
         with:
           node-version: 26
 
+      - name: Update npm
+        run: npm install -g npm@^11.15.0
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -130,7 +133,7 @@ jobs:
         run: pnpm test
         working-directory: packages/rcon
 
-      # trusted publishing: pnpm swaps the OIDC token for npm and adds provenance
+      # stages the version through OIDC, and a maintainer approves it on npmjs.com with 2FA before it goes live
       - name: Publish to npm
-        run: pnpm publish --access public
+        run: npm stage publish --access public
         working-directory: packages/rcon
