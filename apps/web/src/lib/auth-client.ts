@@ -9,7 +9,33 @@ import { oauthProviderClient } from '@better-auth/oauth-provider/client'
 import { ac, roles } from '@ormod/auth/permissions'
 import { ApiError, apiFetch } from './api'
 
+// better-auth's own redirect plugin pushes a history entry; replacing keeps
+// the sign-in and consent pages out of Back
+type FetchPlugin = NonNullable<
+  NonNullable<
+    NonNullable<Parameters<typeof createAuthClient>[0]>['fetchOptions']
+  >['plugins']
+>[number]
+
+const replaceRedirect: FetchPlugin = {
+  id: 'replace-redirect',
+  name: 'Replace redirect',
+  hooks: {
+    onSuccess: async (context) => {
+      const { url, redirect } = (context.data ?? {}) as {
+        url?: string
+        redirect?: boolean
+      }
+      // native clients return to custom schemes, so block only the code ones
+      if (redirect && url && !/^\s*(javascript|data|vbscript):/i.test(url)) {
+        window.location.replace(url)
+      }
+    },
+  },
+}
+
 export const authClient = createAuthClient({
+  disableDefaultFetchPlugins: true,
   plugins: [
     twoFactorClient(),
     passkeyClient(),
@@ -20,7 +46,7 @@ export const authClient = createAuthClient({
       user: { mustChangePassword: { type: 'boolean', required: false } },
     }),
   ],
-  fetchOptions: { customFetchImpl: apiFetch },
+  fetchOptions: { customFetchImpl: apiFetch, plugins: [replaceRedirect] },
 })
 
 interface AuthError {

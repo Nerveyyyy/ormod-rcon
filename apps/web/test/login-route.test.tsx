@@ -42,7 +42,8 @@ const validate = (search: Record<string, unknown>): unknown => {
 
 const renderLogin = (
   session?: unknown,
-  seed?: (client: QueryClient) => void
+  seed?: (client: QueryClient) => void,
+  path = '/login'
 ): QueryClient => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -51,7 +52,7 @@ const renderLogin = (
   seed?.(queryClient)
   const router = createRouter({
     routeTree,
-    history: createMemoryHistory({ initialEntries: ['/login'] }),
+    history: createMemoryHistory({ initialEntries: [path] }),
     context: { queryClient },
   })
   render(
@@ -88,6 +89,13 @@ describe('login validateSearch', () => {
     })
   })
 
+  it('keeps only the two-factor step', () => {
+    expect(validate({ step: 'twoFactor' })).toMatchObject({
+      step: 'twoFactor',
+    })
+    expect(validate({ step: 'other' })).toMatchObject({ step: undefined })
+  })
+
   it('drops a missing redirect', () => {
     expect(validate({})).toEqual({ redirect: undefined })
   })
@@ -113,6 +121,15 @@ describe('login step machine', () => {
       target: { value: 'pw' },
     })
     fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }))
+
+    expect(await screen.findByText('Two-factor authentication')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /back to sign in/i }))
+
+    expect(await screen.findByText('Welcome back')).toBeTruthy()
+  })
+
+  it('opens on the two-factor step from the URL and goes back', async () => {
+    renderLogin(undefined, undefined, '/login?step=twoFactor')
 
     expect(await screen.findByText('Two-factor authentication')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /back to sign in/i }))

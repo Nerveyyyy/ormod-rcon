@@ -14,6 +14,7 @@ declare module '@tanstack/react-query' {
 type NavigateToLogin = (options: {
   to: '/login'
   search: { redirect?: string }
+  replace?: boolean
 }) => Promise<unknown>
 
 interface SessionRouter {
@@ -37,7 +38,11 @@ export const endSession = async (
   redirect?: string
 ): Promise<void> => {
   queryClient.removeQueries({ queryKey: sessionKey })
-  await navigate({ to: '/login', search: redirect ? { redirect } : {} })
+  await navigate({
+    to: '/login',
+    search: redirect ? { redirect } : {},
+    replace: true,
+  })
   queryClient.clear()
 }
 

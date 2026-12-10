@@ -12,17 +12,18 @@ import { ChangePasswordForm } from '@/features/auth/change-password-form'
 import { redirectIfSignedIn } from '@/features/auth/guards'
 import { sessionQueryOptions } from '@/features/auth/queries'
 
-type Step = 'credentials' | 'twoFactor' | 'changePassword'
+type Step = 'credentials' | 'changePassword'
 
 interface LoginSearch {
   redirect?: string
   sig?: string
+  step?: 'twoFactor'
 }
 
 const LoginPage = (): JSX.Element => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { redirect: redirectTo } = Route.useSearch()
+  const { redirect: redirectTo, step: searchStep } = Route.useSearch()
   const [step, setStep] = useState<Step>(() => {
     const session = queryClient.getQueryData(sessionQueryOptions.queryKey)
     return session?.user.mustChangePassword ? 'changePassword' : 'credentials'
@@ -38,7 +39,7 @@ const LoginPage = (): JSX.Element => {
     // in an MCP sign-in better-auth answers with the next OAuth step, and its
     // client is already following it
     if (new URLSearchParams(window.location.search).has('sig')) return
-    void navigate({ href: redirectTo ?? '/' })
+    void navigate({ href: redirectTo ?? '/', replace: true })
   }
 
   // sign-in / 2FA have refreshed the session by now; a forced account moves to
@@ -70,7 +71,9 @@ const LoginPage = (): JSX.Element => {
     )
   }
 
-  if (step === 'twoFactor') {
+  // the URL keeps this step so Back and reload stay on it; a lost two-factor
+  // cookie shows up as an error on verify, with a way back below
+  if (searchStep === 'twoFactor') {
     return (
       <AuthLayout>
         <AuthForegroundCard
@@ -80,7 +83,13 @@ const LoginPage = (): JSX.Element => {
           <TwoFactorForm
             onComplete={afterAuth}
             onBack={() => {
-              setStep('credentials')
+              void navigate({
+                to: '/login',
+                search: (prev) => {
+                  return { ...prev, step: undefined }
+                },
+                replace: true,
+              })
             }}
           />
         </AuthForegroundCard>
@@ -96,7 +105,13 @@ const LoginPage = (): JSX.Element => {
       >
         <SignInForm
           onTwoFactorRequired={() => {
-            setStep('twoFactor')
+            void navigate({
+              to: '/login',
+              search: (prev) => {
+                return { ...prev, step: 'twoFactor' }
+              },
+              replace: true,
+            })
           }}
           onComplete={afterAuth}
         />
@@ -117,6 +132,7 @@ export const Route = createFileRoute('/login')({
     return {
       redirect: isInternal ? target : undefined,
       sig: typeof search.sig === 'string' ? search.sig : undefined,
+      step: search.step === 'twoFactor' ? 'twoFactor' : undefined,
     }
   },
   beforeLoad: redirectIfSignedIn,

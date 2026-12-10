@@ -55,6 +55,7 @@ describe('endSession', () => {
     expect(navigate).toHaveBeenCalledWith({
       to: '/login',
       search: { redirect: '/servers?x=1' },
+      replace: true,
     })
     expect(seen).toEqual({ session: 0, queries: 1, mutations: 1 })
     expect(client.getQueryCache().getAll()).toHaveLength(0)
@@ -66,7 +67,11 @@ describe('endSession', () => {
       return Promise.resolve()
     })
     await endSession(navigate, new QueryClient())
-    expect(navigate).toHaveBeenCalledWith({ to: '/login', search: {} })
+    expect(navigate).toHaveBeenCalledWith({
+      to: '/login',
+      search: {},
+      replace: true,
+    })
   })
 })
 
@@ -133,6 +138,7 @@ describe('createSessionLostHandler', () => {
     expect(router.navigate).toHaveBeenCalledWith({
       to: '/login',
       search: { redirect: '/servers?tab=1' },
+      replace: true,
     })
   })
 

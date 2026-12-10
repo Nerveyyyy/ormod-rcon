@@ -172,7 +172,11 @@ describe('_app layout sign out', () => {
     await waitFor(() => {
       expect(client.getQueryCache().getAll()).toHaveLength(0)
     })
-    expect(navigate).toHaveBeenCalledWith({ to: '/login', search: {} })
+    expect(navigate).toHaveBeenCalledWith({
+      to: '/login',
+      search: {},
+      replace: true,
+    })
     expect(clearedAtNavigate).toBe(false)
   })
 
