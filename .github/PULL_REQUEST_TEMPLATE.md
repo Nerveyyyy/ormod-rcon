@@ -24,4 +24,4 @@
 - [ ] Tested locally with `pnpm dev`
 - [ ] No unrelated changes included
 - [ ] All commits signed off (`git commit -s`) per [CONTRIBUTING.md](../CONTRIBUTING.md) (DCO)
-- [ ] I agree to the [contribution license](../CONTRIBUTING.md#contribution-license)
+- [ ] I agree to the [contribution license](https://github.com/Nerveyyyy/ormod-rcon/blob/main/CONTRIBUTING.md#contribution-license)
