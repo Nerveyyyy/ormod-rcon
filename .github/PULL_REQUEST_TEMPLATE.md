@@ -24,3 +24,4 @@
 - [ ] Tested locally with `pnpm dev`
 - [ ] No unrelated changes included
 - [ ] All commits signed off (`git commit -s`) per [CONTRIBUTING.md](../CONTRIBUTING.md) (DCO)
+- [ ] I agree to the [contribution license](../CONTRIBUTING.md#contribution-license)

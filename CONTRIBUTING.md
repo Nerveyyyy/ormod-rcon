@@ -2,7 +2,9 @@
 
 Thanks for your interest in contributing. ormod-rcon is source-available under the [Elastic License 2.0](LICENSE) (ELv2): you can use, modify, fork and run it for your own community, including a paid one, but you can't offer it to others as a hosted or managed service. The RCON client in `packages/rcon` is MIT.
 
-A contributor license agreement (CLA) may be added later. Until then, contributions are taken under the DCO below.
+## Contribution license
+
+By submitting a contribution, you license it under the license of the part of the project it changes, and you also grant the maintainer a perpetual, worldwide, non-exclusive, royalty-free, irrevocable license to use, modify, sublicense and relicense it, including in hosted services. You keep your copyright. Your DCO sign-off on each commit confirms you agree to these terms.
 
 ## Developer Certificate of Origin (DCO)
 
@@ -20,7 +22,7 @@ git commit -s -m "your message"
 
 The sign-off asserts that you wrote the code (or have the right to submit it) and that you agree to license it under the project's license. Pull requests missing sign-offs will be blocked by the DCO check until every commit carries one.
 
-Contributors retain copyright to their contributions. The DCO does not transfer copyright or grant relicensing rights.
+Contributors retain copyright to their contributions. The DCO itself does not transfer copyright or grant relicensing rights. The contribution license above grants the maintainer those rights.
 
 ## How to contribute
 
