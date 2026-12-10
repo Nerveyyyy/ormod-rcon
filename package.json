@@ -14,7 +14,7 @@
     "dev": "dotenvx run -e NODE_ENV=development --ignore MISSING_ENV_FILE -- turbo run dev",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
-    "test": "vitest run",
+    "test": "turbo run test",
     "test:integration": "dotenvx run -e RUN_DB_TESTS=1 -- vitest run",
     "db:generate": "pnpm --filter @ormod/database db:generate",
     "db:seed": "pnpm --filter @ormod/database db:seed",

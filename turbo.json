@@ -10,6 +10,9 @@
     "typecheck": {
       "dependsOn": ["^build"]
     },
+    "test": {
+      "env": ["NODE_ENV", "RUN_DB_TESTS"]
+    },
     "dev": {
       "dependsOn": ["^build"],
       "cache": false,
