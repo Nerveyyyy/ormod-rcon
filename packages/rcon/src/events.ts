@@ -3,6 +3,13 @@ import type { DisconnectCode } from './errors.js'
 import type { RconInfo } from './options.js'
 import type { GameEvent, ServerMessage } from './protocol.js'
 
+export type LeaveReason =
+  | 'timeout'
+  | 'kicked'
+  | 'banned'
+  | 'shutdown'
+  | 'disconnected'
+
 export interface Events {
   'player.join': {
     name: 'player.join'
@@ -10,7 +17,12 @@ export interface Events {
     displayName: string
     ip: string
   }
-  'player.leave': { name: 'player.leave'; steamId: string; displayName: string }
+  'player.leave': {
+    name: 'player.leave'
+    steamId: string
+    displayName: string
+    reason: LeaveReason
+  }
   'player.death': {
     name: 'player.death'
     steamId: string

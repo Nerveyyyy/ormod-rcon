@@ -17,7 +17,7 @@ export interface Whitelist {
 
 export interface Admin {
   steamId: string
-  permission: string
+  permission: PermissionLevel
 }
 
 export interface AdminList {

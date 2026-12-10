@@ -35,7 +35,7 @@ export interface ServerInfo {
   vehicles: number
   lastSaveMs: number
   day: number
-  weather: string
+  weather: Weather
 }
 
 export const serverCommands = (rcon: Pick<Rcon, 'send'>) => ({

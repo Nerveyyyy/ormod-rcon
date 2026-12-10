@@ -26,7 +26,7 @@ export type {
 } from './commands/server.js'
 export { RconError } from './errors.js'
 export type { DisconnectCode, RconErrorCode } from './errors.js'
-export type { Events, RconEvents } from './events.js'
+export type { Events, LeaveReason, RconEvents } from './events.js'
 export type { RconInfo, RconOptions } from './options.js'
 export type { GameEvent, ServerMessage } from './protocol.js'
 export { Rcon } from './rcon.js'
