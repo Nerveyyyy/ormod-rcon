@@ -4,7 +4,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
-import { ApiError } from '@/lib/api'
+import { ApiError, apiFetch } from '@/lib/api'
 import { authClient, unwrap } from '@/lib/auth-client'
 import { SessionNotSavedError } from '@/lib/errors'
 
@@ -152,6 +152,37 @@ export const useSignInPasskey = () => {
     },
     onSuccess: (): Promise<void> => {
       return refetchSession(queryClient)
+    },
+  })
+}
+
+export interface SetupInput {
+  communityName: string
+  name: string
+  email: string
+  password: string
+}
+
+export const useSetup = () => {
+  return useMutation({
+    meta: { authFlow: true },
+    mutationFn: async (input: SetupInput): Promise<void> => {
+      const res = await apiFetch('/api/setup', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as {
+          message?: string
+          code?: string
+        }
+        throw new ApiError(
+          res.status,
+          body.message ?? 'Request failed',
+          body.code
+        )
+      }
     },
   })
 }

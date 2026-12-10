@@ -3,7 +3,7 @@ import fp from 'fastify-plugin'
 import { expect, vi } from 'vitest'
 import serviceApp from '../../src/app.js'
 import { defaultOrigin } from './default-origin.js'
-import { holder } from './fake-database.js'
+import { holder, withOrganization } from './fake-database.js'
 
 export interface BuildOptions {
   db?: unknown
@@ -28,7 +28,7 @@ export const buildApi = async (
     BETTER_AUTH_SECRET: 'test-secret-at-least-32-characters-long',
     ORMOD_SECRET_KEY: Buffer.alloc(32, 1).toString('base64'),
   })
-  holder.db = options.db ?? {}
+  holder.db = withOrganization(options.db as object | undefined)
 
   const app = Fastify()
   if (options.onRoute) app.addHook('onRoute', options.onRoute)

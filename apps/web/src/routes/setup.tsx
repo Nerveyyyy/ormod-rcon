@@ -1,0 +1,66 @@
+import { useState, type JSX } from 'react'
+import { createFileRoute, notFound, useNavigate } from '@tanstack/react-router'
+import { useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { m } from '@/paraglide/messages.js'
+import { pageTitle } from '@/lib/page-title'
+import { AuthLayout } from '@/components/auth/auth-layout'
+import { AuthForegroundCard } from '@/components/auth/auth-foreground-card'
+import { setupCodeOf } from '@/features/auth/guards'
+import { sessionQueryOptions } from '@/features/auth/queries'
+import { SetupForm } from '@/features/auth/setup-form'
+
+const SetupPage = (): JSX.Element => {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const { code } = Route.useRouteContext()
+  const [closed, setClosed] = useState(code === 'SETUP_EXPIRED')
+
+  if (closed) {
+    return (
+      <AuthLayout>
+        <AuthForegroundCard
+          title={m.setup_expired_title()}
+          subtitle={m.setup_expired_subtitle()}
+        >
+          <code className="block rounded-md bg-black/30 px-3 py-2 font-mono text-sm">
+            {m.setup_expired_command()}
+          </code>
+        </AuthForegroundCard>
+      </AuthLayout>
+    )
+  }
+
+  return (
+    <AuthLayout>
+      <AuthForegroundCard title={m.setup_title()} subtitle={m.setup_subtitle()}>
+        <SetupForm
+          onClosed={() => {
+            setClosed(true)
+          }}
+          onComplete={() => {
+            queryClient.clear()
+            toast.success(m.setup_success())
+            void navigate({ to: '/login' })
+          }}
+        />
+      </AuthForegroundCard>
+    </AuthLayout>
+  )
+}
+
+export const Route = createFileRoute('/setup')({
+  beforeLoad: async ({ context }) => {
+    try {
+      await context.queryClient.fetchQuery(sessionQueryOptions)
+    } catch (error) {
+      const code = setupCodeOf(error)
+      if (code) return { code }
+    }
+    throw notFound()
+  },
+  component: SetupPage,
+  head: () => {
+    return { meta: [{ title: pageTitle(m.title_setup()) }] }
+  },
+})

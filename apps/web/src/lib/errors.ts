@@ -16,6 +16,8 @@ const wrongAddress = (): string => {
 const API_MESSAGES = {
   PASSWORD_CHANGE_REQUIRED: m.error_password_change_required,
   ORIGIN_NOT_ALLOWED: wrongAddress,
+  SETUP_REQUIRED: m.error_generic,
+  SETUP_EXPIRED: m.error_generic,
 } satisfies Record<ErrorCode, () => string>
 
 const insecureContext = (): string => {

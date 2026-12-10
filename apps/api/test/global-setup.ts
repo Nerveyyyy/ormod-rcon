@@ -16,7 +16,9 @@ export const TEMPLATE_DATABASE = 'ormod_template'
 export default async (project: TestProject) => {
   const { PostgreSqlContainer } = await import('@testcontainers/postgresql')
   const { RedisContainer } = await import('@testcontainers/redis')
-  const { runMigrations } = await import('@ormod/database')
+  const { createDatabase, organization, runMigrations } = await import(
+    '@ormod/database'
+  )
 
   let pg: StartedPostgreSqlContainer | undefined
   let redis: StartedRedisContainer | undefined
@@ -30,6 +32,21 @@ export default async (project: TestProject) => {
       .start()
     redis = await new RedisContainer('redis:8-alpine').start()
     await runMigrations(pg.getConnectionUri())
+    // setup stays closed for every test database unless a test removes this row
+    const seeded = await createDatabase({
+      connectionString: pg.getConnectionUri(),
+      max: 1,
+    })
+    try {
+      await seeded.db.insert(organization).values({
+        id: 'seed',
+        name: 'Ormod',
+        slug: 'ormod',
+        createdAt: new Date(),
+      })
+    } finally {
+      await seeded.pg.end()
+    }
   } catch (error) {
     await stop()
     throw error
