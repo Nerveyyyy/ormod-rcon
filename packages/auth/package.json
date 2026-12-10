@@ -18,7 +18,7 @@
     "dist"
   ],
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=24.16.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -33,9 +33,7 @@
     "@better-auth/redis-storage": "^1.7.30",
     "@ormod/database": "workspace:*",
     "@ormod/redis": "workspace:*",
-    "better-auth": "^1.7.30",
-    "drizzle-orm": "^0.45.4",
-    "uuidv7": "^1.2.1"
+    "better-auth": "^1.7.30"
   },
   "devDependencies": {
     "@ormod/config": "workspace:*",

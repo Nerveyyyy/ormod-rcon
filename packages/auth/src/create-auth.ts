@@ -1,4 +1,4 @@
-import { uuidv7 } from 'uuidv7'
+import { randomUUIDv7 } from 'node:crypto'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { jwt, organization, twoFactor } from 'better-auth/plugins'
@@ -21,6 +21,9 @@ export interface CreateAuthOptions {
   // the MCP server's URL; MCP stays off without it
   mcpResource?: string
 }
+
+// what an MCP client needs to act as the user through the dashboard API
+export const MCP_SCOPE = 'dashboard'
 
 const secure = process.env.NODE_ENV !== 'development'
 
@@ -94,7 +97,7 @@ export const authBaseOptions = {
     useSecureCookies: secure,
     database: {
       generateId: () => {
-        return uuidv7()
+        return randomUUIDv7()
       },
     },
   },
@@ -141,6 +144,13 @@ export const createAuth = (opts: CreateAuthOptions) => {
             jwt({ disableSettingJwtHeader: true }),
             mcp({
               resource: opts.mcpResource,
+              scopes: [
+                'openid',
+                'profile',
+                'email',
+                'offline_access',
+                MCP_SCOPE,
+              ],
               loginPage: '/login',
               consentPage: '/oauth/consent',
               // clients register themselves; only the user's consent gets

@@ -74,9 +74,15 @@ export const afterHook = createAuthMiddleware(async (ctx) => {
     return
   }
   if (ctx.path === '/organization/remove-member') {
-    // one community, so leaving it leaves nothing to sign in to
     const { member } = ctx.context.returned as { member: { userId: string } }
-    await ctx.context.internalAdapter.deleteUser(member.userId)
+    const remaining = await ctx.context.adapter.findOne({
+      model: 'member',
+      where: [{ field: 'userId', value: member.userId }],
+    })
+    // leaving the last community leaves nothing to sign in to
+    if (!remaining) {
+      await ctx.context.internalAdapter.deleteUser(member.userId)
+    }
     return
   }
   if (ctx.path !== '/change-password') {

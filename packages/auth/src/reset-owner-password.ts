@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { eq } from 'drizzle-orm'
-import { member, passkey, twoFactor, user } from '@ormod/database'
+import { eq, member, passkey, twoFactor, user } from '@ormod/database'
 import type { DbClient } from '@ormod/database'
 import type { Auth } from './create-auth.js'
 import { hasRole } from './permissions.js'
