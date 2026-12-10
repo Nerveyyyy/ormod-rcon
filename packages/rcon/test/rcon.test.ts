@@ -311,6 +311,97 @@ describe('malformed server messages', () => {
   })
 })
 
+describe('maxMessageLength', () => {
+  it('rejects INVALID_ARGS before sending when the frame is over the limit', async () => {
+    const received: string[] = []
+    const { rcon } = await setup(
+      {
+        onCommand: (cmd) => {
+          received.push(cmd)
+          return { data: {} }
+        },
+      },
+      { maxMessageLength: 100 }
+    )
+    await connect(rcon)
+    // 60 characters of 2 bytes each fit by character count but not by byte count
+    await expect(
+      rcon.send('echo', { text: 'é'.repeat(60) })
+    ).rejects.toMatchObject({
+      code: 'INVALID_ARGS',
+    })
+    await rcon.send('short')
+    expect(received).toEqual(['short'])
+  })
+})
+
+describe('sendRaw length', () => {
+  it('throws INVALID_ARGS for a message over the limit', async () => {
+    const { rcon } = await setup({}, { maxMessageLength: 100 })
+    await connect(rcon)
+    expect(() => rcon.sendRaw({ pad: 'x'.repeat(200) })).toThrow(
+      expect.objectContaining({ code: 'INVALID_ARGS' })
+    )
+  })
+})
+
+describe('inbound safety', () => {
+  it('drops an oversized message and keeps the connection', async () => {
+    const warn = vi.spyOn(process, 'emitWarning').mockImplementation(() => {})
+    try {
+      const { rcon, server } = await setup({}, { maxInboundLength: 500 })
+      await connect(rcon)
+      const names: string[] = []
+      rcon.on('event', (event) => names.push(event.name))
+      server.emit({ name: 'big', pad: 'x'.repeat(1_000) })
+      server.emit({ name: 'server.save' })
+      await vi.waitFor(() => expect(names).toEqual(['server.save']))
+      expect(warn).toHaveBeenCalled()
+      expect(rcon.ready).toBe(true)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('maps an unknown error code to UNKNOWN_ERROR', async () => {
+    const { rcon } = await setup({
+      onCommand: () => ({ error: { code: 'FUTURE_CODE', message: 'nope' } }),
+    })
+    await connect(rcon)
+    await expect(rcon.send('kick')).rejects.toMatchObject({
+      code: 'UNKNOWN_ERROR',
+      message: 'FUTURE_CODE: nope',
+    })
+  })
+
+  it('ignores a result without an id', async () => {
+    const { rcon, server } = await setup()
+    await connect(rcon)
+    const names: string[] = []
+    rcon.on('event', (event) => names.push(event.name))
+    for (const socket of server.sockets) {
+      socket.send(JSON.stringify({ type: 'result', success: true, data: {} }))
+    }
+    server.emit({ name: 'server.save' })
+    await vi.waitFor(() => expect(names).toEqual(['server.save']))
+    expect(rcon.ready).toBe(true)
+  })
+
+  it('passes unknown event names and fields through and ignores unknown message types', async () => {
+    const { rcon, server } = await setup()
+    await connect(rcon)
+    const events: unknown[] = []
+    rcon.on('event', (event) => events.push(event))
+    for (const socket of server.sockets) {
+      socket.send(JSON.stringify({ type: 'future', value: 1 }))
+    }
+    server.emit({ name: 'player.future', extra: { deep: [1] } })
+    await vi.waitFor(() => expect(events).toHaveLength(1))
+    expect(events[0]).toEqual({ name: 'player.future', extra: { deep: [1] } })
+    expect(rcon.ready).toBe(true)
+  })
+})
+
 describe('maxPendingCommands', () => {
   it('rejects SERVER_BUSY past the cap without contacting the server', async () => {
     const received: string[] = []

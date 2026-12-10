@@ -1,6 +1,6 @@
 # ormod-rcon
 
-Lightweight WebSocket RCON client for Ormod: Directive dedicated servers. Typed commands and events. Needs Node 22 or later.
+Lightweight WebSocket RCON client for Ormod: Directive dedicated servers. Typed commands and events. Needs Node 24.16 or later.
 
 ## Install
 
@@ -40,18 +40,20 @@ await rcon.players.kick('76561198000000000', 'AFK')
 
 ## Options
 
-| Option               | Type      | Default  | Description                                                                                                                                               |
-| -------------------- | --------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `host`               | `string`  |          | Server address.                                                                                                                                           |
-| `port`               | `number`  |          | The server's RCON port.                                                                                                                                   |
-| `password`           | `string`  |          | The RCON password.                                                                                                                                        |
-| `secure`             | `boolean` | `false`  | Use `wss://`, for a TLS proxy in front of the server.                                                                                                     |
-| `reconnect`          | `boolean` | `true`   | Reconnect after a dropped connection.                                                                                                                     |
-| `timeoutMs`          | `number`  | `5_000`  | Timeout for each command, the connect handshake and the pong deadline.                                                                                    |
-| `pingIntervalMs`     | `number`  | `30_000` | Time between keepalive pings.                                                                                                                             |
-| `minBackoffMs`       | `number`  | `1_000`  | First wait before a reconnect attempt. The wait doubles after each failure.                                                                               |
-| `maxBackoffMs`       | `number`  | `30_000` | Cap for the reconnect wait. Each wait is a random time between half and all of the current backoff.                                                       |
-| `maxPendingCommands` | `number`  | `128`    | Cap on commands awaiting a reply on this connection. Past it, `send()` rejects with `SERVER_BUSY` without contacting the server. `Infinity` turns it off. |
+| Option               | Type      | Default      | Description                                                                                                                                                                                               |
+| -------------------- | --------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `host`               | `string`  |              | Server address.                                                                                                                                                                                           |
+| `port`               | `number`  |              | The server's RCON port.                                                                                                                                                                                   |
+| `password`           | `string`  |              | The RCON password.                                                                                                                                                                                        |
+| `secure`             | `boolean` | `false`      | Use `wss://`, for a TLS proxy in front of the server.                                                                                                                                                     |
+| `reconnect`          | `boolean` | `true`       | Reconnect after a dropped connection.                                                                                                                                                                     |
+| `timeoutMs`          | `number`  | `5_000`      | Timeout for each command, the connect handshake and the pong deadline.                                                                                                                                    |
+| `pingIntervalMs`     | `number`  | `30_000`     | Time between keepalive pings.                                                                                                                                                                             |
+| `minBackoffMs`       | `number`  | `1_000`      | First wait before a reconnect attempt. The wait doubles after each failure.                                                                                                                               |
+| `maxBackoffMs`       | `number`  | `30_000`     | Cap for the reconnect wait. Each wait is a random time between half and all of the current backoff.                                                                                                       |
+| `maxPendingCommands` | `number`  | `128`        | Cap on commands awaiting a reply on this connection. Past it, `send()` rejects with `SERVER_BUSY` without contacting the server. `Infinity` turns it off.                                                 |
+| `maxMessageLength`   | `number`  | `65_536`     | Cap on the size of a command or raw message in bytes. Past it, `send()` rejects with `INVALID_ARGS` and `sendRaw()` throws `INVALID_ARGS` without contacting the server, which would drop the connection. |
+| `maxInboundLength`   | `number`  | `16_777_216` | Cap on the length of a message from the server, in characters. A longer message is dropped with a `process.emitWarning`, the connection stays up and a command it answered times out.                     |
 
 The game runs 2 commands per frame and queues up to 256, shared by every RCON connection, and answers `SERVER_BUSY` when the queue is full. With the default of 128, two connections to one server together stay within that queue.
 
@@ -77,7 +79,7 @@ Game events named `error`, `ready`, `disconnect`, `event`, `newListener` or `rem
 Rejected promises carry an `RconError` with a `code`.
 
 - From the server: `UNKNOWN_COMMAND`, `INVALID_ARGS`, `INTERNAL_ERROR`, `PLAYER_NOT_ONLINE`, `PLAYER_NOT_FOUND`, `SERVER_BUSY`.
-- From the client: `NOT_CONNECTED`, `TIMEOUT`, `DISCONNECTED`, `AUTH_FAILED`, `CONNECT_FAILED`, and `SERVER_BUSY` when `maxPendingCommands` is reached.
+- From the client: `NOT_CONNECTED`, `TIMEOUT`, `DISCONNECTED`, `AUTH_FAILED`, `CONNECT_FAILED`, and `SERVER_BUSY` when `maxPendingCommands` is reached, `INVALID_ARGS` when a command is over `maxMessageLength`, and `UNKNOWN_ERROR` when the server sends an error code this package does not know (the message then starts with that code).
 
 A `CONNECT_FAILED` message includes the WebSocket's error text when the runtime provides one. Node's WebSocket refuses the fetch spec's bad ports (6000, 6665 to 6669 and others) and gives no text, so such a port fails like any unreachable host and retries.
 
@@ -156,7 +158,8 @@ rcon.on('ready', () => rcon.server.watchFrames(true))
 ```
 
 - The server accepts 8 RCON connections. Past that it closes new sockets before the handshake, so the client sees `CONNECT_FAILED` and retries.
-- The server drops the connection when a message from the client is over 64 KiB, which rejects every pending command with `DISCONNECTED`.
+- The server drops the connection when a message from the client is over 64 KiB. `maxMessageLength` stops such a message before it is sent.
+- Messages the client does not recognise are ignored. Unknown event names and extra fields reach your `event` listener.
 - Commands without a result, such as `kick`, resolve with `{}`.
 - Events need a game build that sends an event `id`. The client drops events without one.
 - Fields the server has no value for arrive as `''`, `-1` or `0`, not as missing keys.

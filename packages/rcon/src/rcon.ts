@@ -1,5 +1,5 @@
+import { randomUUIDv7 } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { uuidv7 } from 'uuidv7'
 import {
   adminCommands,
   banCommands,
@@ -7,7 +7,7 @@ import {
   serverCommands,
   whitelistCommands,
 } from './commands.js'
-import { RconError } from './errors.js'
+import { RconError, type RconErrorCode } from './errors.js'
 import {
   type ClientMessage,
   type GameEvent,
@@ -21,6 +21,19 @@ const PING_INTERVAL_MS = 30_000
 const MIN_BACKOFF_MS = 1_000
 const MAX_BACKOFF_MS = 30_000
 const MAX_PENDING_COMMANDS = 128
+// the game drops the socket on a frame over 64 KiB
+const MAX_MESSAGE_LENGTH = 65_536
+// a player list or inventory is a few hundred KiB at most
+const MAX_INBOUND_LENGTH = 16_777_216
+
+const SERVER_ERROR_CODES = new Set<string>([
+  'UNKNOWN_COMMAND',
+  'INVALID_ARGS',
+  'INTERNAL_ERROR',
+  'PLAYER_NOT_ONLINE',
+  'PLAYER_NOT_FOUND',
+  'SERVER_BUSY',
+])
 
 const report = (error: unknown): void => {
   process.emitWarning(error instanceof Error ? error : new Error(String(error)))
@@ -48,6 +61,8 @@ export interface RconOptions {
   minBackoffMs?: number
   maxBackoffMs?: number
   maxPendingCommands?: number
+  maxMessageLength?: number
+  maxInboundLength?: number
 }
 
 export interface RconInfo {
@@ -104,6 +119,8 @@ export class Rcon extends EventEmitter<RconEvents> {
   private readonly minBackoffMs: number
   private readonly maxBackoffMs: number
   private readonly maxPendingCommands: number
+  private readonly maxMessageLength: number
+  private readonly maxInboundLength: number
   private state: State = 'idle'
   private socket: WebSocket | null = null
   private info: RconInfo | null = null
@@ -124,6 +141,8 @@ export class Rcon extends EventEmitter<RconEvents> {
     this.minBackoffMs = options.minBackoffMs ?? MIN_BACKOFF_MS
     this.maxBackoffMs = options.maxBackoffMs ?? MAX_BACKOFF_MS
     this.maxPendingCommands = options.maxPendingCommands ?? MAX_PENDING_COMMANDS
+    this.maxMessageLength = options.maxMessageLength ?? MAX_MESSAGE_LENGTH
+    this.maxInboundLength = options.maxInboundLength ?? MAX_INBOUND_LENGTH
     this.backoffMs = this.minBackoffMs
   }
 
@@ -158,7 +177,13 @@ export class Rcon extends EventEmitter<RconEvents> {
         new RconError('SERVER_BUSY', 'Too many commands awaiting a reply')
       )
     }
-    const id = uuidv7()
+    const id = randomUUIDv7()
+    const frame = JSON.stringify({ type: 'command', id, cmd, data })
+    if (Buffer.byteLength(frame) > this.maxMessageLength) {
+      return Promise.reject(
+        new RconError('INVALID_ARGS', `Command ${cmd} is too long to send`)
+      )
+    }
     const result = new Promise<unknown>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id)
@@ -166,7 +191,7 @@ export class Rcon extends EventEmitter<RconEvents> {
       }, this.timeoutMs)
       this.pending.set(id, { resolve, reject, timer })
     })
-    this.write({ type: 'command', id, cmd, data })
+    this.socket?.send(frame)
     // the server answers each command with the shape its caller asked for
     return result as Promise<T>
   }
@@ -174,7 +199,11 @@ export class Rcon extends EventEmitter<RconEvents> {
   sendRaw(message: object): void {
     if (this.state !== 'ready')
       throw new RconError('NOT_CONNECTED', 'Not connected')
-    this.socket?.send(JSON.stringify(message))
+    const frame = JSON.stringify(message)
+    if (Buffer.byteLength(frame) > this.maxMessageLength) {
+      throw new RconError('INVALID_ARGS', 'Message is too long to send')
+    }
+    this.socket?.send(frame)
   }
 
   private open(): void {
@@ -209,6 +238,10 @@ export class Rcon extends EventEmitter<RconEvents> {
   }
 
   private onMessage(raw: unknown): void {
+    if (typeof raw === 'string' && raw.length > this.maxInboundLength) {
+      report(new Error(`Dropped a message of ${raw.length} characters`))
+      return
+    }
     const message = parseMessage(raw)
     if (!message) return
     this.notify('message', message)
@@ -266,7 +299,14 @@ export class Rcon extends EventEmitter<RconEvents> {
     if (message.success) {
       pending.resolve(message.data)
     } else {
-      pending.reject(new RconError(message.error.code, message.error.message))
+      const { code, message: text } = message.error
+      const known = SERVER_ERROR_CODES.has(code)
+      pending.reject(
+        new RconError(
+          known ? (code as RconErrorCode) : 'UNKNOWN_ERROR',
+          known ? text : `${code}: ${text}`
+        )
+      )
     }
   }
 

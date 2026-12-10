@@ -1,5 +1,4 @@
 import { createHmac } from 'node:crypto'
-import type { RconErrorCode } from './errors.js'
 
 export interface GameEvent {
   name: string
@@ -15,7 +14,7 @@ export type ServerMessage =
       type: 'result'
       id: string
       success: false
-      error: { code: RconErrorCode; message: string }
+      error: { code: string; message: string }
     }
   | { type: 'event'; id: string; timestamp: string; event: GameEvent }
 

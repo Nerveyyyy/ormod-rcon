@@ -5,6 +5,7 @@ export type RconErrorCode =
   | 'PLAYER_NOT_ONLINE'
   | 'PLAYER_NOT_FOUND'
   | 'SERVER_BUSY'
+  | 'UNKNOWN_ERROR'
   | 'NOT_CONNECTED'
   | 'TIMEOUT'
   | 'DISCONNECTED'
