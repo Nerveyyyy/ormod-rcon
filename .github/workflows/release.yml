@@ -17,6 +17,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: release-please
     permissions: {}
     steps:
       # an app token, because tags and PRs made with GITHUB_TOKEN start no workflows
@@ -137,11 +138,20 @@ jobs:
         run: pnpm test
         working-directory: packages/rcon
 
+      # a tarball publish skips prepublishOnly, so build first
+      - name: Build
+        run: pnpm build
+        working-directory: packages/rcon
+
+      # pnpm rewrites workspace: ranges when it packs, npm does not
+      - name: Pack
+        run: pnpm pack --pack-destination "$RUNNER_TEMP/pack"
+        working-directory: packages/rcon
+
       # stages the version through OIDC, and a maintainer approves it on npmjs.com with 2FA before it goes live
       - name: Publish to npm
         run: |
           version="${GITHUB_REF_NAME#ormod-rcon-v}"
           tag=latest
           [[ "$version" == *-* ]] && tag=beta
-          npm stage publish --access public --tag "$tag"
-        working-directory: packages/rcon
+          npm stage publish "$RUNNER_TEMP"/pack/*.tgz --access public --tag "$tag"

@@ -9,7 +9,8 @@ updates:
       default-days: 7
     open-pull-requests-limit: 10
     commit-message:
-      prefix: "chore"
+      prefix: "fix"
+      prefix-development: "chore"
       include: "scope"
     groups:
       npm-minor-patch:
@@ -40,8 +41,11 @@ updates:
     cooldown:
       default-days: 7
     commit-message:
-      prefix: "chore"
+      prefix: "fix"
       include: "scope"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       docker:
         patterns:
@@ -54,8 +58,12 @@ updates:
     cooldown:
       default-days: 7
     commit-message:
-      prefix: "chore"
+      prefix: "fix"
       include: "scope"
+    ignore:
+      - dependency-name: "ghcr.io/nerveyyyy/ormod-rcon"
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       docker-compose:
         patterns:

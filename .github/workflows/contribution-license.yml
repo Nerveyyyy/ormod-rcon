@@ -1,0 +1,29 @@
+name: Contribution license
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, reopened, synchronize]
+
+concurrency:
+  group: contribution-license-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  contribution-license:
+    name: contribution license
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.type != 'Bot'
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check the sign-off box is ticked
+        run: |
+          if ! printf '%s\n' "$PR_BODY" | grep -Eq '^- \[[xX]\] My commits are signed off'; then
+            echo "::error::Tick the sign-off box in the pull request description."
+            exit 1
+          fi
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}

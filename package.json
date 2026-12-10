@@ -1,5 +1,5 @@
 {
-  "name": "ormod-rcon",
+  "name": "ormod-rcon-dashboard",
   "version": "0.1.0",
   "description": "Self-hosted RCON dashboard for ORMOD: Directive dedicated servers.",
   "license": "Elastic-2.0",
@@ -15,7 +15,7 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "test:integration": "dotenvx run -e RUN_DB_TESTS=1 -- vitest run",
+    "test:integration": "dotenvx run -e RUN_DB_TESTS=1 --ignore MISSING_ENV_FILE -- vitest run",
     "db:generate": "pnpm --filter @ormod/database db:generate",
     "db:seed": "pnpm --filter @ormod/database db:seed",
     "db:check": "pnpm --filter @ormod/database db:check",
@@ -23,7 +23,8 @@
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "deps:check": "syncpack lint",
-    "deps:fix": "syncpack fix"
+    "deps:fix": "syncpack fix",
+    "verify": "pnpm deps:check && pnpm --filter @ormod/web routes:generate && git diff --exit-code apps/web/src/routeTree.gen.ts && pnpm db:check && pnpm db:generate && node scripts/check-migrations.mjs && pnpm lint && pnpm typecheck && pnpm build && pnpm test"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

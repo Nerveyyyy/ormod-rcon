@@ -4,8 +4,6 @@ on:
   branch_protection_rule:
   schedule:
     - cron: "27 6 * * 1"
-  push:
-    branches: [main]
 
 permissions: {}
 

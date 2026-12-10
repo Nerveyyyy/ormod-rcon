@@ -20,7 +20,6 @@
   "overrides": [
     {
       "includes": [
-        "apps/api/src/types.ts",
         "apps/api/src/lib/errors.ts",
         "apps/api/src/routes/**/schemas.ts"
       ],
