@@ -118,6 +118,25 @@ describe('resetOwnerPassword', () => {
     expect(res.statusCode).toBe(200)
   })
 
+  it('keeps the old password when the database work fails', async () => {
+    await addUser('fourth-owner@example.com', 'owner')
+    const failing = Object.create(app.db) as typeof app.db
+    failing.transaction = (async (
+      run: Parameters<typeof app.db.transaction>[0]
+    ) => {
+      return app.db.transaction(async (tx) => {
+        await run(tx)
+        throw new Error('db down')
+      })
+    }) as typeof app.db.transaction
+
+    await expect(
+      resetOwnerPassword(app.auth, failing, 'fourth-owner@example.com')
+    ).rejects.toThrow('db down')
+    const { res } = await signIn(app, 'fourth-owner@example.com', PASSWORD)
+    expect(res.statusCode).toBe(200)
+  })
+
   it('needs an email when several owners exist', async () => {
     const error = await resetOwnerPassword(app.auth, app.db).catch((e) => {
       return e as Error
