@@ -42,7 +42,7 @@ describe('env config', () => {
   it('applies defaults and leaves optional values unset', async () => {
     const app = await build()
     expect(app.config).toMatchObject({
-      HOST: '0.0.0.0',
+      HOST: '127.0.0.1',
       PORT: 3000,
       LOG_LEVEL: 'info',
       MCP_ENABLED: false,

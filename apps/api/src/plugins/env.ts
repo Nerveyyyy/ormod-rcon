@@ -4,7 +4,7 @@ import { z } from 'zod'
 // @fastify/env validates and coerces with Ajv, so this has to stay
 // expressible as plain JSON Schema: no transforms or refinements.
 const schema = z.object({
-  HOST: z.string().default('0.0.0.0'),
+  HOST: z.string().default('127.0.0.1'),
   PORT: z.number().default(3000),
   LOG_LEVEL: z.string().default('info'),
   PUBLIC_URL: z.string().regex(/^https?:\/\/[^/\s]+/),
