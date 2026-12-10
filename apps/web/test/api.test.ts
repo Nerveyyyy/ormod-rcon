@@ -18,6 +18,21 @@ describe('apiFetch', () => {
     expect(init.signal).toBeInstanceOf(AbortSignal)
   })
 
+  it('moves the retry header of a 429 into the body', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        return Response.json(
+          { message: 'slow' },
+          { status: 429, headers: { 'x-retry-after': '12' } }
+        )
+      })
+    )
+    const res = await apiFetch('/api/auth/sign-in/email')
+    expect(res.status).toBe(429)
+    expect(await res.json()).toEqual({ message: 'slow', retryAfter: 12 })
+  })
+
   it('wraps a fetch rejection in a NetworkError and keeps the cause', async () => {
     const cause = new TypeError('Failed to fetch')
     vi.stubGlobal(

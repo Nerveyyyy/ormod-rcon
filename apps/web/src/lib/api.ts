@@ -1,12 +1,19 @@
 export class ApiError extends Error {
   statusCode: number
   code?: string
+  retryAfter?: number
 
-  constructor(statusCode: number, message: string, code?: string) {
+  constructor(
+    statusCode: number,
+    message: string,
+    code?: string,
+    retryAfter?: number
+  ) {
     super(message)
     this.name = 'ApiError'
     this.statusCode = statusCode
     this.code = code
+    this.retryAfter = retryAfter
   }
 }
 
@@ -19,13 +26,31 @@ export class NetworkError extends Error {
 
 const FETCH_TIMEOUT_MS = 15_000
 
+// better-fetch drops response headers from its errors, so a 429 carries its
+// wait in the body
+const withRetryAfter = async (res: Response): Promise<Response> => {
+  if (res.status !== 429) return res
+  const seconds = Number(
+    res.headers.get('x-retry-after') ?? res.headers.get('retry-after')
+  )
+  if (!Number.isFinite(seconds) || seconds <= 0) return res
+  const body = (await res.json().catch(() => {
+    return {}
+  })) as Record<string, unknown>
+  return new Response(JSON.stringify({ ...body, retryAfter: seconds }), {
+    status: res.status,
+    statusText: res.statusText,
+    headers: { 'content-type': 'application/json' },
+  })
+}
+
 export const apiFetch: typeof fetch = async (input, init) => {
   const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS)
   const signal = init?.signal
     ? AbortSignal.any([init.signal, timeout])
     : timeout
   try {
-    return await fetch(input, { ...init, signal })
+    return await withRetryAfter(await fetch(input, { ...init, signal }))
   } catch (cause) {
     throw new NetworkError('Network request failed', { cause })
   }
@@ -56,11 +81,12 @@ export const api = async <T>(
   if (!res.ok) {
     const error = (await res.json().catch(() => {
       return {}
-    })) as { message?: string; code?: string }
+    })) as { message?: string; code?: string; retryAfter?: number }
     throw new ApiError(
       res.status,
       error.message ?? 'Request failed',
-      error.code
+      error.code,
+      error.retryAfter
     )
   }
   if (res.status === 204) return undefined as T

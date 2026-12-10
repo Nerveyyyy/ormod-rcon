@@ -54,7 +54,7 @@ describe('PasswordSection', () => {
     changePassword.mockResolvedValue({ data: {}, error: null })
     render(wrap())
 
-    fill('old-pw', 'new-pw')
+    fill('old-pw', 'new-password-1')
     fireEvent.click(screen.getByRole('button', { name: /update password/i }))
 
     await waitFor(() => {
@@ -62,7 +62,7 @@ describe('PasswordSection', () => {
     })
     expect(changePassword).toHaveBeenCalledWith({
       currentPassword: 'old-pw',
-      newPassword: 'new-pw',
+      newPassword: 'new-password-1',
       revokeOtherSessions: true,
     })
     expect(screen.getByLabelText(/current password/i)).toHaveProperty(
@@ -72,6 +72,29 @@ describe('PasswordSection', () => {
     expect(screen.getByLabelText(/new password/i)).toHaveProperty('value', '')
   })
 
+  it('refuses a new password equal to the current one', async () => {
+    render(wrap())
+
+    fill('same-password', 'same-password')
+    fireEvent.click(screen.getByRole('button', { name: /update password/i }))
+
+    expect(
+      await screen.findByText(
+        'The new password must differ from the current one.'
+      )
+    ).toBeDefined()
+    expect(changePassword).not.toHaveBeenCalled()
+  })
+
+  it('refuses a new password under 8 characters', () => {
+    render(wrap())
+
+    fill('old-pw', 'short')
+    fireEvent.click(screen.getByRole('button', { name: /update password/i }))
+
+    expect(changePassword).not.toHaveBeenCalled()
+  })
+
   it('shows the incorrect password message', async () => {
     changePassword.mockResolvedValue({
       data: null,
@@ -79,7 +102,7 @@ describe('PasswordSection', () => {
     })
     render(wrap())
 
-    fill('bad', 'new-pw')
+    fill('bad', 'new-password-1')
     fireEvent.click(screen.getByRole('button', { name: /update password/i }))
 
     expect(await screen.findByText('Incorrect password.')).toBeDefined()

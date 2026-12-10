@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { useForm } from '@tanstack/react-form'
 import { useQuery } from '@tanstack/react-query'
 import { IconKey } from '@tabler/icons-react'
@@ -18,17 +18,26 @@ export const PasskeySection = (): JSX.Element => {
   const passkeys = useQuery(passkeysQueryOptions)
   const addPasskey = useAddPasskey()
   const deletePasskey = useDeletePasskey()
+  const [confirmingId, setConfirmingId] = useState<string>()
 
   const form = useForm({
     defaultValues: { name: '' },
     onSubmit: ({ value, formApi }): void => {
       deletePasskey.reset()
-      addPasskey.mutate(value, {
-        onSuccess: (): void => {
-          formApi.reset()
-          toast.success(m.account_passkeys_added())
-        },
-      })
+      const name =
+        value.name.trim() ||
+        m.account_passkeys_default_name({
+          date: new Date().toLocaleDateString(),
+        })
+      addPasskey.mutate(
+        { name },
+        {
+          onSuccess: (): void => {
+            formApi.reset()
+            toast.success(m.account_passkeys_added())
+          },
+        }
+      )
     },
   })
 
@@ -59,7 +68,7 @@ export const PasskeySection = (): JSX.Element => {
             return (
               <li key={passkey.id} className="flex items-center gap-3 py-2">
                 <IconKey size={16} className="text-muted-foreground" />
-                <div className="flex-1">
+                <div className="min-w-0 flex-1">
                   <div className="text-sm text-foreground">
                     {passkey.name || m.account_passkeys_unnamed()}
                   </div>
@@ -69,27 +78,53 @@ export const PasskeySection = (): JSX.Element => {
                     })}
                   </div>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={deletePasskey.isPending}
-                  onClick={() => {
-                    if (!window.confirm(m.account_passkeys_remove_confirm())) {
-                      return
-                    }
-                    addPasskey.reset()
-                    deletePasskey.mutate(
-                      { id: passkey.id },
-                      {
-                        onSuccess: () => {
-                          toast.success(m.account_passkeys_removed())
-                        },
-                      }
-                    )
-                  }}
-                >
-                  {m.account_passkeys_remove()}
-                </Button>
+                {confirmingId === passkey.id ? (
+                  <div className="flex gap-1">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      autoFocus
+                      disabled={deletePasskey.isPending}
+                      onClick={() => {
+                        addPasskey.reset()
+                        deletePasskey.mutate(
+                          { id: passkey.id },
+                          {
+                            onSuccess: () => {
+                              toast.success(m.account_passkeys_removed())
+                            },
+                            onSettled: () => {
+                              setConfirmingId(undefined)
+                            },
+                          }
+                        )
+                      }}
+                    >
+                      {m.account_passkeys_remove_confirm()}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={deletePasskey.isPending}
+                      onClick={() => {
+                        setConfirmingId(undefined)
+                      }}
+                    >
+                      {m.account_passkeys_remove_cancel()}
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={deletePasskey.isPending}
+                    onClick={() => {
+                      setConfirmingId(passkey.id)
+                    }}
+                  >
+                    {m.account_passkeys_remove()}
+                  </Button>
+                )}
               </li>
             )
           })}

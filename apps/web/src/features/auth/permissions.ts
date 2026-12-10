@@ -1,4 +1,5 @@
 import { queryOptions, useQuery } from '@tanstack/react-query'
+import type { QueryClient } from '@tanstack/react-query'
 import { authClient, unwrap } from '@/lib/auth-client'
 
 type Permissions = Parameters<
@@ -19,6 +20,18 @@ export const useCan = (permissions: Permissions): boolean => {
   if (!data) return false
   return authClient.organization.checkRolePermission({
     role: data.role,
+    permissions,
+  })
+}
+
+export const canInRoute = async (
+  queryClient: QueryClient,
+  permissions: Permissions
+): Promise<boolean> => {
+  const active = await queryClient.ensureQueryData(activeRoleQueryOptions)
+  if (!active) return false
+  return authClient.organization.checkRolePermission({
+    role: active.role,
     permissions,
   })
 }

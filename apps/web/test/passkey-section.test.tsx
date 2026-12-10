@@ -53,22 +53,35 @@ describe('PasskeySection', () => {
     expect(await screen.findByText('Laptop')).toBeTruthy()
   })
 
-  it('removes only after confirmation', async () => {
+  it('removes only after an inline confirmation', async () => {
     deletePasskey.mockResolvedValue({ data: {}, error: null })
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     renderSection()
 
-    const remove = await screen.findByRole('button', { name: /^remove$/i })
-    fireEvent.click(remove)
-    expect(confirm).toHaveBeenCalledWith(
-      "Remove this passkey? You can't sign in with it any more."
-    )
+    fireEvent.click(await screen.findByRole('button', { name: /^remove$/i }))
     expect(deletePasskey).not.toHaveBeenCalled()
 
-    confirm.mockReturnValue(true)
-    fireEvent.click(remove)
+    fireEvent.click(screen.getByRole('button', { name: /^cancel$/i }))
+    expect(screen.queryByRole('button', { name: /^confirm$/i })).toBeNull()
+    expect(deletePasskey).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: /^remove$/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^confirm$/i }))
     await waitFor(() => {
       expect(deletePasskey).toHaveBeenCalledWith({ id: 'p1' })
+    })
+  })
+
+  it('names a passkey after the date when the name is empty', async () => {
+    addPasskey.mockResolvedValue({ data: {}, error: null })
+    renderSection()
+    await screen.findByText('Laptop')
+
+    fireEvent.click(screen.getByRole('button', { name: /add passkey/i }))
+
+    await waitFor(() => {
+      expect(addPasskey).toHaveBeenCalledWith({
+        name: `Passkey ${new Date().toLocaleDateString()}`,
+      })
     })
   })
 

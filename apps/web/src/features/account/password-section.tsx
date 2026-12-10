@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { useForm } from '@tanstack/react-form'
 import { toast } from 'sonner'
 import { m } from '@/paraglide/messages.js'
@@ -11,10 +11,13 @@ import { useChangePassword } from '@/features/auth/queries'
 
 export const PasswordSection = (): JSX.Element => {
   const changePassword = useChangePassword()
+  const [same, setSame] = useState(false)
 
   const form = useForm({
     defaultValues: { currentPassword: '', newPassword: '' },
     onSubmit: ({ value, formApi }): void => {
+      setSame(value.newPassword === value.currentPassword)
+      if (value.newPassword === value.currentPassword) return
       changePassword.mutate(value, {
         onSuccess: (): void => {
           formApi.reset()
@@ -35,6 +38,7 @@ export const PasswordSection = (): JSX.Element => {
         </p>
       </header>
 
+      {same && <FormError>{m.account_password_same()}</FormError>}
       {changePassword.error && (
         <FormError>{errorMessage(changePassword.error)}</FormError>
       )}
@@ -82,9 +86,11 @@ export const PasswordSection = (): JSX.Element => {
                   type="password"
                   autoComplete="new-password"
                   required
+                  minLength={8}
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(e) => {
+                    setSame(false)
                     field.handleChange(e.target.value)
                   }}
                 />

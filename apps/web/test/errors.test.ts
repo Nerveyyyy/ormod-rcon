@@ -29,6 +29,12 @@ describe('errorMessage', () => {
     )
   })
 
+  it('shows the wait when a 429 carries one', () => {
+    expect(errorMessage(new ApiError(429, 'slow down', undefined, 24.2))).toBe(
+      'Too many attempts. Try again in 25s.'
+    )
+  })
+
   it.each([
     [
       400,

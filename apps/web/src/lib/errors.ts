@@ -61,6 +61,7 @@ const CODE_MESSAGES = new Map<string, () => string>([
   ],
   ['PASSWORD_TOO_SHORT', m.error_password_too_short],
   ['PASSWORD_TOO_LONG', m.error_password_too_long],
+  ['PASSWORD_UNCHANGED', m.error_password_unchanged],
 ])
 
 // generic server errors carry no code, only a status
@@ -86,6 +87,11 @@ export const errorMessage = (error: unknown): string => {
   const message =
     (error.code ? CODE_MESSAGES.get(error.code) : undefined) ??
     STATUS_MESSAGES.get(error.statusCode)
+  if (error.statusCode === 429 && error.retryAfter && !error.code) {
+    return m.error_too_many_attempts_wait({
+      seconds: Math.ceil(error.retryAfter),
+    })
+  }
   if (message) return message()
   return error.statusCode >= 500 ? m.error_server() : m.error_generic()
 }

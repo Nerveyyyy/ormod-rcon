@@ -1,4 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { m } from '@/paraglide/messages.js'
 import { ApiError } from '@/lib/api'
 import { sessionKey } from './queries'
 
@@ -52,6 +54,7 @@ export const createSessionLostHandler = (
     const router = getRouter()
     if (router.state.location.pathname === '/login') return
     ending = true
+    toast(m.error_signed_out())
     try {
       await endSession(router.navigate, queryClient, router.state.location.href)
     } finally {

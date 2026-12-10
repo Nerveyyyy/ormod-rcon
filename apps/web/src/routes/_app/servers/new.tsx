@@ -1,9 +1,10 @@
 import type { JSX } from 'react'
-import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import type { CreateServerBody } from '@ormod/api/schemas/servers'
 import { m } from '@/paraglide/messages.js'
 import { pageTitle } from '@/lib/page-title'
+import { canInRoute } from '@/features/auth/permissions'
 import { useCreateServer } from '@/features/servers/queries'
 import { ServerForm } from '@/features/servers/server-form'
 
@@ -34,6 +35,11 @@ const NewServerPage = (): JSX.Element => {
 }
 
 export const Route = createFileRoute('/_app/servers/new')({
+  beforeLoad: async ({ context }) => {
+    if (!(await canInRoute(context.queryClient, { server: ['create'] }))) {
+      throw redirect({ to: '/servers' })
+    }
+  },
   component: NewServerPage,
   head: () => {
     return { meta: [{ title: pageTitle(m.servers_new_title()) }] }

@@ -29,6 +29,7 @@ interface AuthError {
   message?: string
   // the OAuth endpoints name the code `error`
   error?: string
+  retryAfter?: number
 }
 
 export const unwrap = <D>(
@@ -38,7 +39,8 @@ export const unwrap = <D>(
     throw new ApiError(
       res.error.status,
       res.error.message ?? 'Request failed',
-      res.error.code ?? res.error.error
+      res.error.code ?? res.error.error,
+      res.error.retryAfter
     )
   }
   return res.data

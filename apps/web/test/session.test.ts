@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { sessionKey } from '@/features/auth/queries'
 import {
   createSessionLostHandler,
@@ -7,6 +8,10 @@ import {
   isSessionLost,
 } from '@/features/auth/session'
 import { ApiError } from '@/lib/api'
+
+vi.mock('sonner', () => {
+  return { toast: vi.fn() }
+})
 
 const unauthorized = new ApiError(401, 'unauthorized')
 const passwordChange = new ApiError(403, 'change', 'PASSWORD_CHANGE_REQUIRED')
@@ -112,6 +117,7 @@ describe('createSessionLostHandler', () => {
   }
 
   beforeEach(() => {
+    vi.mocked(toast).mockClear()
     router.navigate.mockReset()
     router.navigate.mockResolvedValue(undefined)
     router.state.location.pathname = '/servers'
@@ -128,6 +134,19 @@ describe('createSessionLostHandler', () => {
       to: '/login',
       search: { redirect: '/servers?tab=1' },
     })
+  })
+
+  it('tells the user they were signed out', async () => {
+    await failQuery(unauthorized)
+    expect(toast).toHaveBeenCalledWith(
+      'You were signed out. Sign in again to continue.'
+    )
+  })
+
+  it('stays silent when the error is not a lost session', async () => {
+    await failQuery(new ApiError(403, 'no', 'forbidden'))
+    await failQuery(unauthorized, { authFlow: true })
+    expect(toast).not.toHaveBeenCalled()
   })
 
   it('triggers on a forced password change', async () => {
