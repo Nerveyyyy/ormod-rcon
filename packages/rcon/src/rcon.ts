@@ -10,6 +10,7 @@ import { serverCommands } from './commands/server.js'
 import { type DisconnectCode, isServerErrorCode, RconError } from './errors.js'
 import { RESERVED_EVENTS, type RconEvents } from './events.js'
 import {
+  HANDSHAKE_TIMEOUT_MS,
   MAX_BACKOFF_MS,
   MAX_INBOUND_LENGTH,
   MAX_MESSAGE_LENGTH,
@@ -63,6 +64,7 @@ export class Rcon extends EventEmitter<RconEvents> {
   private readonly password: string
   private readonly reconnect: boolean
   private readonly timeoutMs: number
+  private readonly handshakeTimeoutMs: number
   private readonly pingIntervalMs: number
   private readonly minBackoffMs: number
   private readonly maxBackoffMs: number
@@ -85,6 +87,7 @@ export class Rcon extends EventEmitter<RconEvents> {
     this.password = options.password
     this.reconnect = options.reconnect ?? true
     this.timeoutMs = options.timeoutMs ?? 5_000
+    this.handshakeTimeoutMs = options.handshakeTimeoutMs ?? HANDSHAKE_TIMEOUT_MS
     this.pingIntervalMs = options.pingIntervalMs ?? PING_INTERVAL_MS
     this.minBackoffMs = options.minBackoffMs ?? MIN_BACKOFF_MS
     this.maxBackoffMs = options.maxBackoffMs ?? MAX_BACKOFF_MS
@@ -157,7 +160,7 @@ export class Rcon extends EventEmitter<RconEvents> {
       return
     }
     this.socket = socket
-    this.schedule(this.timeoutMs, () => this.close('CONNECT_FAILED'))
+    this.schedule(this.handshakeTimeoutMs, () => this.close('CONNECT_FAILED'))
     let reason = ''
     socket.addEventListener('error', (event) => {
       reason = event.message || errorText(event.error)

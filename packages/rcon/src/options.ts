@@ -1,3 +1,4 @@
+export const HANDSHAKE_TIMEOUT_MS = 5_000
 export const PING_INTERVAL_MS = 30_000
 export const MIN_BACKOFF_MS = 1_000
 export const MAX_BACKOFF_MS = 30_000
@@ -14,6 +15,7 @@ export interface RconOptions {
   secure?: boolean
   reconnect?: boolean
   timeoutMs?: number
+  handshakeTimeoutMs?: number
   pingIntervalMs?: number
   minBackoffMs?: number
   maxBackoffMs?: number

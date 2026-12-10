@@ -37,7 +37,8 @@ await rcon.players.kick('76561198000000000', 'AFK')
 | `host`, `port`, `password`     | required          | Server address, RCON port and password.        |
 | `secure`                       | `false`           | Use `wss://`, for a TLS proxy.                 |
 | `reconnect`                    | `true`            | Reconnect after a dropped connection.          |
-| `timeoutMs`                    | `5_000`           | Timeout for a command, handshake and pong.     |
+| `timeoutMs`                    | `5_000`           | Timeout for a command and a pong.              |
+| `handshakeTimeoutMs`           | `5_000`           | Timeout for connect and auth.                  |
 | `pingIntervalMs`               | `30_000`          | Time between keepalive pings.                  |
 | `minBackoffMs`, `maxBackoffMs` | `1_000`, `30_000` | Reconnect wait range, doubles per failure.     |
 | `maxPendingCommands`           | `128`             | Commands awaiting a reply, then `SERVER_BUSY`. |

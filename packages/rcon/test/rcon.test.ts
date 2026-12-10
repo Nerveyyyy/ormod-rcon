@@ -119,6 +119,23 @@ describe('connect', () => {
     })
   })
 
+  it('rejects CONNECT_FAILED after handshakeTimeoutMs and keeps reconnecting', async () => {
+    const { rcon } = await setup(
+      { answerAuth: false },
+      { handshakeTimeoutMs: 200, timeoutMs: 30_000 }
+    )
+    const disconnect = once(rcon, 'disconnect')
+    const start = Date.now()
+    await expect(rcon.connect()).rejects.toMatchObject({
+      code: 'CONNECT_FAILED',
+    })
+    expect(Date.now() - start).toBeLessThan(2_000)
+    expect(await disconnect).toEqual({
+      code: 'CONNECT_FAILED',
+      reconnecting: true,
+    })
+  })
+
   it('returns the same promise while a connect is in flight', async () => {
     const { rcon } = await setup()
     const first = rcon.connect()

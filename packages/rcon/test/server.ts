@@ -12,6 +12,7 @@ interface Reply {
 export interface TestServerOptions {
   password?: string
   answerPings?: boolean
+  answerAuth?: boolean
   onCommand?: (cmd: string, data: unknown) => Reply | 'silent'
 }
 
@@ -95,6 +96,7 @@ export const startServer = async (
       if (message.type === 'auth') {
         const hash = createHmac('sha256', password).update(nonce).digest('hex')
         if (message.hash !== hash) return socket.close()
+        if (options.answerAuth === false) return
         send({ type: 'auth_ok', serverName: 'Test', version: '1.0' })
       } else if (message.type === 'ping') {
         if (options.answerPings !== false) {
