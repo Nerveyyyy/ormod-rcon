@@ -19,7 +19,7 @@
     "dist"
   ],
   "scripts": {
-    "dev": "tsx watch --conditions=@ormod/source src/index.ts",
+    "dev": "node --watch --conditions=@ormod/source --import tsx src/index.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",

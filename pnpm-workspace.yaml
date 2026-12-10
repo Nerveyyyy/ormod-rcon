@@ -28,3 +28,7 @@ permissions:
     skills: false
   "@tanstack/react-table":
     skills: false
+
+# scripts run in pnpm's own shell on every OS, so Ctrl+C never stops at cmd.exe's
+# "Terminate batch job" prompt on Windows
+shellEmulator: true
