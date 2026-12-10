@@ -9,11 +9,8 @@ WORKDIR /app
 
 # prune each app into its own isolated subgraph so their deps never mix
 FROM base AS pruner
-COPY pnpm-lock.yaml ./
-# the version the lockfile resolves, so the image prunes with the turbo the repo uses
-RUN version=$(sed -n '/^      turbo:$/{n;n;s/.*version: //p;q}' pnpm-lock.yaml) \
-  && test -n "$version" \
-  && npm install -g "turbo@$version"
+ARG TURBO_VERSION=2.11.13
+RUN npm install -g turbo@${TURBO_VERSION}
 COPY . .
 RUN turbo prune @ormod/api --docker --out-dir out-api
 RUN turbo prune @ormod/web --docker --out-dir out-web
