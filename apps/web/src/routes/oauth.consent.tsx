@@ -13,15 +13,20 @@ import {
 
 interface ConsentSearch {
   client_id?: string
+  redirect_uri?: string
 }
 
 const ConsentPage = (): JSX.Element => {
-  const { client_id: clientId } = Route.useSearch()
+  const { client_id: clientId, redirect_uri: redirectUri } = Route.useSearch()
   const user = useQuery(sessionQueryOptions).data?.user.email ?? ''
   return (
     <AuthLayout>
       {clientId ? (
-        <OAuthConsent clientId={clientId} user={user} />
+        <OAuthConsent
+          clientId={clientId}
+          user={user}
+          redirectUri={redirectUri}
+        />
       ) : (
         <OAuthRequestInvalid />
       )}
@@ -36,6 +41,10 @@ export const Route = createFileRoute('/oauth/consent')({
     return {
       client_id:
         typeof search.client_id === 'string' ? search.client_id : undefined,
+      redirect_uri:
+        typeof search.redirect_uri === 'string'
+          ? search.redirect_uri
+          : undefined,
     }
   },
   beforeLoad: requireSession,

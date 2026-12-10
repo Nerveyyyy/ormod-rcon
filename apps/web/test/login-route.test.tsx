@@ -70,12 +70,23 @@ describe('login validateSearch', () => {
     })
   })
 
-  it.each([['//evil.com'], ['https://evil.com'], ['evil'], [42], [undefined]])(
-    'drops %s',
-    (value) => {
-      expect(validate({ redirect: value })).toEqual({ redirect: undefined })
-    }
-  )
+  it.each([
+    ['//evil.com'],
+    ['https://evil.com'],
+    ['/\\evil.com'],
+    ['evil'],
+    [42],
+    [undefined],
+  ])('drops %s', (value) => {
+    expect(validate({ redirect: value })).toEqual({ redirect: undefined })
+  })
+
+  it('keeps the OAuth signature', () => {
+    expect(validate({ sig: 'abc' })).toEqual({
+      redirect: undefined,
+      sig: 'abc',
+    })
+  })
 
   it('drops a missing redirect', () => {
     expect(validate({})).toEqual({ redirect: undefined })

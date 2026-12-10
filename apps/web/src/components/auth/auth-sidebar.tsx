@@ -26,8 +26,6 @@ export const AuthSidebar = (): JSX.Element => {
           <li>{m.auth_sidebar_feature_schedules()}</li>
         </ul>
       </div>
-
-      <div className="auth-sidebar-version">v{__APP_VERSION__}</div>
     </aside>
   )
 }

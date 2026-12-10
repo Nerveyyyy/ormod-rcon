@@ -16,6 +16,7 @@ type Step = 'credentials' | 'twoFactor' | 'changePassword'
 
 interface LoginSearch {
   redirect?: string
+  sig?: string
 }
 
 const LoginPage = (): JSX.Element => {
@@ -37,7 +38,7 @@ const LoginPage = (): JSX.Element => {
     // in an MCP sign-in better-auth answers with the next OAuth step, and its
     // client is already following it
     if (new URLSearchParams(window.location.search).has('sig')) return
-    void navigate({ to: redirectTo ?? '/' })
+    void navigate({ href: redirectTo ?? '/' })
   }
 
   // sign-in / 2FA have refreshed the session by now; a forced account moves to
@@ -109,8 +110,14 @@ export const Route = createFileRoute('/login')({
     const target =
       typeof search.redirect === 'string' ? search.redirect : undefined
     const isInternal =
-      !!target && target.startsWith('/') && !target.startsWith('//')
-    return { redirect: isInternal ? target : undefined }
+      !!target &&
+      target.startsWith('/') &&
+      !target.startsWith('//') &&
+      new URL(target, window.location.origin).origin === window.location.origin
+    return {
+      redirect: isInternal ? target : undefined,
+      sig: typeof search.sig === 'string' ? search.sig : undefined,
+    }
   },
   beforeLoad: redirectIfSignedIn,
   component: LoginPage,

@@ -66,7 +66,7 @@ export const DashboardShell = ({
             )
           })}
         </nav>
-        <div className="border-t border-border p-3">
+        <div className="space-y-1 border-t border-border p-3">
           <Button
             variant="ghost"
             size="sm"
@@ -76,6 +76,9 @@ export const DashboardShell = ({
           >
             {m.layout_signout()}
           </Button>
+          <p className="px-3 text-xs tabular-nums text-muted-foreground/70">
+            v{__APP_VERSION__}
+          </p>
         </div>
       </aside>
       <main id="main" tabIndex={-1} className="flex-1 overflow-auto p-8">

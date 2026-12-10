@@ -11,6 +11,7 @@ import { oauthClientQueryOptions, useConsent } from './queries'
 interface Props {
   clientId: string
   user: string
+  redirectUri?: string
 }
 
 export const OAuthRequestInvalid = (): JSX.Element => {
@@ -22,11 +23,19 @@ export const OAuthRequestInvalid = (): JSX.Element => {
   )
 }
 
-export const OAuthConsent = ({ clientId, user }: Props): JSX.Element => {
+export const OAuthConsent = ({
+  clientId,
+  user,
+  redirectUri,
+}: Props): JSX.Element => {
   const client = useQuery(oauthClientQueryOptions(clientId))
   const consent = useConsent()
   // stays disabled while the browser follows the redirect
   const busy = consent.isPending || consent.isSuccess
+
+  const host = URL.canParse(redirectUri ?? '')
+    ? new URL(redirectUri as string).host
+    : undefined
 
   if (client.isPending) return <LoadingCard />
   if (!client.data) return <OAuthRequestInvalid />
@@ -40,6 +49,11 @@ export const OAuthConsent = ({ clientId, user }: Props): JSX.Element => {
       })}
     >
       <div className="auth-form auth-form--stacked">
+        {host && (
+          <p className="text-sm text-muted-foreground">
+            {m.oauth_consent_returns_to({ host })}
+          </p>
+        )}
         {consent.error && (
           <FormError className="mb-3">{errorMessage(consent.error)}</FormError>
         )}

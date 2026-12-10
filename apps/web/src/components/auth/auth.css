@@ -138,13 +138,6 @@
   box-shadow: 0 0 10px rgba(232, 136, 46, 0.6);
 }
 
-.auth-sidebar-version {
-  font-family: var(--mono);
-  font-size: 11px;
-  color: rgba(224, 222, 210, 0.45);
-  letter-spacing: 1px;
-}
-
 .auth-shell-stage {
   position: relative;
   z-index: 1;

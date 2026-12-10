@@ -8,7 +8,7 @@ export const AuthPreviewDashboard = (): JSX.Element => {
           <span className="light r" />
           <span className="light y" />
           <span className="light g" />
-          <span className="url">your-community.ormod.gg</span>
+          <span className="url">rcon.example.com</span>
         </div>
         <img
           className="auth-preview-img"

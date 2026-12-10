@@ -25,11 +25,13 @@ export const redirectIfSignedIn = async ({
   search,
 }: {
   context: GuardContext
-  search: { redirect?: string }
+  search: { redirect?: string; sig?: string }
 }): Promise<void> => {
+  // an OAuth sign-in step (prompt=login, max_age) lands here while signed in
+  if (search.sig) return
   const session = await context.queryClient.ensureQueryData(sessionQueryOptions)
   // a forced account stays on /login to render the change-password step
   if (session && !session.user.mustChangePassword) {
-    throw redirect({ to: search.redirect ?? '/' })
+    throw redirect({ href: search.redirect ?? '/' })
   }
 }

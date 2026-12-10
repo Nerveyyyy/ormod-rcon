@@ -149,7 +149,14 @@ describe('redirectIfSignedIn', () => {
       })
     })
     expect(isRedirect(error)).toBe(true)
-    expect(error).toMatchObject({ options: { to: '/servers' } })
+    expect(error).toMatchObject({ options: { href: '/servers' } })
+  })
+
+  it('stays put during an OAuth step even when signed in', async () => {
+    const queryClient = seeded(false)
+    await expect(
+      redirectIfSignedIn({ context: { queryClient }, search: { sig: 'abc' } })
+    ).resolves.toBeUndefined()
   })
 
   it('does nothing when there is no session', async () => {

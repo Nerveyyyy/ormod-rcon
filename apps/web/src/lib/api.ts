@@ -30,24 +30,3 @@ export const apiFetch: typeof fetch = async (input, init) => {
     throw new NetworkError('Network request failed', { cause })
   }
 }
-
-export const request = async <T>(
-  method: string,
-  path: string,
-  body?: unknown
-): Promise<T> => {
-  const res = await apiFetch(path, {
-    method,
-    credentials: 'include',
-    headers:
-      body === undefined ? undefined : { 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-  if (!res.ok) {
-    const err = (await res.json().catch(() => {
-      return {}
-    })) as { message?: string; code?: string }
-    throw new ApiError(res.status, err.message ?? '', err.code)
-  }
-  return res.status === 204 ? (undefined as T) : ((await res.json()) as T)
-}
