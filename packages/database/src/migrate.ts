@@ -17,7 +17,10 @@ export const runMigrations = async (
   try {
     await sql`select pg_advisory_lock(${MIGRATION_LOCK_ID})`
     try {
-      await migrate(drizzle(sql), { migrationsFolder })
+      await migrate(drizzle(sql), {
+        migrationsFolder,
+        migrationsTable: 'ormod_migrations',
+      })
     } finally {
       // a dropped connection already released the lock, and a throw here
       // would hide the migration error

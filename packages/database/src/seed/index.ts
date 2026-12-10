@@ -1,8 +1,8 @@
+import { randomUUIDv7 } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { reset, seed } from 'drizzle-seed'
 import postgres from 'postgres'
-import { uuidv7 } from 'uuidv7'
 import { member, organization, user } from '../schema/index.js'
 import { runMigrations } from '../migrate.js'
 import { assertResetAllowed } from './guard.js'
@@ -39,7 +39,7 @@ try {
     .where(eq(organization.slug, ORG_SLUG))
     .limit(1)
   if (!org) {
-    org = { id: uuidv7() }
+    org = { id: randomUUIDv7() }
     await db.insert(organization).values({
       id: org.id,
       name: ORG_NAME,
