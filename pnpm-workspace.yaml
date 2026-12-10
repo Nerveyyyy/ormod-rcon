@@ -17,6 +17,7 @@ strictDepBuilds: true
 allowBuilds:
   "@scarf/scarf": false
   esbuild: true
+  msgpackr-extract: false
   cpu-features: false
   protobufjs: false
   ssh2: false
