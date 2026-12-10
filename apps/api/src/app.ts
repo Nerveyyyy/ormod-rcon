@@ -5,7 +5,7 @@ import {
   serializerCompiler,
   validatorCompiler,
 } from '@fastify/type-provider-zod'
-import Fastify, { type FastifyInstance } from 'fastify'
+import type { FastifyPluginAsync } from 'fastify'
 import { clientIpHook } from './lib/client-ip.js'
 import { errorHandler } from './lib/error-handler.js'
 import { loggerOptions, RequestLogController } from './lib/logger.js'
@@ -15,9 +15,9 @@ import env, { autoConfig as envConfig } from './plugins/env.js'
 
 const rootDir = dirname(fileURLToPath(import.meta.url))
 
-export const buildApp = async (): Promise<FastifyInstance> => {
+export const serverOptions = () => {
   const trustedProxies = parseTrustedProxies(process.env.TRUSTED_PROXIES)
-  const app = Fastify({
+  return {
     logger: loggerOptions(),
     logController: new RequestLogController(),
     trustProxy: trustedProxies,
@@ -32,47 +32,52 @@ export const buildApp = async (): Promise<FastifyInstance> => {
     // a replica can wait on the migration lock while another one migrates
     pluginTimeout: 120_000,
     genReqId: requestIdGenerator(trustedProxies),
-  })
+  }
+}
 
-  // before any plugin, so the rate limiter already sees the client ip
-  app.addHook(
+const serviceApp: FastifyPluginAsync = async (fastify) => {
+  await fastify.register(env, envConfig())
+
+  fastify.setValidatorCompiler(validatorCompiler)
+  fastify.setSerializerCompiler(serializerCompiler)
+  // routes copy the error handler when they register, so set it first
+  fastify.setErrorHandler(errorHandler)
+
+  // before the plugins, so the rate limiter already sees the client ip
+  fastify.addHook(
     'onRequest',
-    clientIpHook(trustedProxies, process.env.CLIENT_IP_HEADER)
+    clientIpHook(
+      parseTrustedProxies(fastify.config.TRUSTED_PROXIES),
+      fastify.config.CLIENT_IP_HEADER
+    )
   )
-  app.addHook('onRequest', async (request, reply) => {
+  fastify.addHook('onRequest', async (request, reply) => {
     reply.header('x-request-id', request.id)
   })
 
-  await app.register(env, envConfig())
-
-  app.setValidatorCompiler(validatorCompiler)
-  app.setSerializerCompiler(serializerCompiler)
-  // routes copy the error handler when they register, so set it first
-  app.setErrorHandler(errorHandler)
-
-  await app.register(autoload, {
+  await fastify.register(autoload, {
     dir: join(rootDir, 'plugins/external'),
     options: {},
   })
-  await app.register(autoload, {
+  await fastify.register(autoload, {
     dir: join(rootDir, 'plugins/app'),
     options: {},
   })
-  await app.register(autoload, {
+  await fastify.register(autoload, {
     dir: join(rootDir, 'routes'),
     options: { prefix: '/api' },
   })
 
-  app.setNotFoundHandler(
+  fastify.setNotFoundHandler(
     {
-      preHandler: app.rateLimit({
+      preHandler: fastify.rateLimit({
         max: 20,
         timeWindow: 1000,
       }),
     },
     (request, reply) => {
       if (
-        app.serveWeb &&
+        fastify.serveWeb &&
         request.method === 'GET' &&
         !request.url.startsWith('/api') &&
         !request.url.startsWith('/.well-known/')
@@ -83,6 +88,6 @@ export const buildApp = async (): Promise<FastifyInstance> => {
       return reply.notFound()
     }
   )
-
-  return app
 }
+
+export default serviceApp

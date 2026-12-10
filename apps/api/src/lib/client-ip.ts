@@ -7,7 +7,9 @@ import type { FastifyRequest } from 'fastify'
 // which trusts X-Forwarded-For as sent, all agree.
 export const clientIpHook = (trustedProxies: string[], header?: string) => {
   const isTrusted = proxyAddr.compile(trustedProxies)
+  const isPrivate = proxyAddr.compile('uniquelocal')
   const name = header?.trim().toLowerCase()
+  let warned = false
 
   return async (request: FastifyRequest): Promise<void> => {
     const { raw } = request
@@ -18,6 +20,18 @@ export const clientIpHook = (trustedProxies: string[], header?: string) => {
       typeof value === 'string' && isIP(value) && from && isTrusted(from, 0)
         ? value
         : request.ip
+    if (
+      !warned &&
+      raw.headers['x-forwarded-for'] &&
+      from &&
+      isPrivate(from, 0) &&
+      !isTrusted(from, 0)
+    ) {
+      warned = true
+      request.log.warn(
+        `X-Forwarded-For arrived from ${from}, which is not a trusted proxy, so the client address is ${from}. Set TRUSTED_PROXIES if a reverse proxy runs there.`
+      )
+    }
     raw.headers['x-forwarded-for'] = ip
   }
 }

@@ -49,7 +49,7 @@ describe.skipIf(!RUN)('database runtime', () => {
     const handle = await createDatabase({ connectionString: url })
     try {
       const [row] = await handle.pg`
-        select count(*)::int as n from drizzle.__drizzle_migrations
+        select count(*)::int as n from drizzle.ormod_migrations
       `
       expect(row?.n).toBe(entries.length)
     } finally {

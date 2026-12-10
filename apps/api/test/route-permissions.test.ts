@@ -2,6 +2,12 @@ import type { FastifyInstance, RouteOptions } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { buildApi } from './helpers/build-api.js'
 
+vi.mock('@ormod/database', async (importOriginal) => {
+  const { fakeDatabase } = await import('./helpers/fake-database.js')
+  return fakeDatabase(await importOriginal())
+})
+vi.mock('@ormod/redis', () => import('./helpers/fake-redis.js'))
+
 vi.mock('@ormod/auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@ormod/auth')>()
   const { fakeAuth } = await import('./helpers/fake-auth.js')
@@ -49,7 +55,10 @@ const call = (key: string, user?: string) => {
 describe('route permissions', () => {
   it('has a row for every signed-in route and no stale rows', () => {
     const signedIn = [...routes]
-      .filter(([, route]) => !route.config?.public)
+      // the docs gate is covered in auth-gate.test.ts
+      .filter(([key, route]) => {
+        return !route.config?.public && !key.includes(' /api/docs')
+      })
       .map(([key]) => key)
     expect(signedIn.sort()).toEqual(Object.keys(TABLE).sort())
   })

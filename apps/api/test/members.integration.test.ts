@@ -1,3 +1,4 @@
+import { randomUUIDv7 } from 'node:crypto'
 import { eq, member, organization, user } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -221,5 +222,33 @@ describe.skipIf(!RUN)('members through the organization endpoints', () => {
     expect(rows).toHaveLength(0)
     const signedIn = await signInAs(app, target.email, PASSWORD)
     expect(signedIn.res.statusCode).not.toBe(200)
+  })
+
+  it('keeps the account while another membership remains', async () => {
+    const target = await addUser('member')
+    const [other] = await app.db
+      .insert(organization)
+      .values({
+        id: randomUUIDv7(),
+        name: 'Other',
+        slug: 'other',
+        createdAt: new Date(),
+      })
+      .returning({ id: organization.id })
+    await app.db.insert(member).values({
+      id: randomUUIDv7(),
+      organizationId: other?.id ?? '',
+      userId: target.userId,
+      role: 'member',
+      createdAt: new Date(),
+    })
+
+    const res = await remove(ownerCookie, target.memberId)
+    expect(res.statusCode).toBe(200)
+    const rows = await app.db
+      .select()
+      .from(user)
+      .where(eq(user.id, target.userId))
+    expect(rows).toHaveLength(1)
   })
 })

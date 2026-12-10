@@ -110,8 +110,8 @@ describe.skipIf(!RUN)('mcp', () => {
     return back.searchParams
   }
 
-  // the whole client side: discovery, registration, PKCE and the token
-  const connect = async (cookie: string) => {
+  // the client side up to the token: discovery, registration and PKCE
+  const authorize = async (cookie: string, scope?: string) => {
     const { provider, saved } = memoryProvider()
     const endpoint = new URL(`${url}/mcp`)
     const first = new StreamableHTTPClientTransport(endpoint, {
@@ -120,9 +120,15 @@ describe.skipIf(!RUN)('mcp', () => {
     await expect(
       new Client({ name: 'test', version: '1' }).connect(first)
     ).rejects.toBeInstanceOf(UnauthorizedError)
-    expect(saved.authorizationUrl).toBeDefined()
-    await first.finishAuth(await consent(saved.authorizationUrl as URL, cookie))
+    const authorizationUrl = saved.authorizationUrl as URL
+    expect(authorizationUrl).toBeDefined()
+    if (scope) authorizationUrl.searchParams.set('scope', scope)
+    await first.finishAuth(await consent(authorizationUrl, cookie))
+    return { provider, saved, endpoint }
+  }
 
+  const connect = async (cookie: string) => {
+    const { provider, saved, endpoint } = await authorize(cookie)
     const client = new Client({ name: 'test', version: '1' })
     await client.connect(
       new StreamableHTTPClientTransport(endpoint, { authProvider: provider })
@@ -257,6 +263,30 @@ describe.skipIf(!RUN)('mcp', () => {
       JSON.parse((refused.content as { text: string }[])[0]?.text ?? '')
     ).toMatchObject({ statusCode: 403 })
     await member.client.close()
+  })
+
+  it('grants the dashboard scope to a client that asks for it', async () => {
+    const { client, token } = await connect(ownerCookie)
+    await client.close()
+    const claims = JSON.parse(
+      Buffer.from(token.split('.')[1] ?? '', 'base64url').toString()
+    )
+    expect(claims.scope.split(' ')).toContain('dashboard')
+  })
+
+  it('refuses a token without the dashboard scope', async () => {
+    const { saved } = await authorize(ownerCookie, 'openid offline_access')
+    const res = await app.inject({
+      method: 'POST',
+      url: '/mcp',
+      headers: {
+        authorization: `Bearer ${saved.tokens?.access_token}`,
+        accept: 'application/json, text/event-stream',
+      },
+      payload: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
+    })
+    expect(res.statusCode).toBe(403)
+    expect(res.headers['www-authenticate']).toContain('insufficient_scope')
   })
 
   it('accepts the token on /mcp only', async () => {

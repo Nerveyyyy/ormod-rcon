@@ -1,6 +1,6 @@
+import { randomUUIDv7 } from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
 import proxyAddr from '@fastify/proxy-addr'
-import { uuidv7 } from 'uuidv7'
 
 const SAFE_REQUEST_ID = /^[\w.:-]{1,128}$/
 
@@ -18,6 +18,6 @@ export const requestIdGenerator = (trustedProxies: string[]) => {
     ) {
       return incoming
     }
-    return uuidv7()
+    return randomUUIDv7()
   }
 }

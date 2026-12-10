@@ -4,7 +4,7 @@ import {
   type JsonSchemaType,
   McpServer,
 } from '@modelcontextprotocol/server'
-import { requireMcpAuth } from '@ormod/auth'
+import { MCP_SCOPE, requireMcpAuth } from '@ormod/auth'
 import type { FastifyInstance, FastifyPluginAsync, HTTPMethods } from 'fastify'
 import fp from 'fastify-plugin'
 import { type McpCaller, mcpCaller } from '../../lib/mcp-caller.js'
@@ -191,7 +191,7 @@ const mcpPlugin: FastifyPluginAsync = async (fastify) => {
             return handler.fetch(webRequest, { parsedBody: request.body })
           })
         },
-        { resource }
+        { resource, requiredScopes: [MCP_SCOPE] }
       )
       return reply.send(await serve(toWebRequest(request, PUBLIC_URL)))
     },

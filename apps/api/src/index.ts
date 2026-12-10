@@ -1,7 +1,11 @@
 import closeWithGrace from 'close-with-grace'
-import { buildApp } from './app.js'
+import Fastify from 'fastify'
+import fp from 'fastify-plugin'
+import serviceApp, { serverOptions } from './app.js'
 
-const app = await buildApp()
+const app = Fastify(serverOptions())
+app.register(fp(serviceApp))
+await app.ready()
 
 closeWithGrace({ delay: 5_000 }, async ({ signal, err }) => {
   if (err) {

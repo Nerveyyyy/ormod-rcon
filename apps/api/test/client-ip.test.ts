@@ -110,3 +110,54 @@ describe('client ip', () => {
     expect(await seen('8.8.8.8', headers)).toEqual(everywhere('8.8.8.8'))
   })
 })
+
+describe('untrusted private peer', () => {
+  const warnings = async (
+    requests: { remoteAddress: string; headers: Record<string, string> }[]
+  ) => {
+    const lines: Record<string, unknown>[] = []
+    const stream = new Writable({
+      write(chunk, _encoding, done) {
+        lines.push(JSON.parse(String(chunk)))
+        done()
+      },
+    })
+    const trustedProxies = parseTrustedProxies(undefined)
+    const app = Fastify({
+      trustProxy: trustedProxies,
+      loggerInstance: pino({ level: 'info' }, stream) as FastifyBaseLogger,
+    })
+    app.addHook('onRequest', clientIpHook(trustedProxies))
+    app.get('/ip', async () => {
+      return {}
+    })
+    for (const request of requests) {
+      await app.inject({ url: '/ip', ...request })
+    }
+    await app.close()
+    return lines.filter((line) => {
+      return line.level === 40
+    })
+  }
+
+  const forwarded = { 'x-forwarded-for': '203.0.113.1' }
+
+  it('warns once, naming the peer and TRUSTED_PROXIES', async () => {
+    const found = await warnings([
+      { remoteAddress: '172.18.0.4', headers: forwarded },
+      { remoteAddress: '172.18.0.5', headers: forwarded },
+    ])
+    expect(found).toHaveLength(1)
+    expect(found[0]?.msg).toContain('172.18.0.4')
+    expect(found[0]?.msg).toContain('TRUSTED_PROXIES')
+  })
+
+  it('stays quiet for a trusted peer, a public peer or no header', async () => {
+    const found = await warnings([
+      { remoteAddress: '127.0.0.1', headers: forwarded },
+      { remoteAddress: '8.8.8.8', headers: forwarded },
+      { remoteAddress: '172.18.0.4', headers: {} },
+    ])
+    expect(found).toEqual([])
+  })
+})

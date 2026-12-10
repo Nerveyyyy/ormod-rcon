@@ -1,6 +1,6 @@
-import { randomBytes } from 'node:crypto'
-import type { FastifyInstance } from 'fastify'
-import { uuidv7 } from 'uuidv7'
+import { randomBytes, randomUUIDv7 } from 'node:crypto'
+import Fastify, { type FastifyInstance } from 'fastify'
+import fp from 'fastify-plugin'
 import { expect, inject, vi } from 'vitest'
 import { createDatabase, member, organization } from '@ormod/database'
 import { createRedisClient } from '@ormod/redis'
@@ -75,11 +75,14 @@ export const setAppEnv = (overrides: Record<string, string> = {}): void => {
 // under-pressure judges its last sample, and the one taken during boot reads
 // as a saturated event loop until the next sample replaces it
 export const bootApp = async (): Promise<FastifyInstance> => {
-  const { buildApp } = await import('../../src/app.js')
-  const app = await buildApp()
-  defaultOrigin(app, new URL(app.config.PUBLIC_URL).origin)
+  const { default: serviceApp, serverOptions } = await import(
+    '../../src/app.js'
+  )
+  const app = Fastify(serverOptions())
+  app.register(fp(serviceApp))
   try {
     await app.ready()
+    defaultOrigin(app, new URL(app.config.PUBLIC_URL).origin)
     await vi.waitFor(() => expect(app.isUnderPressure()).toBe(false), {
       timeout: 10_000,
     })
@@ -150,7 +153,7 @@ export const createAccount = async (
     ;[org] = await app.db
       .insert(organization)
       .values({
-        id: uuidv7(),
+        id: randomUUIDv7(),
         name: 'Ormod',
         slug: 'ormod',
         createdAt: new Date(),
@@ -173,7 +176,7 @@ export const createAccount = async (
     })
   }
   await app.db.insert(member).values({
-    id: uuidv7(),
+    id: randomUUIDv7(),
     organizationId: org?.id ?? '',
     userId: created.id,
     role,

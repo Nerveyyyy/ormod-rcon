@@ -49,7 +49,10 @@ const ready: FastifyPluginAsyncZod = async (fastify) => {
         status: up ? 'ready' : 'unavailable',
         database,
         redis,
-        server: fastify.memoryUsage(),
+        server:
+          process.env.NODE_ENV === 'development'
+            ? fastify.memoryUsage()
+            : undefined,
       })
     }
   )

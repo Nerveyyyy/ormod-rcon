@@ -4,6 +4,12 @@ import { mcpCaller } from '../src/lib/mcp-caller.js'
 import { rateLimitOptions } from '../src/plugins/external/rate-limit.js'
 import { buildApi } from './helpers/build-api.js'
 
+vi.mock('@ormod/database', async (importOriginal) => {
+  const { fakeDatabase } = await import('./helpers/fake-database.js')
+  return fakeDatabase(await importOriginal())
+})
+vi.mock('@ormod/redis', () => import('./helpers/fake-redis.js'))
+
 vi.mock('@ormod/auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@ormod/auth')>()
   const { fakeAuth } = await import('./helpers/fake-auth.js')
