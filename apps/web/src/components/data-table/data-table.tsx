@@ -233,7 +233,7 @@ export const DataTable = <TData extends { id: string }, S extends string>({
     >
       <table
         aria-label={label}
-        className="w-full table-fixed border-collapse text-left text-sm text-foreground"
+        className="w-full min-w-[32rem] table-fixed border-collapse text-left text-sm text-foreground"
       >
         <thead className="sticky top-0 z-10 bg-card">
           {table.getHeaderGroups().map((group) => {

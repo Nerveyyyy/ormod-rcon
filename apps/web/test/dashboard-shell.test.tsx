@@ -63,8 +63,18 @@ vi.mock('@tanstack/react-router', () => {
     Outlet: (): null => {
       return null
     },
-    Link: ({ children }: { children: React.ReactNode }): React.ReactNode => {
-      return children
+    Link: ({
+      children,
+      onClick,
+    }: {
+      children: React.ReactNode
+      onClick?: () => void
+    }): React.ReactNode => {
+      return (
+        <a href="/x" onClick={onClick}>
+          {children}
+        </a>
+      )
     },
     useNavigate: (): typeof navigate => {
       return navigate
@@ -93,6 +103,28 @@ describe('DashboardShell', () => {
   it('labels the navigation', () => {
     render(<DashboardShell onSignOut={vi.fn()}>body</DashboardShell>)
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy()
+  })
+
+  it('opens the menu, closes it on Escape and returns focus to the button', () => {
+    render(<DashboardShell onSignOut={vi.fn()}>body</DashboardShell>)
+    const menu = screen.getByRole('button', { name: 'Open menu' })
+    expect(menu.getAttribute('aria-expanded')).toBe('false')
+    expect(menu.getAttribute('aria-controls')).toBe('app-drawer')
+
+    fireEvent.click(menu)
+    expect(menu.getAttribute('aria-expanded')).toBe('true')
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(menu.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(menu)
+  })
+
+  it('closes the menu when a nav link is clicked', () => {
+    render(<DashboardShell onSignOut={vi.fn()}>body</DashboardShell>)
+    const menu = screen.getByRole('button', { name: 'Open menu' })
+    fireEvent.click(menu)
+    fireEvent.click(screen.getByRole('link', { name: 'Servers' }))
+    expect(menu.getAttribute('aria-expanded')).toBe('false')
   })
 
   it('disables the button when signingOut', () => {
