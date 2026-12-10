@@ -103,7 +103,7 @@ Use `feat` for a minor bump and `fix` for a patch bump. Append `!` (for example 
 The api creates no account on its own, so there is nothing to sign in with yet. Optional: `pnpm --filter @ormod/database db:seed` adds sample users. They have no password. Give one a one-time password, then sign in with it:
 
 ```
-pnpm exec dotenvx run -- node packages/auth/dist/scripts/reset-owner.js <email>
+node --env-file=.env packages/auth/dist/scripts/reset-owner.js <email>
 ```
 
 This needs `pnpm build` first. The command makes that user an owner.
