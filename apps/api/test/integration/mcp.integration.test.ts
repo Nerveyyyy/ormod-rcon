@@ -217,6 +217,8 @@ describe('mcp', () => {
     expect(openid.json()).toMatchObject({ issuer: `${url}/api/auth` })
     const unknown = await app.inject('/.well-known/nothing-here')
     expect(unknown.statusCode).toBe(404)
+    const clients = await app.inject('/api/auth/oauth2/get-clients')
+    expect(clients.statusCode).toBe(404)
   })
 
   it('challenges a call without a token', async () => {

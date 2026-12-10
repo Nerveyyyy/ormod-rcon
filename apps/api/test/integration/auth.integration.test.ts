@@ -179,6 +179,16 @@ describe('first-time setup', () => {
     })
     expect(docs.statusCode).toBe(200)
   })
+
+  it('keeps update-user off', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/update-user',
+      headers: { cookie: await ownerSession() },
+      payload: { name: 'Owner' },
+    })
+    expect(res.statusCode).toBe(404)
+  })
 })
 
 describe('two-factor sign-in and sign-out', () => {
