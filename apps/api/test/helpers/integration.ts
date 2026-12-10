@@ -7,7 +7,7 @@ import { createRedisClient } from '@ormod/redis'
 import { TEMPLATE_DATABASE } from '../global-setup.js'
 import { defaultOrigin } from './default-origin.js'
 
-export const TEST_SECRET = 'test-secret-at-least-32-characters-long'
+const TEST_SECRET = 'test-secret-at-least-32-characters-long'
 
 export interface Containers {
   databaseUrl: string

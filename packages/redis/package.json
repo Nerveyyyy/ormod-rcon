@@ -27,6 +27,9 @@
     "ioredis": "^5.11.1"
   },
   "devDependencies": {
-    "@ormod/config": "workspace:*"
+    "@ormod/config": "workspace:*",
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   }
 }

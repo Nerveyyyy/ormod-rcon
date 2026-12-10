@@ -3,7 +3,7 @@ import { once } from 'node:events'
 import type { AddressInfo } from 'node:net'
 import { type RawData, type WebSocket, WebSocketServer } from 'ws'
 
-export interface Reply {
+interface Reply {
   data?: unknown
   error?: { code: string; message: string }
   raw?: object

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    "apps/api": {
+      "entry": ["src/plugins/**/*.ts", "src/routes/**/*.ts"],
+      "ignoreDependencies": ["pino-pretty"]
+    },
+    "apps/web": {
+      "ignoreDependencies": ["@inlang/plugin-message-format"]
+    },
+    "packages/auth": {
+      "entry": ["src/scripts/*.ts"]
+    }
+  }
+}

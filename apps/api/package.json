@@ -59,6 +59,11 @@
     "@ormod/config": "workspace:*",
     "@testcontainers/postgresql": "^12.2.2",
     "@testcontainers/redis": "^12.2.2",
-    "better-auth": "^1.7.30"
+    "@types/node": "^24.0.0",
+    "better-auth": "^1.7.30",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }
