@@ -2,4 +2,16 @@ export * from './client.js'
 export * from './crypto.js'
 export * from './migrate.js'
 export * from './schema/index.js'
-export { and, asc, eq, gt, isNull } from 'drizzle-orm'
+export {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  ilike,
+  isNull,
+  lt,
+  or,
+  type SQL,
+} from 'drizzle-orm'
+export type { PgColumn } from 'drizzle-orm/pg-core'

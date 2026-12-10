@@ -1,3 +1,4 @@
+import { DrizzleQueryError } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import * as schema from './schema/index.js'
@@ -56,4 +57,13 @@ export const createDatabase = async (
   }
 
   return { pg, db }
+}
+
+// drizzle wraps the driver error, so the postgres code sits on its cause
+export const isUniqueViolation = (error: unknown): boolean => {
+  return (
+    error instanceof DrizzleQueryError &&
+    error.cause instanceof postgres.PostgresError &&
+    error.cause.code === '23505'
+  )
 }
