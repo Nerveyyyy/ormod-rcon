@@ -15,7 +15,7 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "test:integration": "dotenvx run -e RUN_DB_TESTS=1 --ignore MISSING_ENV_FILE -- vitest run",
+    "test:integration": "pnpm --filter @ormod/api exec vitest run --project integration",
     "db:generate": "pnpm --filter @ormod/database db:generate",
     "db:seed": "pnpm --filter @ormod/database db:seed",
     "db:check": "pnpm --filter @ormod/database db:check",

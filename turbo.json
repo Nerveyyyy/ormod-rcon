@@ -15,7 +15,7 @@
     },
     "test": {
       "dependsOn": ["transit"],
-      "env": ["NODE_ENV", "RUN_DB_TESTS"]
+      "env": ["NODE_ENV"]
     },
     "dev": {
       "dependsOn": ["^build"],

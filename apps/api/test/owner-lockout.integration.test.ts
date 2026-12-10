@@ -1,30 +1,22 @@
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import {
-  type Containers,
-  createAccount,
-  startApp,
-} from './helpers/integration.js'
+import { createAccount, startApp } from './helpers/integration.js'
 
-const RUN = process.env.RUN_DB_TESTS === '1'
 const OWNER_PASSWORD = 'owner-test-password'
 const OWNER = 'admin@ormod.local'
 
-describe.skipIf(!RUN)('owner sign-in', () => {
-  let containers: Containers
+describe('owner sign-in', () => {
   let app: FastifyInstance
 
   beforeAll(async () => {
     // better-auth rate limits only outside development
     const started = await startApp({ NODE_ENV: 'production' })
     app = started.app
-    containers = started.containers
     await createAccount(app, { email: OWNER, password: OWNER_PASSWORD })
   }, 180_000)
 
   afterAll(async () => {
     await app?.close()
-    await containers?.stop()
   })
 
   const attempt = (remoteAddress: string, password: string) => {

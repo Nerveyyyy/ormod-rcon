@@ -4,18 +4,11 @@ import { resetOwnerPassword } from '@ormod/auth'
 import { eq, member, passkey, twoFactor, user } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import {
-  type Containers,
-  createAccount,
-  signIn,
-  startApp,
-} from './helpers/integration.js'
+import { createAccount, signIn, startApp } from './helpers/integration.js'
 
-const RUN = process.env.RUN_DB_TESTS === '1'
 const PASSWORD = 'owner-old-password'
 
-describe.skipIf(!RUN)('resetOwnerPassword', () => {
-  let containers: Containers
+describe('resetOwnerPassword', () => {
   let app: FastifyInstance
 
   const addUser = async (email: string, role: string) => {
@@ -25,13 +18,11 @@ describe.skipIf(!RUN)('resetOwnerPassword', () => {
   beforeAll(async () => {
     const started = await startApp()
     app = started.app
-    containers = started.containers
     await addUser('admin@ormod.local', 'owner')
   }, 180_000)
 
   afterAll(async () => {
     await app?.close()
-    await containers?.stop()
   })
 
   it('replaces the password, clears 2FA and passkeys and ends sessions', async () => {

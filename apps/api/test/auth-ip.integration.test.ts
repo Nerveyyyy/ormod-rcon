@@ -1,18 +1,12 @@
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { asc, session } from '@ormod/database'
-import {
-  type Containers,
-  createAccount,
-  startApp,
-} from './helpers/integration.js'
+import { createAccount, startApp } from './helpers/integration.js'
 
-const RUN = process.env.RUN_DB_TESTS === '1'
 const OWNER = 'owner@example.com'
 const PASSWORD = 'owner-test-password'
 
-describe.skipIf(!RUN)('client ip seen by better-auth', () => {
-  let containers: Containers
+describe('client ip seen by better-auth', () => {
   let app: FastifyInstance
 
   beforeAll(async () => {
@@ -20,12 +14,10 @@ describe.skipIf(!RUN)('client ip seen by better-auth', () => {
     process.env.NODE_ENV = 'test'
     const started = await startApp({ NODE_ENV: 'test' })
     app = started.app
-    containers = started.containers
   }, 180_000)
 
   afterAll(async () => {
     await app?.close()
-    await containers?.stop()
   })
 
   const attempt = (remoteAddress: string, forwardedFor: string) => {
@@ -67,8 +59,7 @@ describe.skipIf(!RUN)('client ip seen by better-auth', () => {
   })
 })
 
-describe.skipIf(!RUN)('client ip behind a listed proxy', () => {
-  let containers: Containers
+describe('client ip behind a listed proxy', () => {
   let app: FastifyInstance
 
   beforeAll(async () => {
@@ -77,12 +68,11 @@ describe.skipIf(!RUN)('client ip behind a listed proxy', () => {
       TRUSTED_PROXIES: '172.18.0.0/16',
     })
     app = started.app
-    containers = started.containers
   }, 180_000)
 
   afterAll(async () => {
+    delete process.env.TRUSTED_PROXIES
     await app?.close()
-    await containers?.stop()
   })
 
   it('counts the forwarded client when TRUSTED_PROXIES lists the peer', async () => {
@@ -103,8 +93,7 @@ describe.skipIf(!RUN)('client ip behind a listed proxy', () => {
   })
 })
 
-describe.skipIf(!RUN)('client ip from CLIENT_IP_HEADER', () => {
-  let containers: Containers
+describe('client ip from CLIENT_IP_HEADER', () => {
   let app: FastifyInstance
 
   beforeAll(async () => {
@@ -113,13 +102,11 @@ describe.skipIf(!RUN)('client ip from CLIENT_IP_HEADER', () => {
       CLIENT_IP_HEADER: 'cf-connecting-ip',
     })
     app = started.app
-    containers = started.containers
     await createAccount(app, { email: OWNER, password: PASSWORD })
   }, 180_000)
 
   afterAll(async () => {
     await app?.close()
-    await containers?.stop()
   })
 
   const signInFrom = async (

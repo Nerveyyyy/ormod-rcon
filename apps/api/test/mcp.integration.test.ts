@@ -21,7 +21,6 @@ import {
   startContainers,
 } from './helpers/integration.js'
 
-const RUN = process.env.RUN_DB_TESTS === '1'
 const OWNER_PASSWORD = 'owner-test-password'
 const REDIRECT = 'http://127.0.0.1:8976/callback'
 
@@ -76,12 +75,11 @@ const memoryProvider = () => {
   return { provider, saved }
 }
 
-describe.skipIf(!RUN)('mcp', () => {
+describe('mcp', () => {
   let containers: Containers
   let app: FastifyInstance
   let url = ''
   let ownerCookie = ''
-  let memberCookie = ''
 
   const signIn = async (email: string, password: string) => {
     const { res, cookie } = await signInAs(app, email, password)
@@ -162,13 +160,11 @@ describe.skipIf(!RUN)('mcp', () => {
       name: 'Mcp Member',
     })
     ownerCookie = await signIn('admin@ormod.local', OWNER_PASSWORD)
-    memberCookie = await signIn('mcp.member@example.com', 'member-pass-123')
   }, 180_000)
 
   afterAll(async () => {
     delete process.env.MCP_ENABLED
     await app?.close()
-    await containers?.stop()
   })
 
   it('serves the discovery documents as json', async () => {
@@ -207,62 +203,6 @@ describe.skipIf(!RUN)('mcp', () => {
     expect(res.headers['www-authenticate']).toContain(
       `resource_metadata="${url}/.well-known/oauth-protected-resource/mcp"`
     )
-  })
-
-  // no API operation has an operationId until the next routes land
-  it.skip('lists the api operations as tools, without the human-only ones', async () => {
-    const { client } = await connect(ownerCookie)
-    const { tools } = await client.listTools()
-    expect(tools.map((t) => t.name).sort()).toEqual([
-      'createServer',
-      'deleteServer',
-      'listInvites',
-      'listServers',
-    ])
-    await client.close()
-  })
-
-  // no API operation has an operationId until the next routes land
-  it.skip('runs a tool as the user, under that user role', async () => {
-    const owner = await connect(ownerCookie)
-    const created = await owner.client.callTool({
-      name: 'createServer',
-      arguments: {
-        body: {
-          name: 'From MCP',
-          host: '127.0.0.1',
-          port: 27_015,
-          password: 'rcon-password',
-        },
-      },
-    })
-    expect(created.isError).toBe(false)
-    await owner.client.close()
-
-    const member = await connect(memberCookie)
-    const listed = await member.client.callTool({
-      name: 'listServers',
-      arguments: {},
-    })
-    expect(listed.isError).toBe(false)
-    expect(JSON.stringify(listed.content)).toContain('From MCP')
-
-    const refused = await member.client.callTool({
-      name: 'createServer',
-      arguments: {
-        body: {
-          name: 'Not allowed',
-          host: '127.0.0.1',
-          port: 27_016,
-          password: 'rcon-password',
-        },
-      },
-    })
-    expect(refused.isError).toBe(true)
-    expect(
-      JSON.parse((refused.content as { text: string }[])[0]?.text ?? '')
-    ).toMatchObject({ statusCode: 403 })
-    await member.client.close()
   })
 
   it('grants the dashboard scope to a client that asks for it', async () => {

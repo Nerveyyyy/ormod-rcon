@@ -10,7 +10,6 @@ import {
   startContainers,
 } from './helpers/integration.js'
 
-const RUN = process.env.RUN_DB_TESTS === '1'
 const OWNER_PASSWORD = 'owner-test-password'
 // a silent redis costs up to three 1s command timeouts per request
 const MAX_MS = 4_000
@@ -20,7 +19,7 @@ type Mode = 'forward' | 'refuse' | 'blackhole'
 // A stopped container can leave its port open and silent, so the outage is
 // simulated with a proxy that either refuses connections or accepts them and
 // never answers.
-describe.skipIf(!RUN)('redis outage', () => {
+describe('redis outage', () => {
   let containers: Containers
   let proxy: Server | undefined
   let port = 0
@@ -110,7 +109,6 @@ describe.skipIf(!RUN)('redis outage', () => {
     await app?.close()
     proxy?.close()
     for (const s of sockets) s.destroy()
-    await containers?.stop()
   })
 
   it('serves the first requests after boot', async () => {

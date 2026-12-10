@@ -11,10 +11,6 @@ export default defineConfig({
   environments: { __vitest__: { resolve } },
   test: {
     environment: 'node',
-    globalSetup: ['./test/global-setup.ts'],
-    // each integration file boots the real app, and under-pressure answers 503
-    // when parallel files starve its event loop
-    fileParallelism: false,
     env: {
       NODE_ENV: 'development',
     },
@@ -23,5 +19,24 @@ export default defineConfig({
         inline: ['@fastify/autoload'],
       },
     },
+    projects: [
+      {
+        test: {
+          name: 'unit',
+          exclude: ['**/node_modules/**', '**/*.integration.test.ts'],
+          setupFiles: ['./test/setup.ts'],
+        },
+      },
+      {
+        test: {
+          name: 'integration',
+          include: ['test/**/*.integration.test.ts'],
+          globalSetup: ['./test/global-setup.ts'],
+          // each file boots the real app, and under-pressure answers 503
+          // when parallel files starve its event loop
+          fileParallelism: false,
+        },
+      },
+    ],
   },
 })

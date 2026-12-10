@@ -10,13 +10,12 @@ import {
   startContainers,
 } from './helpers/integration.js'
 
-const RUN = process.env.RUN_DB_TESTS === '1'
 const OWNER_PASSWORD = 'owner-test-password'
 const MAX_MS = 7_000
 
 // A proxy in front of postgres that can be closed and reopened on the same
 // port, so the app's pool sees a real refused connection and a real recovery.
-describe.skipIf(!RUN)('postgres outage', () => {
+describe('postgres outage', () => {
   let containers: Containers
   let proxy: Server | undefined
   let port = 0
@@ -85,7 +84,6 @@ describe.skipIf(!RUN)('postgres outage', () => {
   afterAll(async () => {
     await app?.close()
     cut()
-    await containers?.stop()
   })
 
   it('serves requests and reports ready while postgres is up', async () => {

@@ -3,18 +3,15 @@ import { eq, member, organization, user } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
-  type Containers,
   createAccount,
   signIn as signInAs,
   startApp,
 } from './helpers/integration.js'
 
-const RUN = process.env.RUN_DB_TESTS === '1'
 const OWNER_PASSWORD = 'owner-test-password'
 const PASSWORD = 'member-test-password'
 
-describe.skipIf(!RUN)('members through the organization endpoints', () => {
-  let containers: Containers
+describe('members through the organization endpoints', () => {
   let app: FastifyInstance
   let organizationId = ''
   let ownerCookie = ''
@@ -78,7 +75,6 @@ describe.skipIf(!RUN)('members through the organization endpoints', () => {
   beforeAll(async () => {
     const started = await startApp()
     app = started.app
-    containers = started.containers
 
     await createAccount(app, {
       email: 'admin@ormod.local',
@@ -99,7 +95,6 @@ describe.skipIf(!RUN)('members through the organization endpoints', () => {
 
   afterAll(async () => {
     await app?.close()
-    await containers?.stop()
   })
 
   it('puts the community on every new session', async () => {

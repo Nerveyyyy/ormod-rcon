@@ -14,7 +14,6 @@ export const TEMPLATE_DATABASE = 'ormod_template'
 // One postgres and one redis for the whole run. Each integration file clones
 // the migrated template into its own database.
 export default async (project: TestProject) => {
-  if (process.env.RUN_DB_TESTS !== '1') return
   const { PostgreSqlContainer } = await import('@testcontainers/postgresql')
   const { RedisContainer } = await import('@testcontainers/redis')
   const { runMigrations } = await import('@ormod/database')

@@ -1,11 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { type Containers, startApp } from './helpers/integration.js'
+import { startApp } from './helpers/integration.js'
 
-const RUN = process.env.RUN_DB_TESTS === '1'
-
-describe.skipIf(!RUN)('app boot', () => {
-  let containers: Containers
+describe('app boot', () => {
   let app: FastifyInstance
   const warnings: Error[] = []
   const onWarning = (warning: Error) => {
@@ -16,13 +13,11 @@ describe.skipIf(!RUN)('app boot', () => {
     process.on('warning', onWarning)
     const started = await startApp()
     app = started.app
-    containers = started.containers
   }, 180_000)
 
   afterAll(async () => {
     process.off('warning', onWarning)
     await app?.close()
-    await containers?.stop()
   })
 
   it('boots without a fastify deprecation warning', () => {

@@ -12,7 +12,6 @@ export const TEST_SECRET = 'test-secret-at-least-32-characters-long'
 export interface Containers {
   databaseUrl: string
   redisUrl: string
-  stop: () => Promise<void>
 }
 
 const databaseUrlFor = (name: string): string => {
@@ -39,8 +38,7 @@ export const createTestDatabase = async (
   return databaseUrlFor(name)
 }
 
-// The containers belong to the global setup and outlive the file, so stop
-// leaves them running.
+// The containers belong to the global setup and outlive the file.
 export const startContainers = async (): Promise<Containers> => {
   const redisUrl = inject('redisUrl')
   const redis = createRedisClient(redisUrl)
@@ -52,18 +50,10 @@ export const startContainers = async (): Promise<Containers> => {
   return {
     databaseUrl: await createTestDatabase(),
     redisUrl,
-    stop: async () => {},
   }
 }
 
-// pnpm test:integration loads the developer's .env, whose optional keys would
-// change what the tests boot
-const OPTIONAL_KEYS = ['TRUSTED_PROXIES', 'CLIENT_IP_HEADER', 'MCP_ENABLED']
-
 export const setAppEnv = (overrides: Record<string, string> = {}): void => {
-  for (const key of OPTIONAL_KEYS) {
-    delete process.env[key]
-  }
   Object.assign(process.env, {
     BETTER_AUTH_SECRET: TEST_SECRET,
     PUBLIC_URL: 'http://localhost:3000',
@@ -97,18 +87,12 @@ export const startApp = async (
   overrides: Record<string, string> = {}
 ): Promise<{ app: FastifyInstance; containers: Containers }> => {
   const containers = await startContainers()
-  try {
-    setAppEnv({
-      DATABASE_URL: containers.databaseUrl,
-      REDIS_URL: containers.redisUrl,
-      ...overrides,
-    })
-    const app = await bootApp()
-    return { app, containers }
-  } catch (error) {
-    await containers.stop()
-    throw error
-  }
+  setAppEnv({
+    DATABASE_URL: containers.databaseUrl,
+    REDIS_URL: containers.redisUrl,
+    ...overrides,
+  })
+  return { app: await bootApp(), containers }
 }
 
 export const cookieOf = (setCookie: string | string[] | undefined): string => {

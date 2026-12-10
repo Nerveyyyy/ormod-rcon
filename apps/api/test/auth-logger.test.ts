@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { serializeError } from '../src/lib/logger.js'
 import { authLogger } from '../src/plugins/app/auth.js'
 
+vi.unmock('@ormod/auth')
+
 describe('better-auth logger', () => {
   it('writes better-auth logs as pino json, with errors cleaned', async () => {
     const lines: string[] = []

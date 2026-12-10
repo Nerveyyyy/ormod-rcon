@@ -4,8 +4,6 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { createDatabase, runMigrations } from '@ormod/database'
 import { createTestDatabase } from './helpers/integration.js'
 
-const RUN = process.env.RUN_DB_TESTS === '1'
-
 const journalPath = fileURLToPath(
   new URL(
     '../../../packages/database/migrations/meta/_journal.json',
@@ -13,7 +11,7 @@ const journalPath = fileURLToPath(
   )
 )
 
-describe.skipIf(!RUN)('database runtime', () => {
+describe('database runtime', () => {
   let url = ''
 
   // empty, and with a default time zone the client has to override

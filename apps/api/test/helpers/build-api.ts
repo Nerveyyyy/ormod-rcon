@@ -16,14 +16,11 @@ export interface BuildOptions {
 }
 
 // The real app with no Postgres or Redis. Each test file mocks
-// @ormod/database, @ormod/redis and createAuth, and the rate limit store
-// stays in memory.
+// @ormod/database, @ormod/redis and createAuth in test/setup.ts, and the rate
+// limit store goes through the fake redis.
 export const buildApi = async (
   options: BuildOptions = {}
 ): Promise<FastifyInstance> => {
-  for (const key of ['TRUSTED_PROXIES', 'CLIENT_IP_HEADER', 'MCP_ENABLED']) {
-    delete process.env[key]
-  }
   Object.assign(process.env, {
     PUBLIC_URL: 'https://rcon.example.com',
     DATABASE_URL: 'postgres://fake:fake@localhost:5432/fake',

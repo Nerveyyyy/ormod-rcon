@@ -1,11 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { type Containers, startApp } from './helpers/integration.js'
+import { startApp } from './helpers/integration.js'
 
-const RUN = process.env.RUN_DB_TESTS === '1'
-
-describe.skipIf(!RUN)('sign-in rate limit per ip', () => {
-  let containers: Containers
+describe('sign-in rate limit per ip', () => {
   let app: FastifyInstance
   let n = 0
 
@@ -14,12 +11,10 @@ describe.skipIf(!RUN)('sign-in rate limit per ip', () => {
     // check under test, so run as production
     const started = await startApp({ NODE_ENV: 'production' })
     app = started.app
-    containers = started.containers
   }, 180_000)
 
   afterAll(async () => {
     await app?.close()
-    await containers?.stop()
   })
 
   const attempt = (remoteAddress: string) => {

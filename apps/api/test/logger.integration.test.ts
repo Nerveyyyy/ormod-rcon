@@ -6,9 +6,7 @@ import type { DatabaseHandle } from '@ormod/database'
 import { loggerOptions } from '../src/lib/logger.js'
 import { createTestDatabase } from './helpers/integration.js'
 
-const RUN = process.env.RUN_DB_TESTS === '1'
-
-describe.skipIf(!RUN)('error logging against postgres', () => {
+describe('error logging against postgres', () => {
   let handle: DatabaseHandle
 
   beforeAll(async () => {

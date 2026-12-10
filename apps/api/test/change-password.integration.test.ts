@@ -1,25 +1,21 @@
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
-  type Containers,
   cookieOf,
   createAccount,
   signIn,
   startApp,
 } from './helpers/integration.js'
 
-const RUN = process.env.RUN_DB_TESTS === '1'
 const OWNER_PASSWORD = 'owner-test-password'
 const NEW_PASSWORD = 'owner-changed-password'
 
-describe.skipIf(!RUN)('password change', () => {
-  let containers: Containers
+describe('password change', () => {
   let app: FastifyInstance
 
   beforeAll(async () => {
     const started = await startApp()
     app = started.app
-    containers = started.containers
     await createAccount(app, {
       email: 'admin@ormod.local',
       password: OWNER_PASSWORD,
@@ -29,7 +25,6 @@ describe.skipIf(!RUN)('password change', () => {
 
   afterAll(async () => {
     await app?.close()
-    await containers?.stop()
   })
 
   const me = (cookie: string) => {
