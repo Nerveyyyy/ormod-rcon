@@ -10,7 +10,11 @@
     "typecheck": {
       "dependsOn": ["^build"]
     },
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
     "test": {
+      "dependsOn": ["transit"],
       "env": ["NODE_ENV", "RUN_DB_TESTS"]
     },
     "dev": {
