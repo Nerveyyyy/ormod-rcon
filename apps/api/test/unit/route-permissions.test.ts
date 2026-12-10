@@ -17,7 +17,13 @@ vi.mock('@ormod/auth', async (importOriginal) => {
 })
 
 // every signed-in route, with the users the gate lets through
-const TABLE: Record<string, string[]> = {}
+const TABLE: Record<string, string[]> = {
+  'GET /api/servers': ['owner', 'admin', 'member'],
+  'POST /api/servers': ['owner'],
+  'GET /api/servers/:serverId': ['owner', 'admin', 'member'],
+  'PATCH /api/servers/:serverId': ['owner', 'admin'],
+  'DELETE /api/servers/:serverId': ['owner'],
+}
 
 const routes = new Map<string, RouteOptions>()
 let app: FastifyInstance

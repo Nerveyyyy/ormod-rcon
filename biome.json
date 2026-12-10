@@ -21,6 +21,7 @@
     {
       "includes": [
         "apps/api/src/lib/errors.ts",
+        "apps/api/src/lib/list.ts",
         "apps/api/src/routes/**/schemas.ts"
       ],
       "linter": {
@@ -30,7 +31,8 @@
               "level": "error",
               "options": {
                 "paths": {
-                  "fastify": "The schemas are shared with the web, keep it free of Fastify."
+                  "fastify": "The schemas are shared with the web, keep it free of Fastify.",
+                  "@ormod/database": "The schemas are shared with the web, keep it free of the database."
                 },
                 "patterns": [
                   {

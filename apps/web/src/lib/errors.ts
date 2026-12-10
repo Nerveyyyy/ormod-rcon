@@ -18,6 +18,9 @@ const API_MESSAGES = {
   ORIGIN_NOT_ALLOWED: wrongAddress,
   SETUP_REQUIRED: m.error_generic,
   SETUP_EXPIRED: m.error_generic,
+  INVALID_CURSOR: m.error_list_outdated,
+  SERVER_NOT_FOUND: m.error_server_not_found,
+  SERVER_EXISTS: m.error_server_exists,
 } satisfies Record<ErrorCode, () => string>
 
 const insecureContext = (): string => {

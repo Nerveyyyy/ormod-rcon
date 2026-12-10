@@ -20,9 +20,27 @@ export const SetupExpired = createError(
   'the setup window closed, restart the api to finish setup',
   403
 )
+export const InvalidCursor = createError(
+  'INVALID_CURSOR',
+  'the list cursor is invalid or belongs to another sort',
+  400
+)
+export const ServerNotFound = createError(
+  'SERVER_NOT_FOUND',
+  'server not found',
+  404
+)
+export const ServerExists = createError(
+  'SERVER_EXISTS',
+  'a server with this host and port already exists',
+  409
+)
 
 export type ErrorCode =
   | InstanceType<typeof PasswordChangeRequired>['code']
   | InstanceType<typeof OriginNotAllowed>['code']
   | InstanceType<typeof SetupRequired>['code']
   | InstanceType<typeof SetupExpired>['code']
+  | InstanceType<typeof InvalidCursor>['code']
+  | InstanceType<typeof ServerNotFound>['code']
+  | InstanceType<typeof ServerExists>['code']
