@@ -61,7 +61,11 @@ jobs:
 
       - name: Image tags
         id: tags
-        run: echo "tags=$IMAGE:${GITHUB_REF_NAME#v},$IMAGE:latest" >> "$GITHUB_OUTPUT"
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          channel=latest
+          [[ "$version" == *-* ]] && channel=beta
+          echo "tags=$IMAGE:$version,$IMAGE:$channel" >> "$GITHUB_OUTPUT"
 
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         id: build
@@ -135,5 +139,9 @@ jobs:
 
       # stages the version through OIDC, and a maintainer approves it on npmjs.com with 2FA before it goes live
       - name: Publish to npm
-        run: npm stage publish --access public
+        run: |
+          version="${GITHUB_REF_NAME#ormod-rcon-v}"
+          tag=latest
+          [[ "$version" == *-* ]] && tag=beta
+          npm stage publish --access public --tag "$tag"
         working-directory: packages/rcon
