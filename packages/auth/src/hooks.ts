@@ -87,6 +87,15 @@ export const beforeHook = createAuthMiddleware(async (ctx) => {
     case '/organization/list-members':
       return refuseMemberList(ctx)
     case '/change-password':
+      if (
+        ctx.body?.newPassword &&
+        ctx.body.newPassword === ctx.body.currentPassword
+      ) {
+        throw APIError.from('BAD_REQUEST', {
+          code: 'PASSWORD_UNCHANGED',
+          message: 'the new password matches the current one',
+        })
+      }
       // a stolen session must not outlive the owner's password change
       return { context: { body: { ...ctx.body, revokeOtherSessions: true } } }
     case '/change-email':
