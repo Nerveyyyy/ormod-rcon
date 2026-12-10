@@ -9,7 +9,11 @@ WORKDIR /app
 
 # prune each app into its own isolated subgraph so their deps never mix
 FROM base AS pruner
-RUN npm install -g turbo@2.11.13
+COPY pnpm-lock.yaml ./
+# the version the lockfile resolves, so the image prunes with the turbo the repo uses
+RUN version=$(sed -n '/^      turbo:$/{n;n;s/.*version: //p;q}' pnpm-lock.yaml) \
+  && test -n "$version" \
+  && npm install -g "turbo@$version"
 COPY . .
 RUN turbo prune @ormod/api --docker --out-dir out-api
 RUN turbo prune @ormod/web --docker --out-dir out-web
@@ -43,6 +47,7 @@ ENV PATH="/app/node_modules/.bin:$PATH"
 WORKDIR /app
 COPY --from=api /prod/api ./
 COPY --from=web /app/apps/web/dist ./web
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=5 CMD wget -qO /dev/null "http://127.0.0.1:${PORT:-3000}/api/health" || exit 1

@@ -14,6 +14,10 @@
           "type": "json",
           "path": "apps/api/package.json",
           "jsonpath": "$.version"
+        },
+        {
+          "type": "generic",
+          "path": "compose.yaml"
         }
       ],
       "exclude-paths": [

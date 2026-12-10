@@ -41,10 +41,7 @@ services:
     logging: *logging
 
   api:
-    image: ormod-rcon:local
-    build:
-      context: .
-      dockerfile: docker/Dockerfile
+    image: ghcr.io/nerveyyyy/ormod-rcon:0.1.0 # x-release-please-version
     restart: unless-stopped
     env_file: .env
     environment:
@@ -68,6 +65,13 @@ services:
       redis:
         condition: service_healthy
     logging: *logging
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
+          gateway: 172.31.250.1
 
 volumes:
   postgres-data:

@@ -2,6 +2,13 @@
 name: ormod-dev
 
 services:
+  api:
+    image: ormod-rcon:local
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+
   postgres:
     ports:
       - "127.0.0.1:5432:5432"
@@ -31,6 +38,10 @@ services:
       ADMINER_DEFAULT_SERVER: postgres
     depends_on:
       - postgres
+
+networks:
+  default:
+    ipam: !reset {}
 
 volumes:
   redisinsight-data:
