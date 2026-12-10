@@ -17,6 +17,9 @@ const OPTIONAL = [
   'TRUSTED_PROXIES',
   'CLIENT_IP_HEADER',
   'MCP_ENABLED',
+  'STEAM_API_KEY',
+  'IP_LOOKUP_ENABLED',
+  'IP_LOOKUP_API_KEY',
 ]
 
 let saved: NodeJS.ProcessEnv
@@ -46,27 +49,36 @@ describe('env config', () => {
       PORT: 3000,
       LOG_LEVEL: 'info',
       MCP_ENABLED: false,
+      IP_LOOKUP_ENABLED: false,
     })
     expect(app.config.TRUSTED_PROXIES).toBeUndefined()
     expect(app.config.CLIENT_IP_HEADER).toBeUndefined()
+    expect(app.config.STEAM_API_KEY).toBeUndefined()
+    expect(app.config.IP_LOOKUP_API_KEY).toBeUndefined()
     await app.close()
   })
 
   it('coerces numbers and booleans from strings', async () => {
     process.env.PORT = '8080'
     process.env.MCP_ENABLED = 'true'
+    process.env.IP_LOOKUP_ENABLED = 'true'
     const app = await build()
     expect(app.config.PORT).toBe(8080)
     expect(app.config.MCP_ENABLED).toBe(true)
+    expect(app.config.IP_LOOKUP_ENABLED).toBe(true)
     await app.close()
   })
 
   it('keeps set optional values', async () => {
     process.env.TRUSTED_PROXIES = '10.0.0.0/8, 1.2.3.4'
     process.env.CLIENT_IP_HEADER = 'cf-connecting-ip'
+    process.env.STEAM_API_KEY = 'steam-key'
+    process.env.IP_LOOKUP_API_KEY = 'ip-key'
     const app = await build()
     expect(app.config.TRUSTED_PROXIES).toBe('10.0.0.0/8, 1.2.3.4')
     expect(app.config.CLIENT_IP_HEADER).toBe('cf-connecting-ip')
+    expect(app.config.STEAM_API_KEY).toBe('steam-key')
+    expect(app.config.IP_LOOKUP_API_KEY).toBe('ip-key')
     await app.close()
   })
 

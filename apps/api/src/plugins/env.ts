@@ -15,6 +15,9 @@ const schema = z.object({
   BETTER_AUTH_SECRET: z.string().min(32),
   ORMOD_SECRET_KEY: z.string().min(1),
   MCP_ENABLED: z.boolean().default(false),
+  STEAM_API_KEY: z.string().optional(),
+  IP_LOOKUP_ENABLED: z.boolean().default(false),
+  IP_LOOKUP_API_KEY: z.string().optional(),
 })
 
 type Config = z.infer<typeof schema>
