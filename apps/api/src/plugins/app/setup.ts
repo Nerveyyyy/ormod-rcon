@@ -7,9 +7,19 @@ import { SetupExpired, SetupRequired } from '../../lib/errors.js'
 
 const SETUP_WINDOW_MS = 1_800_000
 
+// postgres rejects a NUL in text
+const name = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .refine((value) => {
+    return !value.includes('\0')
+  })
+
 const SetupBody = z.object({
-  communityName: z.string().trim().min(1).max(100),
-  name: z.string().trim().min(1).max(100),
+  communityName: name,
+  name,
   email: z.email().toLowerCase(),
   password: z.string().min(8).max(128),
 })

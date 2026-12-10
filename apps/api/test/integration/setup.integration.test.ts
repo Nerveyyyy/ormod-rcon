@@ -59,6 +59,9 @@ describe('first-boot setup', () => {
     const bad = await postSetup(app, { ...BODY, password: 'short' })
     expect(bad.statusCode).toBe(400)
 
+    const nul = await postSetup(app, { ...BODY, name: 'a\0b' })
+    expect(nul.statusCode).toBe(400)
+
     const created = await postSetup(app)
     expect(created.statusCode).toBe(204)
     expect(created.headers['set-cookie']).toBeUndefined()
