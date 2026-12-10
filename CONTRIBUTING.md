@@ -2,11 +2,7 @@
 
 Thanks for your interest in contributing. ormod-rcon is source-available under the [Elastic License 2.0](LICENSE) (ELv2): you can use, modify, fork and run it for your own community, including a paid one, but you can't offer it to others as a hosted or managed service. The RCON client in `packages/rcon` is MIT.
 
-## Contributor License Agreement (CLA)
-
-Before a pull request can be merged, you sign the CLA once. The CLA Assistant bot comments on your first pull request with a link, and you sign with your GitHub account. You keep ownership of your contributions. The CLA grants the maintainer a license to use and relicense them.
-
-Commits still need the DCO sign-off described below.
+A contributor license agreement (CLA) may be added later. Until then, contributions are taken under the DCO below.
 
 ## Developer Certificate of Origin (DCO)
 
