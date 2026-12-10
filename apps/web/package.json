@@ -24,11 +24,14 @@
     "@fontsource-variable/big-shoulders-display": "^5.3.0",
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@ormod/auth": "workspace:*",
     "@radix-ui/react-slot": "^1.5.1",
     "@tabler/icons-react": "^3.55.0",
     "@tanstack/react-form": "^1.33.6",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-router": "^1.170.46",
+    "@tanstack/react-table": "^9.3.1",
+    "@tanstack/react-virtual": "^3.14.32",
     "better-auth": "^1.7.30",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -36,7 +39,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sonner": "^2.0.8",
-    "tailwind-merge": "^3.7.3"
+    "tailwind-merge": "^3.7.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@inlang/paraglide-js": "^3.3.0",
@@ -59,6 +63,9 @@
   },
   "dependenciesMeta": {
     "@ormod/api": {
+      "injected": false
+    },
+    "@ormod/auth": {
       "injected": false
     }
   }

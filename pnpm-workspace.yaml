@@ -26,3 +26,5 @@ permissions:
     skills: false
   "@tanstack/router-plugin":
     skills: false
+  "@tanstack/react-table":
+    skills: false

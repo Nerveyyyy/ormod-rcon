@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { NetworkError, apiFetch } from '@/lib/api'
+import { ApiError, NetworkError, api, apiFetch } from '@/lib/api'
 
 describe('apiFetch', () => {
   afterEach(() => {
@@ -40,5 +40,88 @@ describe('apiFetch', () => {
     )
     const error = await apiFetch('/api/me').catch((e: unknown) => e)
     expect(error).toBeInstanceOf(NetworkError)
+  })
+})
+
+describe('api', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  const stubFetch = (response: Response) => {
+    const fetchMock = vi.fn(async () => {
+      return response
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  const call = (
+    fetchMock: ReturnType<typeof stubFetch>
+  ): [string, RequestInit] => {
+    return fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+  }
+
+  it('skips undefined query values', async () => {
+    const fetchMock = stubFetch(Response.json({}))
+    await api('/api/servers', {
+      query: { sort: 'name', q: undefined, secure: false, limit: 0 },
+    })
+    expect(call(fetchMock)[0]).toBe(
+      '/api/servers?sort=name&secure=false&limit=0'
+    )
+  })
+
+  it('sends no query string or content type without them', async () => {
+    const fetchMock = stubFetch(Response.json({}))
+    await api('/api/servers')
+    const [url, init] = call(fetchMock)
+    expect(url).toBe('/api/servers')
+    expect(init.headers).toBeUndefined()
+    expect(init.body).toBeUndefined()
+  })
+
+  it('sends a JSON body with a content type', async () => {
+    const fetchMock = stubFetch(Response.json({ id: '1' }))
+    const result = await api('/api/servers', {
+      method: 'POST',
+      body: { name: 'a' },
+    })
+    const [, init] = call(fetchMock)
+    expect(init.method).toBe('POST')
+    expect(init.headers).toEqual({ 'content-type': 'application/json' })
+    expect(init.body).toBe('{"name":"a"}')
+    expect(result).toEqual({ id: '1' })
+  })
+
+  it('returns undefined for a 204', async () => {
+    stubFetch(new Response(null, { status: 204 }))
+    expect(await api('/api/servers/1', { method: 'DELETE' })).toBeUndefined()
+  })
+
+  it('turns an error body into an ApiError', async () => {
+    stubFetch(
+      Response.json(
+        { message: 'taken', code: 'SERVER_EXISTS' },
+        { status: 409 }
+      )
+    )
+    const error = await api('/api/servers').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({
+      statusCode: 409,
+      message: 'taken',
+      code: 'SERVER_EXISTS',
+    })
+  })
+
+  it('falls back to a generic ApiError when the error body is not JSON', async () => {
+    stubFetch(new Response('boom', { status: 502 }))
+    const error = await api('/api/servers').catch((e: unknown) => e)
+    expect(error).toMatchObject({
+      statusCode: 502,
+      message: 'Request failed',
+      code: undefined,
+    })
   })
 })

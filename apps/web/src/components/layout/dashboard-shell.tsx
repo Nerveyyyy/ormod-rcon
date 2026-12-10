@@ -1,7 +1,11 @@
 import type { ComponentType, JSX, ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { m } from '@/paraglide/messages.js'
-import { IconLayoutDashboard, IconUserCircle } from '@tabler/icons-react'
+import {
+  IconLayoutDashboard,
+  IconServer,
+  IconUserCircle,
+} from '@tabler/icons-react'
 import { Button } from '@/components/ui/button'
 import { Brand } from '@/components/layout/brand'
 
@@ -16,6 +20,11 @@ const NAV: NavItem[] = [
     to: '/',
     label: m.common_home,
     icon: IconLayoutDashboard,
+  },
+  {
+    to: '/servers',
+    label: m.servers_title,
+    icon: IconServer,
   },
   {
     to: '/account',
@@ -36,7 +45,7 @@ export const DashboardShell = ({
   children,
 }: DashboardShellProps): JSX.Element => {
   return (
-    <div className="flex min-h-screen">
+    <div className="flex h-screen">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:text-foreground"

@@ -45,6 +45,8 @@ const router = createRouter({
   defaultPreload: 'intent',
   defaultPendingComponent: Pending,
   scrollRestoration: true,
+  // the shell scrolls in main, not the window
+  scrollToTopSelectors: ['#main'],
   context: {
     queryClient,
   },

@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defaultClientConditions, defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
@@ -37,6 +37,8 @@ export default defineConfig({
     alias: {
       '@': path.resolve(here, 'src'),
     },
+    // workspace packages resolve to their source, no build needed first
+    conditions: [...defaultClientConditions, '@ormod/source'],
   },
   build: {
     modulePreload: {

@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config'
+import { defaultClientConditions } from 'vite'
 import react from '@vitejs/plugin-react'
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
 import { readFileSync } from 'node:fs'
@@ -28,6 +29,8 @@ export default defineConfig({
     alias: {
       '@': path.resolve(here, 'src'),
     },
+    // workspace packages resolve to their source, no build needed first
+    conditions: [...defaultClientConditions, '@ormod/source'],
   },
   test: {
     environment: 'jsdom',

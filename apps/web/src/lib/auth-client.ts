@@ -6,13 +6,14 @@ import {
 } from 'better-auth/client/plugins'
 import { passkeyClient } from '@better-auth/passkey/client'
 import { oauthProviderClient } from '@better-auth/oauth-provider/client'
+import { ac, roles } from '@ormod/auth/permissions'
 import { ApiError, apiFetch } from './api'
 
 export const authClient = createAuthClient({
   plugins: [
     twoFactorClient(),
     passkeyClient(),
-    organizationClient(),
+    organizationClient({ ac, roles }),
     // carries the signed authorization query through sign-in and consent
     oauthProviderClient(),
     inferAdditionalFields({
