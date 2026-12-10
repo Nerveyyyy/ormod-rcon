@@ -10,6 +10,10 @@ import {
 
 const OWNER_PASSWORD = 'owner-test-password'
 const PASSWORD = 'member-test-password'
+const UPDATE_FORBIDDEN = 'YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER'
+const ONLY_OWNER = 'YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER'
+const NO_OWNER = 'YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER'
+const ORG_UPDATE_FORBIDDEN = 'YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION'
 
 describe('members through the organization endpoints', () => {
   let app: FastifyInstance
@@ -63,6 +67,21 @@ describe('members through the organization endpoints', () => {
     })
   }
 
+  const roleOf = async (memberId: string) => {
+    const [row] = await app.db
+      .select({ role: member.role })
+      .from(member)
+      .where(eq(member.id, memberId))
+    return row?.role
+  }
+
+  const activeRole = (cookie: string) => {
+    return app.inject({
+      url: '/api/auth/organization/get-active-member-role',
+      headers: { cookie },
+    })
+  }
+
   const getSession = async (cookie: string) => {
     const res = await app.inject({
       url: '/api/auth/get-session',
@@ -104,6 +123,28 @@ describe('members through the organization endpoints', () => {
     expect(session.user.mustChangePassword).toBe(false)
   })
 
+  it('reports the active member role', async () => {
+    for (const role of ['owner', 'admin', 'member']) {
+      const { cookie } = await addUser(role)
+      const res = await activeRole(cookie)
+      expect(res.statusCode).toBe(200)
+      expect(res.json().role).toBe(role)
+    }
+  })
+
+  it('blocks the role lookup until the password is changed', async () => {
+    const email = 'forced@example.com'
+    await createAccount(app, {
+      email,
+      password: PASSWORD,
+      role: 'member',
+      mustChangePassword: true,
+    })
+    const res = await activeRole(await signIn(email))
+    expect(res.statusCode).toBe(403)
+    expect(res.json().code).toBe('PASSWORD_CHANGE_REQUIRED')
+  })
+
   it('lists members for staff only', async () => {
     const plain = await addUser('member')
     const admin = await addUser('admin')
@@ -130,18 +171,25 @@ describe('members through the organization endpoints', () => {
     const owner = await addUser('owner')
     const target = await addUser('member')
 
-    expect(
-      (await setRole(admin.cookie, owner.memberId, 'member')).statusCode
-    ).toBeGreaterThanOrEqual(400)
-    expect(
-      (await remove(admin.cookie, owner.memberId)).statusCode
-    ).toBeGreaterThanOrEqual(400)
-    expect(
-      (await setRole(admin.cookie, target.memberId, 'owner')).statusCode
-    ).toBeGreaterThanOrEqual(400)
-    expect(
-      (await setRole(target.cookie, admin.memberId, 'member')).statusCode
-    ).toBeGreaterThanOrEqual(400)
+    const demote = await setRole(admin.cookie, owner.memberId, 'member')
+    expect(demote.statusCode).toBe(403)
+    expect(demote.json().code).toBe(UPDATE_FORBIDDEN)
+    expect(await roleOf(owner.memberId)).toBe('owner')
+
+    const kick = await remove(admin.cookie, owner.memberId)
+    expect(kick.statusCode).toBe(400)
+    expect(kick.json().code).toBe(ONLY_OWNER)
+    expect(await roleOf(owner.memberId)).toBe('owner')
+
+    const grant = await setRole(admin.cookie, target.memberId, 'owner')
+    expect(grant.statusCode).toBe(403)
+    expect(grant.json().code).toBe(UPDATE_FORBIDDEN)
+    expect(await roleOf(target.memberId)).toBe('member')
+
+    const up = await setRole(target.cookie, admin.memberId, 'member')
+    expect(up.statusCode).toBe(403)
+    expect(up.json().code).toBe(UPDATE_FORBIDDEN)
+    expect(await roleOf(admin.memberId)).toBe('admin')
 
     const ok = await setRole(admin.cookie, target.memberId, 'admin')
     expect(ok.statusCode).toBe(200)
@@ -158,17 +206,13 @@ describe('members through the organization endpoints', () => {
       .set({ role: 'owner' })
       .where(eq(member.id, ownerMemberId))
 
-    expect(
-      (await setRole(ownerCookie, ownerMemberId, 'admin')).statusCode
-    ).toBeGreaterThanOrEqual(400)
-    expect(
-      (await remove(ownerCookie, ownerMemberId)).statusCode
-    ).toBeGreaterThanOrEqual(400)
-    const [row] = await app.db
-      .select({ role: member.role })
-      .from(member)
-      .where(eq(member.id, ownerMemberId))
-    expect(row?.role).toBe('owner')
+    const demote = await setRole(ownerCookie, ownerMemberId, 'admin')
+    expect(demote.statusCode).toBe(400)
+    expect(demote.json().code).toBe(NO_OWNER)
+    const kick = await remove(ownerCookie, ownerMemberId)
+    expect(kick.statusCode).toBe(400)
+    expect(kick.json().code).toBe(ONLY_OWNER)
+    expect(await roleOf(ownerMemberId)).toBe('owner')
   })
 
   it('lets only the owner rename the community', async () => {
@@ -181,9 +225,17 @@ describe('members through the organization endpoints', () => {
         payload: { data },
       })
     }
-    expect(
-      (await rename(admin.cookie, { name: 'Nope' })).statusCode
-    ).toBeGreaterThanOrEqual(400)
+    const [before] = await app.db
+      .select({ name: organization.name })
+      .from(organization)
+    const refused = await rename(admin.cookie, { name: 'Nope' })
+    expect(refused.statusCode).toBe(403)
+    expect(refused.json().code).toBe(ORG_UPDATE_FORBIDDEN)
+    const [after] = await app.db
+      .select({ name: organization.name })
+      .from(organization)
+    expect(after?.name).toBe(before?.name)
+
     const ok = await rename(ownerCookie, { name: 'Renamed' })
     expect(ok.statusCode).toBe(200)
     expect(ok.json().name).toBe('Renamed')

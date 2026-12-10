@@ -106,7 +106,24 @@ describe('change email', () => {
     const fresh = await signIn(app, 'moved@example.com', MEMBER_PASSWORD)
     expect(fresh.res.statusCode).toBe(200)
     const old = await signIn(app, 'member@example.com', MEMBER_PASSWORD)
-    expect(old.res.statusCode).toBeGreaterThanOrEqual(400)
+    expect(old.res.statusCode).toBe(401)
+    expect(old.res.json().code).toBe('INVALID_EMAIL_OR_PASSWORD')
+  })
+
+  it('treats an existing email as taken whatever its case', async () => {
+    await createAccount(app, {
+      email: 'case@example.com',
+      password: MEMBER_PASSWORD,
+      role: 'member',
+    })
+    const { cookie } = await signIn(app, 'case@example.com', MEMBER_PASSWORD)
+    const res = await changeEmail(cookie, {
+      newEmail: 'Admin@Ormod.Local',
+      password: MEMBER_PASSWORD,
+    })
+    expect(res.statusCode).toBe(409)
+    expect(res.json().code).toBe('EMAIL_IN_USE')
+    expect((await me(cookie)).email).toBe('case@example.com')
   })
 
   it('lets the owner change email after changing the password', async () => {

@@ -1,8 +1,16 @@
-import { randomBytes, randomUUIDv7 } from 'node:crypto'
+import { createHmac, randomBytes, randomUUIDv7 } from 'node:crypto'
+import { symmetricEncrypt } from 'better-auth/crypto'
 import Fastify, { type FastifyInstance } from 'fastify'
 import fp from 'fastify-plugin'
 import { expect, inject, vi } from 'vitest'
-import { createDatabase, member, organization } from '@ormod/database'
+import {
+  createDatabase,
+  eq,
+  member,
+  organization,
+  twoFactor,
+  user,
+} from '@ormod/database'
 import { createRedisClient } from '@ormod/redis'
 import { TEMPLATE_DATABASE } from '../global-setup.js'
 import { defaultOrigin } from './default-origin.js'
@@ -171,4 +179,38 @@ export const createAccount = async (
     timeout: 10_000,
   })
   return created.id
+}
+
+export const totpCode = (secret: string): string => {
+  const counter = Buffer.alloc(8)
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)))
+  const hash = createHmac('sha1', secret).update(counter).digest()
+  const offset = (hash.at(-1) ?? 0) & 15
+  const code = (hash.readUInt32BE(offset) & 0x7fffffff) % 1_000_000
+  return String(code).padStart(6, '0')
+}
+
+export const enableTotp = async (
+  app: FastifyInstance,
+  userId: string,
+  secret: string,
+  backupCodes: string[] = []
+): Promise<void> => {
+  const key = (await app.auth.$context).secretConfig as Parameters<
+    typeof symmetricEncrypt
+  >[0]['key']
+  await app.db.insert(twoFactor).values({
+    id: randomBytes(8).toString('hex'),
+    userId,
+    secret: await symmetricEncrypt({ key, data: secret }),
+    backupCodes: await symmetricEncrypt({
+      key,
+      data: JSON.stringify(backupCodes),
+    }),
+    verified: true,
+  })
+  await app.db
+    .update(user)
+    .set({ twoFactorEnabled: true })
+    .where(eq(user.id, userId))
 }

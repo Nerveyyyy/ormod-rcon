@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUIDv7 } from 'node:crypto'
 import { once } from 'node:events'
 import { type AddressInfo, createServer } from 'node:net'
 import {
@@ -7,7 +7,8 @@ import {
   StreamableHTTPClientTransport,
   UnauthorizedError,
 } from '@modelcontextprotocol/client'
-import { eq } from '@ormod/database'
+import { resetOwnerPassword } from '@ormod/auth'
+import { eq, organization, server } from '@ormod/database'
 import { symmetricEncrypt } from 'better-auth/crypto'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -123,6 +124,31 @@ describe('mcp', () => {
     if (scope) authorizationUrl.searchParams.set('scope', scope)
     await first.finishAuth(await consent(authorizationUrl, cookie))
     return { provider, saved, endpoint }
+  }
+
+  // the client side up to the browser step, without consenting
+  const startAuthorization = async () => {
+    const { provider, saved } = memoryProvider()
+    await expect(
+      new Client({ name: 'test', version: '1' }).connect(
+        new StreamableHTTPClientTransport(new URL(`${url}/mcp`), {
+          authProvider: provider,
+        })
+      )
+    ).rejects.toBeInstanceOf(UnauthorizedError)
+    return saved.authorizationUrl as URL
+  }
+
+  const probe = (token: string) => {
+    return app.inject({
+      method: 'POST',
+      url: '/mcp',
+      headers: {
+        authorization: `Bearer ${token}`,
+        accept: 'application/json, text/event-stream',
+      },
+      payload: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
+    })
   }
 
   const connect = async (cookie: string) => {
@@ -259,6 +285,134 @@ describe('mcp', () => {
       payload: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
     })
     expect(res.statusCode).toBe(401)
+  })
+
+  it('runs a tool as the consenting member', async () => {
+    const [other] = await app.db
+      .insert(organization)
+      .values({
+        id: randomUUIDv7(),
+        name: 'Other',
+        slug: 'other',
+        createdAt: new Date(),
+      })
+      .returning({ id: organization.id })
+    const [own] = await app.db
+      .select({ id: organization.id })
+      .from(organization)
+      .where(eq(organization.slug, 'ormod'))
+    await app.db.insert(server).values([
+      {
+        id: randomUUIDv7(),
+        organizationId: own?.id ?? '',
+        name: 'Mine',
+        host: 'mine.example.com',
+        port: 27_015,
+        password: 'pw',
+      },
+      {
+        id: randomUUIDv7(),
+        organizationId: other?.id ?? '',
+        name: 'Theirs',
+        host: 'theirs.example.com',
+        port: 27_015,
+        password: 'pw',
+      },
+    ])
+    const cookie = await signIn('mcp.member@example.com', 'member-pass-123')
+    const { client } = await connect(cookie)
+    const result = await client.callTool({
+      name: 'listServers',
+      arguments: {},
+    })
+    await client.close()
+    expect(result.isError).toBeFalsy()
+    const [part] = result.content as { type: string; text: string }[]
+    const page = JSON.parse(part?.text ?? '{}') as {
+      items: { name: string }[]
+    }
+    expect(
+      page.items.map((item) => {
+        return item.name
+      })
+    ).toEqual(['Mine'])
+  })
+
+  it('cuts the client off when the user changes their password', async () => {
+    await createAccount(app, {
+      email: 'mcp.changer@example.com',
+      password: 'changer-pass-123',
+      role: 'member',
+    })
+    const cookie = await signIn('mcp.changer@example.com', 'changer-pass-123')
+    const { client, token } = await connect(cookie)
+    await client.close()
+    expect((await probe(token)).statusCode).toBe(200)
+    const changed = await app.inject({
+      method: 'POST',
+      url: '/api/auth/change-password',
+      headers: { cookie },
+      payload: {
+        currentPassword: 'changer-pass-123',
+        newPassword: 'changer-pass-456',
+      },
+    })
+    expect(changed.statusCode).toBe(200)
+    expect((await probe(token)).statusCode).toBe(401)
+  })
+
+  it('cuts the client off when the owner password is reset', async () => {
+    await createAccount(app, {
+      email: 'mcp.owner2@example.com',
+      password: 'owner2-pass-123',
+      role: 'owner',
+    })
+    const cookie = await signIn('mcp.owner2@example.com', 'owner2-pass-123')
+    const { client, token } = await connect(cookie)
+    await client.close()
+    expect((await probe(token)).statusCode).toBe(200)
+    await resetOwnerPassword(app.auth, app.db, 'mcp.owner2@example.com')
+    expect((await probe(token)).statusCode).toBe(401)
+  })
+
+  it('sends a forced-password user to change it before consent', async () => {
+    await createAccount(app, {
+      email: 'mcp.forced@example.com',
+      password: 'forced-pass-123',
+      role: 'member',
+      mustChangePassword: true,
+    })
+    const cookie = await signIn('mcp.forced@example.com', 'forced-pass-123')
+    const authorizationUrl = await startAuthorization()
+    const authorize = await app.inject({
+      url: authorizationUrl.pathname + authorizationUrl.search,
+      headers: { cookie },
+    })
+    expect(authorize.statusCode).toBe(302)
+    const login = new URL(authorize.headers.location as string, url)
+    expect(login.pathname).toBe('/login')
+
+    const consented = await app.inject({
+      method: 'POST',
+      url: '/api/auth/oauth2/consent',
+      headers: { cookie },
+      payload: { accept: true, oauth_query: login.search.slice(1) },
+    })
+    expect(consented.statusCode).toBe(403)
+    expect(consented.json().code).toBe('PASSWORD_CHANGE_REQUIRED')
+
+    const changed = await app.inject({
+      method: 'POST',
+      url: '/api/auth/change-password',
+      headers: { cookie },
+      payload: {
+        currentPassword: 'forced-pass-123',
+        newPassword: 'forced-pass-456',
+        oauth_query: login.search.slice(1),
+      },
+    })
+    expect(changed.statusCode).toBe(200)
+    expect(new URL(changed.json().url, url).pathname).toBe('/oauth/consent')
   })
 
   it('resumes the authorization after the two-factor step', async () => {

@@ -1,5 +1,10 @@
 import { randomUUIDv7 } from 'node:crypto'
-import { eq, organization, server } from '@ormod/database'
+import {
+  eq,
+  member as memberTable,
+  organization,
+  server,
+} from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -176,6 +181,27 @@ describe('servers endpoints', () => {
       expect(
         (await call(admin, 'DELETE', `/api/servers/${made.id}`)).statusCode
       ).toBe(403)
+    })
+
+    it('applies a role change to the next request', async () => {
+      const made = await add()
+      const email = 'demoted@example.com'
+      const userId = await createAccount(app, {
+        email,
+        password: PASSWORD,
+        role: 'admin',
+      })
+      const { cookie } = await signInAs(app, email, PASSWORD)
+      const patch = () => {
+        return call(cookie, 'PATCH', `/api/servers/${made.id}`, { name: 'x' })
+      }
+      expect((await patch()).statusCode).toBe(200)
+
+      await app.db
+        .update(memberTable)
+        .set({ role: 'member' })
+        .where(eq(memberTable.userId, userId))
+      expect((await patch()).statusCode).toBe(403)
     })
 
     it('lets an owner do everything', async () => {
