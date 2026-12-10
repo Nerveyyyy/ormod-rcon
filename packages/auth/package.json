@@ -42,7 +42,7 @@
   },
   "devDependencies": {
     "@ormod/config": "workspace:*",
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.6.11",
     "auth": "1.7.30",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
