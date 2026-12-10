@@ -29,9 +29,7 @@ const servers: FastifyPluginAsyncZod = async (fastify) => {
         response: { 200: ServerPage },
       },
     },
-    async (request) => {
-      return listServers(fastify, request.organizationId!, request.query)
-    }
+    listServers
   )
 
   fastify.post(
@@ -45,14 +43,7 @@ const servers: FastifyPluginAsyncZod = async (fastify) => {
         response: { 201: Server },
       },
     },
-    async (request, reply) => {
-      const created = await createServer(
-        fastify,
-        request.organizationId!,
-        request.body
-      )
-      return reply.code(201).send(created)
-    }
+    createServer
   )
 
   fastify.get(
@@ -67,13 +58,7 @@ const servers: FastifyPluginAsyncZod = async (fastify) => {
         response: { 200: Server },
       },
     },
-    async (request) => {
-      return getServer(
-        fastify,
-        request.organizationId!,
-        request.params.serverId
-      )
-    }
+    getServer
   )
 
   fastify.patch(
@@ -88,14 +73,7 @@ const servers: FastifyPluginAsyncZod = async (fastify) => {
         response: { 200: Server },
       },
     },
-    async (request) => {
-      return updateServer(
-        fastify,
-        request.organizationId!,
-        request.params.serverId,
-        request.body
-      )
-    }
+    updateServer
   )
 
   fastify.delete(
@@ -109,14 +87,7 @@ const servers: FastifyPluginAsyncZod = async (fastify) => {
         response: { 204: z.undefined() },
       },
     },
-    async (request, reply) => {
-      await deleteServer(
-        fastify,
-        request.organizationId!,
-        request.params.serverId
-      )
-      return reply.code(204).send()
-    }
+    deleteServer
   )
 }
 
