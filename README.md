@@ -7,7 +7,7 @@
     &nbsp;&middot;&nbsp;
     <a href="https://github.com/Nerveyyyy/ormod-rcon/issues">Report Bug</a>
     &nbsp;&middot;&nbsp;
-    <a href="https://discord.gg/brazen">Discord</a>
+    <a href="https://discord.gg/ormoddirective">Discord</a>
   </p>
 </p>
 
@@ -61,7 +61,7 @@ Start the stack:
 docker compose up -d
 ```
 
-The first run builds the image, which takes a few minutes. Compose then starts Postgres and Redis and the dashboard on `127.0.0.1:3000`. The dashboard applies its database migrations on boot. It is ready when `docker compose ps` shows `api` as `healthy`. If `api` keeps restarting, `docker compose logs api` shows why.
+Compose pulls the published, signed images, then starts Postgres and Redis and the dashboard on `127.0.0.1:3000`. `compose.yaml` pins the dashboard version. To check its signature before you start, see [Verifying a release](.github/verifying-releases.md). The dashboard applies its database migrations on boot. It is ready when `docker compose ps` shows `api` as `healthy`. If `api` keeps restarting, `docker compose logs api` shows why.
 
 The api writes JSON logs to stdout, and Docker rotates them. Read them with `docker compose logs api`.
 
@@ -109,10 +109,10 @@ Run the proxy on the same machine, point it at `http://127.0.0.1:3000` and set t
 
 ```sh
 PUBLIC_URL=https://dash.example.com
-TRUSTED_PROXIES=172.16.0.0/12,192.168.0.0/16
+TRUSTED_PROXIES=172.31.250.1
 ```
 
-Then run `docker compose up -d`. `PUBLIC_URL` must be the `https://` address people open. A proxy on the host reaches the api through Docker's network gateway, which sits in those two private ranges, so the api needs to trust them to see the real client address.
+Then run `docker compose up -d`. `PUBLIC_URL` must be the `https://` address people open. `compose.yaml` pins the compose network to `172.31.250.0/24` with gateway `172.31.250.1`. A proxy on the host reaches the api through that gateway, so the api trusts that one address to see the real client address.
 
 Caddy, with automatic certificates. Keep the upstream keepalive below the api's 65 second timeout so Caddy never reuses a connection the api already closed:
 
@@ -122,6 +122,7 @@ dash.example.com {
     transport http {
       keepalive 5s
     }
+    header_up X-Forwarded-For {remote_host}
   }
 }
 ```
@@ -143,7 +144,9 @@ server {
 }
 ```
 
-`TRUSTED_PROXIES` lists the proxies whose `X-Forwarded-For` header the api believes. Leave it unset when there is no proxy: the default, `127.0.0.0/8,::1/128`, trusts loopback only. A value you set replaces the default. If it is wrong behind a proxy, every user shares one rate limit bucket, and sign-in allows 3 tries per 10 seconds per address. Trusting the two private ranges is safe here because the api is published on `127.0.0.1` only, so only this machine and the compose network can reach it. Caddy and the nginx config above replace any `X-Forwarded-For` a client sends, and Cloudflare appends the address it saw. If you publish the api on other interfaces, do not trust those ranges.
+`TRUSTED_PROXIES` lists the proxies whose `X-Forwarded-For` header the api believes. Leave it unset when there is no proxy: the default, `127.0.0.0/8,::1/128`, trusts loopback only. A value you set replaces the default. If it is wrong behind a proxy, every user shares one rate limit bucket, and sign-in allows 3 tries per 10 seconds per address. The api logs a warning when a private address it does not trust sends `X-Forwarded-For`. That warning means `TRUSTED_PROXIES` is wrong.
+
+Your proxy must overwrite `X-Forwarded-For` with the address it sees, never append to what the client sent. The api believes the header from a trusted proxy, so an appended value lets any visitor pick their own address. The Caddy and nginx snippets above overwrite it. When the proxy is not behind Cloudflare and you set `CLIENT_IP_HEADER`, overwrite that header too (`proxy_set_header CF-Connecting-IP $remote_addr;` in nginx).
 
 ### Behind Cloudflare
 
@@ -155,9 +158,9 @@ CLIENT_IP_HEADER=cf-connecting-ip
 
 The api reads that header only on connections from an address in `TRUSTED_PROXIES` and ignores it from anyone else. So `TRUSTED_PROXIES` lists whatever connects to the api, which here is `cloudflared` or the proxy on this machine.
 
-Cloudflare Tunnel needs no open ports. Run `cloudflared` on the same machine with the service `http://127.0.0.1:3000` and set `PUBLIC_URL` to the tunnel's hostname. `cloudflared` reaches the api through Docker's gateway like a local proxy, so keep `TRUSTED_PROXIES=172.16.0.0/12,192.168.0.0/16`.
+Cloudflare Tunnel needs no open ports. Run `cloudflared` on the same machine with the service `http://127.0.0.1:3000` and set `PUBLIC_URL` to the tunnel's hostname. `cloudflared` reaches the api through Docker's gateway like a local proxy, so set `TRUSTED_PROXIES=172.31.250.1`.
 
-Cloudflare's proxied DNS in front of Caddy or nginx: set up the proxy as above and keep the same `TRUSTED_PROXIES`. Both pass `CF-Connecting-IP` through unchanged. In your firewall, let only [Cloudflare's addresses](https://www.cloudflare.com/ips/) reach ports 80 and 443. Anyone who reaches the proxy directly can write their own `CF-Connecting-IP`, and the api would believe it.
+Cloudflare's proxied DNS in front of Caddy or nginx: set up the proxy as above with `TRUSTED_PROXIES=172.31.250.1`. Both pass `CF-Connecting-IP` through unchanged, and the proxy must still overwrite `X-Forwarded-For`. In your firewall, let only [Cloudflare's addresses](https://www.cloudflare.com/ips/) reach ports 80 and 443. Anyone who reaches the proxy directly can write their own `CF-Connecting-IP`, and the api would believe it.
 
 ### Ports and your own datastores
 
@@ -198,20 +201,38 @@ docker compose start api
 
 In Git Bash on Windows, `/tmp` paths get rewritten. Run these in PowerShell, or set `MSYS_NO_PATHCONV=1`.
 
-To upgrade, take a dump, then run:
+Watch [GitHub Releases](https://github.com/Nerveyyyy/ormod-rcon/releases) for new versions. To upgrade, take a dump, then run:
 
 ```sh
 git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
-The api applies new migrations when it starts. A Postgres major version change (the `postgres` image tag in `compose.yaml`) needs a dump and a restore into a fresh volume.
+`git pull` moves the pinned dashboard version in `compose.yaml`. `docker compose pull` also fetches Postgres and Redis patch updates. The api applies new migrations when it starts. A Postgres major version change (the `postgres` image tag in `compose.yaml`) needs a dump and a restore into a fresh volume.
+
+### Rollback
+
+A newer version may have added tables, so restore into an empty database. Take the dump before you upgrade, then run:
+
+```sh
+git checkout vX.Y.Z
+docker compose pull
+docker compose stop api
+docker compose cp ./ormod.dump postgres:/tmp/ormod.dump
+docker compose exec postgres dropdb -U postgres ormod
+docker compose exec postgres createdb -U postgres ormod
+docker compose exec postgres pg_restore -U postgres -d ormod /tmp/ormod.dump
+docker compose up -d
+```
+
+Replace `vX.Y.Z` with the version you ran before. Run `git checkout main` to return to upgrades.
 
 ### Stop and reset
 
 ```sh
 docker compose down             # stop, data is kept
-docker compose up -d --build    # start again, after git pull or editing .env
+docker compose up -d             # start again, after git pull or editing .env
 docker compose down -v          # stop and delete all data
 ```
 
@@ -219,25 +240,19 @@ docker compose down -v          # stop and delete all data
 
 `MCP_ENABLED=true` serves an MCP server at `PUBLIC_URL/mcp`. A client you connect acts on the dashboard API as the user who signs in and allows it, with that user's role. Set it in `.env` and run `docker compose up -d` again. Off by default. `PUBLIC_URL` must start with `https://`, unless it is `http://localhost`.
 
-For Claude Code, add the server, then run `/mcp` in Claude Code and pick `ormod` to sign in:
+Any MCP client that supports HTTP transport and OAuth can connect. Add `https://dash.example.com/mcp` as the server URL in your client. Your browser opens the dashboard, you sign in, then allow access. Every API operation is a tool. Signing out of that browser session, or changing your password, disconnects the client until you connect it again.
 
-```sh
-claude mcp add --transport http ormod https://dash.example.com/mcp
-```
-
-For claude.ai or Claude Desktop, open Settings, then Connectors, add a custom connector with `https://dash.example.com/mcp` as its URL, and connect. These connect from the internet, not from your machine, so the dashboard needs a public HTTPS address (see [Remote access](#remote-access)). Claude Code runs on your machine, so `localhost` or an SSH tunnel works for it.
-
-Either way your browser opens the dashboard. Sign in, then allow access. Every API operation is a tool. Signing out of that browser session, or changing your password, disconnects the client until you connect it again.
+A client that connects from the internet needs a public HTTPS address for the dashboard (see [Remote access](#remote-access)). A client that runs on your machine can use `localhost` or an SSH tunnel.
 
 ## Community
 
-- **Discord:** [discord.gg/brazen](https://discord.gg/brazen)
+- **Discord:** [discord.gg/ormoddirective](https://discord.gg/ormoddirective), for help and questions
 - **Issues:** [GitHub Issues](https://github.com/Nerveyyyy/ormod-rcon/issues)
 - **Wiki:** [Full Documentation](https://github.com/Nerveyyyy/ormod-rcon/wiki)
 
 ## License
 
-ORMOD RCON is source-available and free to self-host under the [Elastic License 2.0](LICENSE) (ELv2). You can use, modify, fork and run it for your own community, including a paid one, but you can't offer it to others as a hosted or managed service. For that, see [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).
+ORMOD RCON is source-available under the [Elastic License 2.0](LICENSE) (ELv2). You can use, modify, fork and run it for your own community, including a paid one. Nobody except the owner may offer it to others as a hosted or managed service, paid or free. For that, see [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).
 
 The RCON client library in [`packages/rcon`](packages/rcon) is MIT.
 

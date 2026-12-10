@@ -4,7 +4,7 @@
 
 The RCON client in `packages/rcon` is MIT and needs no commercial license for any use.
 
-If you want to offer the dashboard as a hosted or managed service, you need a separate commercial license.
+Only the copyright holder may offer ormod-rcon as a hosted or managed service to others, paid or free. Anyone else needs a separate commercial license.
 
 ## Who needs a commercial license
 
@@ -18,7 +18,7 @@ You need one if you want to:
 
 ELv2 already permits these without any additional agreement:
 
-- Running `ormod-rcon` for your own community (including paid member tiers, VIP access, donations)
+- Self-hosting `ormod-rcon` for your own community, including a paid one (member tiers, VIP access, donations)
 - Using it inside a company, non-profit, school, or government
 - Modifying or forking it, as long as you keep the license and notices and mark your changes
 - Paid configuration, setup, or consulting work done _for_ a community running their own instance

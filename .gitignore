@@ -32,3 +32,4 @@ compose.override.yaml
 # Paraglide output
 apps/web/src/paraglide/
 apps/web/project.inlang/cache/
+*.dump

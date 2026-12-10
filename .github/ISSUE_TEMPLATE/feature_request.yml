@@ -17,11 +17,6 @@ body:
     validations:
       required: true
   - type: textarea
-    id: alternatives
-    attributes:
-      label: Alternatives considered
-      description: Any alternative solutions or workarounds you've thought of.
-  - type: textarea
     id: context
     attributes:
       label: Additional context

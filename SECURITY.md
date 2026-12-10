@@ -9,10 +9,10 @@
 
 ### What to expect
 
-- Initial response within **72 hours**.
-- We'll coordinate a fix with you privately before any public disclosure.
-- Target window from first contact to a released fix is **90 days**. If a fix needs longer we'll say so and explain why.
-- Once a fix is released, we'll publish a GitHub Security Advisory crediting you (unless you prefer to stay anonymous).
+- I aim to reply within a week.
+- I'll coordinate a fix with you privately before any public disclosure.
+- Target window from first contact to a released fix is **90 days**. If a fix needs longer I'll say so and explain why.
+- Once a fix is released, I'll publish a GitHub Security Advisory crediting you (unless you prefer to stay anonymous).
 
 ## Supported versions
 
@@ -28,7 +28,7 @@ This policy covers vulnerabilities in ormod-rcon itself:
 - The compose files, the `docker/` folder and the images the release workflow publishes to ghcr.io ([verifying a release](.github/verifying-releases.md))
 - Authentication, sessions and roles
 
-Vulnerabilities in third-party dependencies we ship are in scope. Report them here and we'll coordinate with upstream if needed.
+Vulnerabilities in third-party dependencies the project ships are in scope. Report them here and I'll coordinate with upstream if needed.
 
 **Out of scope:**
 

@@ -4,7 +4,7 @@ Thanks for your interest in contributing. ormod-rcon is source-available under t
 
 ## Contribution license
 
-By submitting a contribution, you license it under the license of the part of the project it changes, and you also grant the maintainer a perpetual, worldwide, non-exclusive, royalty-free, irrevocable license to use, modify, sublicense and relicense it, including in hosted services. You keep your copyright. Your DCO sign-off on each commit confirms you agree to these terms.
+By submitting a contribution, you license it under the license of the part of the project it changes. You also grant the copyright holder named in [LICENSE](LICENSE) and their successors and assigns a perpetual, worldwide, non-exclusive, royalty-free, irrevocable, transferable license to use, modify, distribute, sublicense and relicense it, including in hosted services. You keep your copyright. Your DCO sign-off on each commit records your agreement.
 
 ## Developer Certificate of Origin (DCO)
 
@@ -22,7 +22,7 @@ git commit -s -m "your message"
 
 The sign-off asserts that you wrote the code (or have the right to submit it) and that you agree to license it under the project's license. Pull requests missing sign-offs will be blocked by the DCO check until every commit carries one.
 
-Contributors retain copyright to their contributions. The DCO itself does not transfer copyright or grant relicensing rights. The contribution license above grants the maintainer those rights.
+The DCO itself transfers no copyright and grants no relicensing rights. The contribution license above grants those to the copyright holder.
 
 ## How to contribute
 
@@ -43,24 +43,21 @@ Open an [issue](https://github.com/Nerveyyyy/ormod-rcon/issues) using the **Feat
 
 ### Commit messages
 
-This repo follows [Conventional Commits](https://www.conventionalcommits.org/). Release tooling parses commit messages to decide version bumps and generate the changelog, so the format is required, not just a style preference.
-
-Each message starts with a type, an optional scope, and a short imperative summary:
+PRs are squash-merged, and the PR title must be a [Conventional Commit](https://www.conventionalcommits.org/) because it becomes the commit release-please reads:
 
 ```
 feat(web): add player kick confirmation dialog
 fix(web): correct wipe backup path on Windows
-chore(ci): pin the pnpm version
 ```
 
-Common types: `feat` for a new feature (minor version bump), `fix` for a bug fix (patch bump), plus `chore`, `docs`, `refactor`, `test`, `ci`, `build`, and `perf`. For a breaking change, append `!` after the type (for example `feat!:`) or add a `BREAKING CHANGE:` footer to trigger a major bump.
+Use `feat` for a minor bump and `fix` for a patch bump. Append `!` (for example `feat!:`) for a breaking change.
 
 ## Development
 
 ### Prerequisites
 
 - Node.js 26 or newer
-- pnpm 12 (`corepack enable` picks the pinned version)
+- pnpm 12 (`npm i -g corepack && corepack enable` picks the pinned version, since Node 26 doesn't ship corepack)
 - Docker with Compose, for Postgres and Redis
 
 ### First-time setup
@@ -128,10 +125,10 @@ This needs `pnpm build` first. The command makes that user an owner.
 
 ### Tests
 
-`pnpm test` runs the unit tests. Integration tests are skipped unless `RUN_DB_TESTS=1` is set. They start their own Postgres and Redis with Testcontainers, so they need Docker running but not the compose datastores:
+`pnpm test` runs the unit tests. `pnpm test:integration` runs the integration tests. They start their own Postgres and Redis with Testcontainers, so they need Docker running but not the compose datastores. Pass a path to run one file:
 
 ```
-RUN_DB_TESTS=1 pnpm vitest run apps/api/test/reset-owner.integration.test.ts
+pnpm test:integration apps/api/test/reset-owner.integration.test.ts
 ```
 
 ### Generated code
@@ -141,4 +138,4 @@ RUN_DB_TESTS=1 pnpm vitest run apps/api/test/reset-owner.integration.test.ts
 
 ## Questions?
 
-Open a [discussion](https://github.com/Nerveyyyy/ormod-rcon/discussions) or reach out via the issue tracker.
+Ask on [Discord](https://discord.gg/ormoddirective).
