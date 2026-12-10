@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { createDatabase, runMigrations } from '@ormod/database'
+import { createTestDatabase } from './helpers/integration.js'
 
 const RUN = process.env.RUN_DB_TESTS === '1'
 
@@ -14,23 +14,22 @@ const journalPath = fileURLToPath(
 )
 
 describe.skipIf(!RUN)('database runtime', () => {
-  let pg: StartedPostgreSqlContainer
+  let url = ''
 
+  // empty, and with a default time zone the client has to override
   beforeAll(async () => {
-    const { PostgreSqlContainer } = await import('@testcontainers/postgresql')
-    pg = await new PostgreSqlContainer('postgres:19-alpine')
-      .withCommand(['postgres', '-c', 'timezone=Asia/Tokyo'])
-      .start()
+    url = await createTestDatabase('template0')
+    const { pg } = await createDatabase({ connectionString: url, max: 1 })
+    try {
+      const name = new URL(url).pathname.slice(1)
+      await pg.unsafe(`alter database ${name} set timezone to 'Asia/Tokyo'`)
+    } finally {
+      await pg.end()
+    }
   }, 180_000)
 
-  afterAll(async () => {
-    await pg?.stop()
-  })
-
   it('pins the session time zone to utc', async () => {
-    const handle = await createDatabase({
-      connectionString: pg.getConnectionUri(),
-    })
+    const handle = await createDatabase({ connectionString: url })
     try {
       const [row] = await handle.pg`show timezone`
       expect(row?.TimeZone).toBe('UTC')
@@ -40,7 +39,6 @@ describe.skipIf(!RUN)('database runtime', () => {
   })
 
   it('survives concurrent migration runners on an empty database', async () => {
-    const url = pg.getConnectionUri()
     await Promise.all([
       runMigrations(url),
       runMigrations(url),

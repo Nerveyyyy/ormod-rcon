@@ -1,49 +1,58 @@
 import { randomBytes } from 'node:crypto'
-import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql'
-import type { StartedRedisContainer } from '@testcontainers/redis'
 import type { FastifyInstance } from 'fastify'
 import { uuidv7 } from 'uuidv7'
-import { expect, vi } from 'vitest'
-import { member, organization } from '@ormod/database'
+import { expect, inject, vi } from 'vitest'
+import { createDatabase, member, organization } from '@ormod/database'
+import { createRedisClient } from '@ormod/redis'
+import { TEMPLATE_DATABASE } from '../global-setup.js'
 import { defaultOrigin } from './default-origin.js'
 
 export const TEST_SECRET = 'test-secret-at-least-32-characters-long'
 
 export interface Containers {
-  pg: StartedPostgreSqlContainer
-  redis: StartedRedisContainer
   databaseUrl: string
   redisUrl: string
   stop: () => Promise<void>
 }
 
-// Imported lazily: these files are skipped without RUN_DB_TESTS, and the
-// testcontainers packages should not load for them.
-export const startContainers = async (): Promise<Containers> => {
-  const { PostgreSqlContainer } = await import('@testcontainers/postgresql')
-  const { RedisContainer } = await import('@testcontainers/redis')
-  const { runMigrations } = await import('@ormod/database')
+const databaseUrlFor = (name: string): string => {
+  const url = new URL(inject('databaseUrl'))
+  url.pathname = `/${name}`
+  return url.toString()
+}
 
-  let pg: StartedPostgreSqlContainer | undefined
-  let redis: StartedRedisContainer | undefined
-  const stop = async () => {
-    await pg?.stop()
-    await redis?.stop()
-  }
+// A new database on the shared postgres, cloned from the migrated template
+// unless another template is named. Returns its url.
+export const createTestDatabase = async (
+  template = TEMPLATE_DATABASE
+): Promise<string> => {
+  const name = `ormod_${randomBytes(6).toString('hex')}`
+  const { pg } = await createDatabase({
+    connectionString: databaseUrlFor('postgres'),
+    max: 1,
+  })
   try {
-    pg = await new PostgreSqlContainer('postgres:19-alpine').start()
-    redis = await new RedisContainer('redis:8-alpine').start()
-    await runMigrations(pg.getConnectionUri())
-  } catch (error) {
-    await stop()
-    throw error
+    await pg.unsafe(`create database ${name} template ${template}`)
+  } finally {
+    await pg.end()
+  }
+  return databaseUrlFor(name)
+}
+
+// The containers belong to the global setup and outlive the file, so stop
+// leaves them running.
+export const startContainers = async (): Promise<Containers> => {
+  const redisUrl = inject('redisUrl')
+  const redis = createRedisClient(redisUrl)
+  try {
+    await redis.client.flushall()
+  } finally {
+    await redis.close()
   }
   return {
-    pg,
-    redis,
-    databaseUrl: pg.getConnectionUri(),
-    redisUrl: redis.getConnectionUrl(),
-    stop,
+    databaseUrl: await createTestDatabase(),
+    redisUrl,
+    stop: async () => {},
   }
 }
 
