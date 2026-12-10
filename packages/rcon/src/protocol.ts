@@ -18,6 +18,10 @@ export type ServerMessage =
     }
   | { type: 'event'; id: string; timestamp: string; event: GameEvent }
 
+export type AuthOk = Extract<ServerMessage, { type: 'auth_ok' }>
+export type CommandResult = Extract<ServerMessage, { type: 'result' }>
+export type EventMessage = Extract<ServerMessage, { type: 'event' }>
+
 export type ClientMessage =
   | { type: 'auth'; hash: string }
   | { type: 'ping' }
@@ -31,7 +35,9 @@ const isObject = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null
 }
 
-const isValidMessage = (message: Record<string, unknown>): boolean => {
+const isValidMessage = (
+  message: Record<string, unknown>
+): message is ServerMessage => {
   switch (message.type) {
     case 'hello':
       return typeof message.nonce === 'string'
@@ -70,9 +76,9 @@ const isValidMessage = (message: Record<string, unknown>): boolean => {
 export const parseMessage = (raw: unknown): ServerMessage | null => {
   if (typeof raw !== 'string') return null
   try {
-    const message = JSON.parse(raw)
+    const message: unknown = JSON.parse(raw)
     if (!isObject(message) || !isValidMessage(message)) return null
-    return message as unknown as ServerMessage
+    return message
   } catch {
     // Unity can write NaN or Infinity, which JSON.parse rejects
     return null

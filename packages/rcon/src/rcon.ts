@@ -3,93 +3,41 @@ import { EventEmitter } from 'node:events'
 import {
   adminCommands,
   banCommands,
-  playerCommands,
-  serverCommands,
   whitelistCommands,
-} from './commands.js'
-import { RconError, type RconErrorCode } from './errors.js'
+} from './commands/access.js'
+import { playerCommands } from './commands/players.js'
+import { serverCommands } from './commands/server.js'
+import { type DisconnectCode, isServerErrorCode, RconError } from './errors.js'
+import { RESERVED_EVENTS, type RconEvents } from './events.js'
 import {
+  MAX_BACKOFF_MS,
+  MAX_INBOUND_LENGTH,
+  MAX_MESSAGE_LENGTH,
+  MAX_PENDING_COMMANDS,
+  MIN_BACKOFF_MS,
+  PING_INTERVAL_MS,
+  type RconInfo,
+  type RconOptions,
+} from './options.js'
+import {
+  type AuthOk,
   type ClientMessage,
-  type GameEvent,
+  type CommandResult,
+  type EventMessage,
   parseMessage,
   type ServerMessage,
   signNonce,
 } from './protocol.js'
-import type { Events } from './schema.js'
-
-const PING_INTERVAL_MS = 30_000
-const MIN_BACKOFF_MS = 1_000
-const MAX_BACKOFF_MS = 30_000
-const MAX_PENDING_COMMANDS = 128
-// the game drops the socket on a frame over 64 KiB
-const MAX_MESSAGE_LENGTH = 65_536
-// a player list or inventory is a few hundred KiB at most
-const MAX_INBOUND_LENGTH = 16_777_216
-
-const SERVER_ERROR_CODES = new Set<string>([
-  'UNKNOWN_COMMAND',
-  'INVALID_ARGS',
-  'INTERNAL_ERROR',
-  'PLAYER_NOT_ONLINE',
-  'PLAYER_NOT_FOUND',
-  'SERVER_BUSY',
-])
 
 const report = (error: unknown): void => {
   process.emitWarning(error instanceof Error ? error : new Error(String(error)))
-}
-
-// game events share the emitter with these, so a server event by one of these names is only sent as 'event'
-const RESERVED_EVENTS = new Set([
-  'event',
-  'message',
-  'ready',
-  'disconnect',
-  'error',
-  'newListener',
-  'removeListener',
-])
-
-export interface RconOptions {
-  host: string
-  port: number
-  password: string
-  secure?: boolean
-  reconnect?: boolean
-  timeoutMs?: number
-  pingIntervalMs?: number
-  minBackoffMs?: number
-  maxBackoffMs?: number
-  maxPendingCommands?: number
-  maxMessageLength?: number
-  maxInboundLength?: number
-}
-
-export interface RconInfo {
-  serverName: string
-  version: string
-}
-
-export type DisconnectCode =
-  | 'AUTH_FAILED'
-  | 'CONNECT_FAILED'
-  | 'DISCONNECTED'
-  | 'TIMEOUT'
-
-export type RconEvents = {
-  [K in keyof Events]: [event: Events[K], timestamp: string, id: string]
-} & {
-  message: [message: ServerMessage]
-  event: [event: GameEvent, timestamp: string, id: string]
-  ready: [info: RconInfo]
-  disconnect: [info: { code: DisconnectCode; reconnecting: boolean }]
 }
 
 const errorText = (error: unknown): string => {
   return error instanceof Error ? error.message : ''
 }
 
-type State = 'idle' | 'connecting' | 'authenticating' | 'ready' | 'retrying'
+type State = 'idle' | 'connecting' | 'authenticating' | 'ready'
 
 // the server closes the socket without a reason, so the state it closed in says why
 const CLOSE_CODES = {
@@ -160,30 +108,26 @@ export class Rcon extends EventEmitter<RconEvents> {
       this.attempt.promise.catch(() => {})
     }
     const { promise } = this.attempt
-    if (this.state === 'idle' || this.state === 'retrying') this.open()
+    if (this.state === 'idle') this.open()
     return promise
   }
 
   disconnect(): void {
-    this.close('DISCONNECTED', false)
+    this.close('DISCONNECTED', '', false)
   }
 
-  send<T = unknown>(cmd: string, data?: object): Promise<T> {
+  async send<T = unknown>(cmd: string, data?: object): Promise<T> {
     if (this.state !== 'ready') {
-      return Promise.reject(new RconError('NOT_CONNECTED', 'Not connected'))
+      throw new RconError('NOT_CONNECTED', 'Not connected')
     }
     if (this.pending.size >= this.maxPendingCommands) {
-      return Promise.reject(
-        new RconError('SERVER_BUSY', 'Too many commands awaiting a reply')
-      )
+      throw new RconError('SERVER_BUSY', 'Too many commands awaiting a reply')
     }
     const id = randomUUIDv7()
-    const frame = JSON.stringify({ type: 'command', id, cmd, data })
-    if (Buffer.byteLength(frame) > this.maxMessageLength) {
-      return Promise.reject(
-        new RconError('INVALID_ARGS', `Command ${cmd} is too long to send`)
-      )
-    }
+    const frame = this.encode(
+      { type: 'command', id, cmd, data },
+      `Command ${cmd}`
+    )
     const result = new Promise<unknown>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id)
@@ -199,11 +143,7 @@ export class Rcon extends EventEmitter<RconEvents> {
   sendRaw(message: object): void {
     if (this.state !== 'ready')
       throw new RconError('NOT_CONNECTED', 'Not connected')
-    const frame = JSON.stringify(message)
-    if (Buffer.byteLength(frame) > this.maxMessageLength) {
-      throw new RconError('INVALID_ARGS', 'Message is too long to send')
-    }
-    this.socket?.send(frame)
+    this.socket?.send(this.encode(message, 'Message'))
   }
 
   private open(): void {
@@ -213,7 +153,7 @@ export class Rcon extends EventEmitter<RconEvents> {
       socket = new WebSocket(this.url)
     } catch (error) {
       // an unparseable host or port throws here instead of firing close
-      this.close('CONNECT_FAILED', undefined, errorText(error))
+      this.close('CONNECT_FAILED', errorText(error))
       return
     }
     this.socket = socket
@@ -231,10 +171,81 @@ export class Rcon extends EventEmitter<RconEvents> {
       }
     })
     socket.addEventListener('close', () => {
-      if (socket !== this.socket) return
-      if (this.state === 'idle' || this.state === 'retrying') return
-      this.close(CLOSE_CODES[this.state], undefined, reason)
+      if (socket !== this.socket || this.state === 'idle') return
+      this.close(CLOSE_CODES[this.state], reason)
     })
+  }
+  private authenticate(
+    message: Extract<ServerMessage, { type: 'hello' }>
+  ): void {
+    if (this.state !== 'connecting') return
+    this.state = 'authenticating'
+    this.write({ type: 'auth', hash: signNonce(this.password, message.nonce) })
+  }
+
+  private onReady(message: AuthOk): void {
+    if (this.state !== 'authenticating') return
+    const info = { serverName: message.serverName, version: message.version }
+    this.state = 'ready'
+    this.info = info
+    this.backoffMs = this.minBackoffMs
+    this.schedule(this.pingIntervalMs, () => this.ping())
+    this.attempt?.resolve(info)
+    this.attempt = null
+    this.notify('ready', info)
+  }
+
+  private ping(): void {
+    this.schedule(this.timeoutMs, () => this.close('TIMEOUT'))
+    this.write({ type: 'ping' })
+  }
+
+  private close(
+    code: DisconnectCode,
+    reason = '',
+    retry = this.reconnect && code !== 'AUTH_FAILED'
+  ): void {
+    const socket = this.socket
+    this.socket = null
+    this.state = 'idle'
+    clearTimeout(this.timer)
+    socket?.close()
+
+    for (const pending of this.pending.values()) {
+      clearTimeout(pending.timer)
+      pending.reject(new RconError('DISCONNECTED', 'Connection closed'))
+    }
+    this.pending.clear()
+
+    this.attempt?.reject(
+      new RconError(code, `Connection failed: ${reason || code}`)
+    )
+    this.attempt = null
+
+    if (retry) {
+      this.schedule(this.backoffMs * (0.5 + Math.random() / 2), () => {
+        this.open()
+      })
+      this.backoffMs = Math.min(this.backoffMs * 2, this.maxBackoffMs)
+    }
+    // emitted last so a listener calling connect() or disconnect() sees final state
+    if (socket) this.notify('disconnect', { code, reconnecting: retry })
+  }
+
+  private schedule(ms: number, run: () => void): void {
+    clearTimeout(this.timer)
+    this.timer = setTimeout(run, ms)
+  }
+
+  private write(message: ClientMessage): void {
+    this.socket?.send(JSON.stringify(message))
+  }
+  private encode(message: object, label: string): string {
+    const frame = JSON.stringify(message)
+    if (Buffer.byteLength(frame) > this.maxMessageLength) {
+      throw new RconError('INVALID_ARGS', `${label} is too long to send`)
+    }
+    return frame
   }
 
   private onMessage(raw: unknown): void {
@@ -266,32 +277,7 @@ export class Rcon extends EventEmitter<RconEvents> {
     }
   }
 
-  private authenticate(
-    message: Extract<ServerMessage, { type: 'hello' }>
-  ): void {
-    if (this.state !== 'connecting' || typeof message.nonce !== 'string') return
-    this.state = 'authenticating'
-    this.write({ type: 'auth', hash: signNonce(this.password, message.nonce) })
-  }
-
-  private onReady(message: Extract<ServerMessage, { type: 'auth_ok' }>): void {
-    if (this.state !== 'authenticating') return
-    const info = { serverName: message.serverName, version: message.version }
-    this.state = 'ready'
-    this.info = info
-    this.backoffMs = this.minBackoffMs
-    this.schedule(this.pingIntervalMs, () => this.ping())
-    this.attempt?.resolve(info)
-    this.attempt = null
-    this.notify('ready', info)
-  }
-
-  private ping(): void {
-    this.schedule(this.timeoutMs, () => this.close('TIMEOUT'))
-    this.write({ type: 'ping' })
-  }
-
-  private onResult(message: Extract<ServerMessage, { type: 'result' }>): void {
+  private onResult(message: CommandResult): void {
     const pending = this.pending.get(message.id)
     if (!pending) return
     this.pending.delete(message.id)
@@ -300,60 +286,24 @@ export class Rcon extends EventEmitter<RconEvents> {
       pending.resolve(message.data)
     } else {
       const { code, message: text } = message.error
-      const known = SERVER_ERROR_CODES.has(code)
       pending.reject(
-        new RconError(
-          known ? (code as RconErrorCode) : 'UNKNOWN_ERROR',
-          known ? text : `${code}: ${text}`
-        )
+        isServerErrorCode(code)
+          ? new RconError(code, text)
+          : new RconError('UNKNOWN_ERROR', `${code}: ${text}`)
       )
     }
   }
 
-  private onEvent(message: Extract<ServerMessage, { type: 'event' }>): void {
+  private onEvent(message: EventMessage): void {
     const { event, timestamp, id } = message
-    if (typeof event?.name !== 'string') return
     this.notify('event', event, timestamp, id)
     if (RESERVED_EVENTS.has(event.name)) return
     this.notify(event.name, event, timestamp, id)
   }
 
-  private close(
-    code: DisconnectCode,
-    retry = this.reconnect && code !== 'AUTH_FAILED',
-    reason = ''
-  ): void {
-    const socket = this.socket
-    this.socket = null
-    this.state = retry ? 'retrying' : 'idle'
-    clearTimeout(this.timer)
-    socket?.close()
-
-    for (const pending of this.pending.values()) {
-      clearTimeout(pending.timer)
-      pending.reject(new RconError('DISCONNECTED', 'Connection closed'))
-    }
-    this.pending.clear()
-
-    this.attempt?.reject(
-      new RconError(code, `Connection failed: ${reason || code}`)
-    )
-    this.attempt = null
-
-    if (retry) {
-      this.schedule(this.backoffMs * (0.5 + Math.random() / 2), () => {
-        this.open()
-      })
-      this.backoffMs = Math.min(this.backoffMs * 2, this.maxBackoffMs)
-    }
-    // emitted last so a listener calling connect() or disconnect() sees final state
-    if (socket) this.notify('disconnect', { code, reconnecting: retry })
-  }
-
   // one throwing or rejecting listener must not stop the others or the client
-  private notify(name: string, ...args: unknown[]): boolean {
-    const listeners = this.rawListeners(name as 'ready')
-    for (const listener of listeners) {
+  private notify(name: string, ...args: unknown[]): void {
+    for (const listener of this.rawListeners(name as 'ready')) {
       try {
         const result: unknown = (
           listener as (...a: unknown[]) => unknown
@@ -365,15 +315,5 @@ export class Rcon extends EventEmitter<RconEvents> {
         report(error)
       }
     }
-    return listeners.length > 0
-  }
-
-  private schedule(ms: number, run: () => void): void {
-    clearTimeout(this.timer)
-    this.timer = setTimeout(run, ms)
-  }
-
-  private write(message: ClientMessage): void {
-    this.socket?.send(JSON.stringify(message))
   }
 }
