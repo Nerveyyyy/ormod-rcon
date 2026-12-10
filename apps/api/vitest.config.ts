@@ -23,14 +23,14 @@ export default defineConfig({
       {
         test: {
           name: 'unit',
-          exclude: ['**/node_modules/**', '**/*.integration.test.ts'],
+          include: ['test/unit/**/*.test.ts'],
           setupFiles: ['./test/setup.ts'],
         },
       },
       {
         test: {
           name: 'integration',
-          include: ['test/**/*.integration.test.ts'],
+          include: ['test/integration/**/*.test.ts'],
           globalSetup: ['./test/global-setup.ts'],
           // each file boots the real app, and under-pressure answers 503
           // when parallel files starve its event loop

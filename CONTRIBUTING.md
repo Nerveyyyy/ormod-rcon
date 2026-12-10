@@ -128,7 +128,7 @@ This needs `pnpm build` first. The command makes that user an owner.
 `pnpm test` runs the unit tests. `pnpm test:integration` runs the integration tests. They start their own Postgres and Redis with Testcontainers, so they need Docker running but not the compose datastores. Pass a path to run one file:
 
 ```
-pnpm test:integration apps/api/test/reset-owner.integration.test.ts
+pnpm test:integration apps/api/test/integration/reset-owner.integration.test.ts
 ```
 
 ### Generated code
