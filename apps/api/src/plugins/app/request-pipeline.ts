@@ -1,9 +1,9 @@
 import {
-  type Auth,
   can,
   findMembership,
   fromNodeHeaders,
   type Permissions,
+  type Session,
 } from '@ormod/auth'
 import type { FastifyPluginAsync } from 'fastify'
 import fp from 'fastify-plugin'
@@ -23,7 +23,7 @@ declare module 'fastify' {
     allowPasswordChange?: true
   }
   interface FastifyRequest {
-    user: Auth['$Infer']['Session']['user'] | null
+    user: Session['user'] | null
     organizationId: string | null
     role: string | null
   }

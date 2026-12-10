@@ -4,10 +4,6 @@ import type { DbClient } from '@ormod/database'
 import type { Auth } from './create-auth.js'
 import { hasRole } from './permissions.js'
 
-const generatePassword = (): string => {
-  return randomBytes(18).toString('base64url')
-}
-
 export interface OwnerReset {
   email: string
   password: string
@@ -31,22 +27,26 @@ export const resetOwnerPassword = async (
     return hasRole(row.role, 'owner')
   })
 
-  let target = owners[0]
-  if (email) {
-    // any member, so a community left without an owner can get one back
-    target = rows.find((row) => {
-      return row.email.toLowerCase() === email.toLowerCase()
-    })
-    if (!target) throw new Error(`${email} is not a member`)
-  } else if (owners.length > 1) {
+  if (!email && owners.length > 1) {
     const list = owners
       .map((owner) => {
         return owner.email
       })
       .join(', ')
     throw new Error(`several owners exist, pass one email: ${list}`)
-  } else if (!target) {
-    throw new Error('no owner exists, pass the email of a member to promote')
+  }
+  // any member, so a community left without an owner can get one back
+  const target = email
+    ? rows.find((row) => {
+        return row.email.toLowerCase() === email.toLowerCase()
+      })
+    : owners[0]
+  if (!target) {
+    throw new Error(
+      email
+        ? `${email} is not a member`
+        : 'no owner exists, pass the email of a member to promote'
+    )
   }
   const { id: userId, memberId, role } = target
 
@@ -54,7 +54,7 @@ export const resetOwnerPassword = async (
   // also before the change, so a store outage fails the run before a password
   // it never prints is set
   await ctx.internalAdapter.deleteUserSessions(userId)
-  const password = generatePassword()
+  const password = randomBytes(18).toString('base64url')
   const hashed = await ctx.password.hash(password)
   const accounts = await ctx.internalAdapter.findAccounts(userId)
   const credential = accounts.find((a) => {

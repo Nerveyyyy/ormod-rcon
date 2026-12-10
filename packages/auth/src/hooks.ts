@@ -27,17 +27,7 @@ const refuseMemberList = async (ctx: HookContext): Promise<void> => {
   }
 }
 
-export const beforeHook = createAuthMiddleware(async (ctx) => {
-  if (ctx.path === '/organization/list-members') {
-    return refuseMemberList(ctx)
-  }
-  if (ctx.path === '/change-password') {
-    // a stolen session must not outlive the owner's password change
-    return { context: { body: { ...ctx.body, revokeOtherSessions: true } } }
-  }
-  if (ctx.path !== '/change-email') {
-    return
-  }
+const checkEmailChange = async (ctx: HookContext): Promise<void> => {
   const session = await getSessionFromCtx(ctx)
   if (!session) {
     return
@@ -67,27 +57,21 @@ export const beforeHook = createAuthMiddleware(async (ctx) => {
       message: 'email already in use',
     })
   }
-})
+}
 
-export const afterHook = createAuthMiddleware(async (ctx) => {
-  if (isAPIError(ctx.context.returned)) {
-    return
+const deleteUserWithoutMembership = async (ctx: HookContext): Promise<void> => {
+  const { member } = ctx.context.returned as { member: { userId: string } }
+  const remaining = await ctx.context.adapter.findOne({
+    model: 'member',
+    where: [{ field: 'userId', value: member.userId }],
+  })
+  // leaving the last community leaves nothing to sign in to
+  if (!remaining) {
+    await ctx.context.internalAdapter.deleteUser(member.userId)
   }
-  if (ctx.path === '/organization/remove-member') {
-    const { member } = ctx.context.returned as { member: { userId: string } }
-    const remaining = await ctx.context.adapter.findOne({
-      model: 'member',
-      where: [{ field: 'userId', value: member.userId }],
-    })
-    // leaving the last community leaves nothing to sign in to
-    if (!remaining) {
-      await ctx.context.internalAdapter.deleteUser(member.userId)
-    }
-    return
-  }
-  if (ctx.path !== '/change-password') {
-    return
-  }
+}
+
+const clearMustChangePassword = async (ctx: HookContext): Promise<void> => {
   const userId = ctx.context.session?.user?.id
   if (!userId) {
     return
@@ -96,4 +80,28 @@ export const afterHook = createAuthMiddleware(async (ctx) => {
   await ctx.context.internalAdapter.updateUser(userId, {
     mustChangePassword: false,
   })
+}
+
+export const beforeHook = createAuthMiddleware(async (ctx) => {
+  switch (ctx.path) {
+    case '/organization/list-members':
+      return refuseMemberList(ctx)
+    case '/change-password':
+      // a stolen session must not outlive the owner's password change
+      return { context: { body: { ...ctx.body, revokeOtherSessions: true } } }
+    case '/change-email':
+      return checkEmailChange(ctx)
+  }
+})
+
+export const afterHook = createAuthMiddleware(async (ctx) => {
+  if (isAPIError(ctx.context.returned)) {
+    return
+  }
+  switch (ctx.path) {
+    case '/organization/remove-member':
+      return deleteUserWithoutMembership(ctx)
+    case '/change-password':
+      return clearMustChangePassword(ctx)
+  }
 })

@@ -15,20 +15,12 @@ const KEY_LEN_BYTES = 32
 const NONCE_LEN_BYTES = 12
 const TAG_LEN_BYTES = 16
 
-const keyIdOf = (key: Buffer): string => {
-  return createHash('sha256').update(key).digest('hex').slice(0, 8)
-}
-
-const assertKeyLength = (key: Buffer): void => {
+// Ciphertext layout: <key id>:<nonce>:<ciphertext + tag>, all base64 but the id
+export const createEncrypter = (key: Buffer): SecretEncrypter => {
   if (key.length !== KEY_LEN_BYTES) {
     throw new Error(`key must be ${KEY_LEN_BYTES} bytes (got ${key.length})`)
   }
-}
-
-// Ciphertext layout: <key id>:<nonce>:<ciphertext + tag>, all base64 but the id
-export const createEncrypter = (key: Buffer): SecretEncrypter => {
-  assertKeyLength(key)
-  const keyId = keyIdOf(key)
+  const keyId = createHash('sha256').update(key).digest('hex').slice(0, 8)
 
   const encrypt = (plaintext: string, aad: string): string => {
     const nonce = randomBytes(NONCE_LEN_BYTES)
@@ -65,9 +57,9 @@ export const createEncrypter = (key: Buffer): SecretEncrypter => {
       authTagLength: TAG_LEN_BYTES,
     })
     decipher.setAAD(Buffer.from(aad, 'utf8'))
-    decipher.setAuthTag(payload.subarray(payload.length - TAG_LEN_BYTES))
+    decipher.setAuthTag(payload.subarray(-TAG_LEN_BYTES))
     return Buffer.concat([
-      decipher.update(payload.subarray(0, payload.length - TAG_LEN_BYTES)),
+      decipher.update(payload.subarray(0, -TAG_LEN_BYTES)),
       decipher.final(),
     ]).toString('utf8')
   }
