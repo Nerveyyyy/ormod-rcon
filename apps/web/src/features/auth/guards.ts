@@ -45,13 +45,12 @@ export const redirectIfSignedIn = async ({
   context: GuardContext
   search: { redirect?: string; sig?: string }
 }): Promise<void> => {
-  // an OAuth sign-in step (prompt=login, max_age) lands here while signed in
-  if (search.sig) return
   const session = await context.queryClient
     .ensureQueryData(sessionQueryOptions)
     .catch(sendToSetup)
-  // a forced account stays on /login to render the change-password step
-  if (session && !session.user.mustChangePassword) {
-    throw redirect({ href: search.redirect ?? '/' })
-  }
+  // an OAuth sign-in step (prompt=login, max_age) lands here while signed in.
+  // A forced account stays on /login, and the page picks the change-password
+  // step from this cache, even after the OAuth flow's full page load
+  if (search.sig || !session || session.user.mustChangePassword) return
+  throw redirect({ href: search.redirect ?? '/' })
 }

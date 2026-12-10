@@ -84,6 +84,21 @@ describe('ChangePasswordForm', () => {
     expect(changeEmail).not.toHaveBeenCalled()
   })
 
+  it('refuses a new password equal to the current one', async () => {
+    render(wrap(<ChangePasswordForm onComplete={vi.fn()} />))
+
+    fireEvent.change(screen.getByLabelText(/current password/i), {
+      target: { value: 'same-pw-123' },
+    })
+    fireEvent.change(screen.getByLabelText(/^new password/i), {
+      target: { value: 'same-pw-123' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /update password/i }))
+
+    expect(await screen.findByText(/different from your current/i)).toBeTruthy()
+    expect(changePassword).not.toHaveBeenCalled()
+  })
+
   it('shows an inline error when the change fails', async () => {
     changePassword.mockResolvedValue({
       data: null,

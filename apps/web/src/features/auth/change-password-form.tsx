@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import { useState, type JSX } from 'react'
 import { useForm } from '@tanstack/react-form'
 import { m } from '@/paraglide/messages.js'
 import { errorMessage } from '@/lib/errors'
@@ -14,6 +14,7 @@ interface Props {
 
 export const ChangePasswordForm = ({ onComplete }: Props): JSX.Element => {
   const changePassword = useChangePassword()
+  const [unchanged, setUnchanged] = useState(false)
 
   const form = useForm({
     defaultValues: {
@@ -21,6 +22,8 @@ export const ChangePasswordForm = ({ onComplete }: Props): JSX.Element => {
       newPassword: '',
     },
     onSubmit: ({ value }): void => {
+      setUnchanged(value.newPassword === value.currentPassword)
+      if (value.newPassword === value.currentPassword) return
       changePassword.mutate(value, {
         onSuccess: (): void => {
           onComplete()
@@ -38,6 +41,9 @@ export const ChangePasswordForm = ({ onComplete }: Props): JSX.Element => {
         void form.handleSubmit()
       }}
     >
+      {unchanged && (
+        <FormError className="mb-3">{m.error_password_unchanged()}</FormError>
+      )}
       {changePassword.error && (
         <FormError className="mb-3">
           {errorMessage(changePassword.error)}
@@ -80,6 +86,9 @@ export const ChangePasswordForm = ({ onComplete }: Props): JSX.Element => {
                 id="new-password"
                 type="password"
                 autoComplete="new-password"
+                required
+                minLength={8}
+                maxLength={128}
                 value={field.state.value}
                 onBlur={field.handleBlur}
                 onChange={(e) => {

@@ -133,6 +133,26 @@ describe('requireSession', () => {
   })
 })
 
+describe('requireSession setup', () => {
+  it.each(['SETUP_REQUIRED', 'SETUP_EXPIRED'])(
+    'redirects to /setup on %s',
+    async (code) => {
+      getSession.mockResolvedValue({
+        data: null,
+        error: { status: 403, message: 'setup', code },
+      })
+      const error = await caught(() => {
+        return requireSession({
+          context: { queryClient: makeClient() },
+          location,
+        })
+      })
+      expect(isRedirect(error)).toBe(true)
+      expect(error).toMatchObject({ options: { to: '/setup' } })
+    }
+  )
+})
+
 describe('requireSession errors', () => {
   it.each([
     ['a 503', unavailable],
@@ -165,6 +185,16 @@ describe('redirectIfSignedIn', () => {
     await expect(
       redirectIfSignedIn({ context: { queryClient }, search: { sig: 'abc' } })
     ).resolves.toBeUndefined()
+  })
+
+  it('loads the session for an OAuth step after a full page load', async () => {
+    getSession.mockResolvedValue({ data: sessionOf(true), error: null })
+    const queryClient = makeClient()
+    await expect(
+      redirectIfSignedIn({ context: { queryClient }, search: { sig: 'abc' } })
+    ).resolves.toBeUndefined()
+    expect(getSession).toHaveBeenCalledOnce()
+    expect(queryClient.getQueryData(sessionKey)).toEqual(sessionOf(true))
   })
 
   it('does nothing when there is no session', async () => {
