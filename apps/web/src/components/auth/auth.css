@@ -158,64 +158,6 @@
   justify-content: center;
 }
 
-.auth-preview {
-  position: absolute;
-  top: 50%;
-  right: -8%;
-  width: clamp(680px, 62vw, 940px);
-  transform: translateY(-50%) rotate(4deg) translateX(120px);
-  transform-origin: center;
-  opacity: 0.55;
-  pointer-events: none;
-  user-select: none;
-  z-index: 0;
-  filter: saturate(0.9);
-  animation: auth-preview-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.auth-preview-window {
-  width: 100%;
-  background: rgba(23, 24, 20, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 8px;
-  overflow: hidden;
-  box-shadow:
-    0 60px 120px rgba(0, 0, 0, 0.6),
-    0 0 0 1px rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(8px);
-}
-
-.auth-preview-chrome {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 10px 14px;
-  background: rgba(14, 15, 12, 0.7);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-}
-
-.auth-preview-chrome .light {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-.auth-preview-chrome .light.r { background: #ec6a5e; }
-.auth-preview-chrome .light.y { background: #f4bf4f; }
-.auth-preview-chrome .light.g { background: #61c554; }
-
-.auth-preview-chrome .url {
-  margin-left: 10px;
-  font-family: var(--mono);
-  font-size: 11px;
-  color: rgba(224, 222, 210, 0.45);
-}
-
-.auth-preview-img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
 .auth-card {
   width: 100%;
   background: rgba(14, 15, 12, 0.72);
@@ -276,20 +218,8 @@
   }
 }
 
-@keyframes auth-preview-in {
-  from {
-    opacity: 0;
-    transform: translateY(-50%) rotate(4deg) translateX(180px);
-  }
-  to {
-    opacity: 0.55;
-    transform: translateY(-50%) rotate(4deg) translateX(120px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .auth-card,
-  .auth-preview {
+  .auth-card {
     animation: none;
   }
 }
@@ -297,10 +227,6 @@
 @media (max-width: 1200px) {
   .auth-sidebar { padding: 40px 40px 32px; }
   .auth-shell-stage { padding: 40px 32px; }
-  .auth-preview {
-    right: -12%;
-    width: clamp(600px, 58vw, 820px);
-  }
 }
 
 @media (max-width: 960px) {
@@ -320,7 +246,6 @@
     min-height: auto;
     padding: 36px 24px 48px;
   }
-  .auth-preview { display: none; }
 }
 
 @media (max-width: 640px) {
