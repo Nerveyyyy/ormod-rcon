@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   RouterProvider,
   createMemoryHistory,
@@ -7,12 +8,28 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router'
+
+const { getSession } = vi.hoisted(() => {
+  return { getSession: vi.fn() }
+})
+
+vi.mock('@/lib/auth-client', async (importOriginal) => {
+  return {
+    ...(await importOriginal<typeof import('@/lib/auth-client')>()),
+    authClient: { getSession, signOut: vi.fn() },
+  }
+})
+
 import { NotFound } from '@/components/layout/not-found'
 import { Route as RootRoute } from '@/routes/__root'
 
 const TITLE = 'Page not found'
 
-const buildRouter = (path: string) => {
+const renderAt = (path: string, user: unknown): void => {
+  getSession.mockResolvedValue({
+    data: user ? { user, session: { id: 's1' } } : null,
+    error: null,
+  })
   const root = createRootRoute({ notFoundComponent: NotFound })
   const home = createRoute({
     getParentRoute: () => {
@@ -23,20 +40,42 @@ const buildRouter = (path: string) => {
       return <div data-testid="home" />
     },
   })
-  return createRouter({
+  const router = createRouter({
     routeTree: root.addChildren([home]),
     history: createMemoryHistory({ initialEntries: [path] }),
   })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  )
 }
 
 describe('NotFound', () => {
-  it('shows the title and a link to the dashboard for an unknown path', async () => {
-    render(<RouterProvider router={buildRouter('/nope')} />)
+  it('signed out, shows the auth layout with a link to the dashboard', async () => {
+    renderAt('/nope', null)
 
     expect(await screen.findByText(TITLE)).toBeTruthy()
     expect(screen.queryByTestId('home')).toBeNull()
+    expect(screen.queryByRole('navigation')).toBeNull()
     const link = screen.getByRole('link', { name: 'Go to the dashboard' })
     expect(link.getAttribute('href')).toBe('/')
+  })
+
+  it('signed in, shows inside the dashboard shell', async () => {
+    renderAt('/nope/zzz', { id: 'u1', mustChangePassword: false })
+
+    expect(await screen.findByText(TITLE)).toBeTruthy()
+    expect(
+      screen.getAllByRole('link', { name: 'Servers' }).length
+    ).toBeGreaterThan(0)
+  })
+
+  it('treats a forced password change as signed out', async () => {
+    renderAt('/nope', { id: 'u1', mustChangePassword: true })
+
+    expect(await screen.findByText(TITLE)).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Servers' })).toBeNull()
   })
 
   it('is set on the real root route', () => {
