@@ -81,6 +81,53 @@ describe('first-boot setup', () => {
     expect((await getSession(app)).json()).toBeNull()
   }, 180_000)
 
+  it('creates one owner when two setups race', async () => {
+    app = await bootEmpty()
+    const results = await Promise.all([postSetup(app), postSetup(app)])
+    expect(results.filter((res) => res.statusCode === 204)).toHaveLength(1)
+
+    const members = await app.db.select({ role: member.role }).from(member)
+    expect(members).toEqual([{ role: 'owner' }])
+    expect(await app.db.select().from(organization)).toHaveLength(1)
+  }, 180_000)
+
+  it('closes when another replica creates the organization', async () => {
+    app = await bootEmpty()
+    expect((await getSession(app)).statusCode).toBe(403)
+
+    await app.db.insert(organization).values({
+      id: 'org-from-replica',
+      name: 'Night Shift',
+      slug: 'community',
+      createdAt: new Date(),
+    })
+
+    expect((await getSession(app)).statusCode).toBe(200)
+    expect((await postSetup(app)).statusCode).toBe(404)
+    expect(await app.db.select().from(member)).toEqual([])
+  }, 180_000)
+
+  it('answers 404 when another replica wins the insert race', async () => {
+    app = await bootEmpty()
+    await app.db.insert(organization).values({
+      id: 'org-from-replica',
+      name: 'Night Shift',
+      slug: 'community',
+      createdAt: new Date(),
+    })
+    // the other replica commits between this one's check and its insert
+    vi.spyOn(app.db, 'select').mockImplementationOnce((() => {
+      return {
+        from: () => {
+          return { limit: async () => [] }
+        },
+      }
+    }) as never)
+
+    expect((await postSetup(app)).statusCode).toBe(404)
+    expect(await app.db.select().from(member)).toEqual([])
+  }, 180_000)
+
   it('answers SETUP_EXPIRED and 404 after 30 minutes', async () => {
     const realSetTimeout = globalThis.setTimeout
     let expire = (): void => {}

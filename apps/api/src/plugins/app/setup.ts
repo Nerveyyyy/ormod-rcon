@@ -25,11 +25,15 @@ const SetupBody = z.object({
 })
 
 const setup: FastifyPluginAsyncZod = async (fastify) => {
-  const [existing] = await fastify.db
-    .select({ id: organization.id })
-    .from(organization)
-    .limit(1)
-  if (existing) return
+  // another replica can finish setup, so the table decides, not this process
+  const organizationExists = async (): Promise<boolean> => {
+    const [row] = await fastify.db
+      .select({ id: organization.id })
+      .from(organization)
+      .limit(1)
+    return row !== undefined
+  }
+  if (await organizationExists()) return
 
   let done = false
   let expired = false
@@ -48,6 +52,10 @@ const setup: FastifyPluginAsyncZod = async (fastify) => {
   fastify.addHook('onRequest', async (request) => {
     if (done || request.method !== 'GET') return
     if (request.url.split('?')[0] !== '/api/auth/get-session') return
+    if (await organizationExists()) {
+      done = true
+      return
+    }
     throw expired ? new SetupExpired() : new SetupRequired()
   })
 
@@ -64,12 +72,17 @@ const setup: FastifyPluginAsyncZod = async (fastify) => {
       if (done || expired) return reply.callNotFound()
       done = true
       try {
-        await createOwner(fastify.db, fastify.auth, request.body)
+        if (!(await organizationExists())) {
+          await createOwner(fastify.db, fastify.auth, request.body)
+          return reply.code(204).send()
+        }
       } catch (error) {
         done = false
-        throw error
+        // a replica that got there first holds the unique email or slug
+        if (!(await organizationExists())) throw error
+        done = true
       }
-      return reply.code(204).send()
+      return reply.callNotFound()
     }
   )
 }
