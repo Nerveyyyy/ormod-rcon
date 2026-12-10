@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { roles } from '../src/permissions.js'
+import { can, roles } from '../src/permissions.js'
 
 describe('organization roles', () => {
   it('keeps better-auth default permissions for owner and admin', () => {
@@ -17,5 +17,17 @@ describe('organization roles', () => {
     expect(roles.admin?.authorize({ organization: ['update'] }).success).toBe(
       false
     )
+  })
+
+  it('gives each role its server actions', () => {
+    const allowed = (role: string) => {
+      return ['create', 'read', 'update', 'delete'].filter((action) => {
+        return can(role, { server: [action as 'read'] })
+      })
+    }
+    expect(allowed('owner')).toEqual(['create', 'read', 'update', 'delete'])
+    expect(allowed('admin')).toEqual(['read', 'update'])
+    expect(allowed('member')).toEqual(['read'])
+    expect(allowed('admin,member')).toEqual(['read', 'update'])
   })
 })

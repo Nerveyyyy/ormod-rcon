@@ -9,7 +9,8 @@ import type { BetterAuthOptions } from 'better-auth'
 import type { DbClient } from '@ormod/database'
 import type { Redis } from '@ormod/redis'
 import { afterHook, beforeHook } from './hooks.js'
-import { ac, findMembership, roles } from './permissions.js'
+import { findMembership } from './membership.js'
+import { ac, roles } from './permissions.js'
 
 export interface CreateAuthOptions {
   db: DbClient

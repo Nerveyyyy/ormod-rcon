@@ -1,4 +1,3 @@
-import { and, asc, type DbClient, eq, member } from '@ormod/database'
 import {
   createAccessControl,
   type Role,
@@ -13,51 +12,29 @@ import {
 
 const statement = {
   ...defaultStatements,
+  server: ['create', 'read', 'update', 'delete'],
 } as const
 
 export type Permissions = RoleAuthorizeRequest<typeof statement>
 
 export const ac = createAccessControl(statement)
 
-export const roles: Partial<Record<string, Role>> = {
+export const roles = {
   owner: ac.newRole({
     ...ownerAc.statements,
+    server: ['create', 'read', 'update', 'delete'],
   }),
   // renaming the community is the owner's call
   admin: ac.newRole({
     ...adminAc.statements,
     organization: [],
+    server: ['read', 'update'],
   }),
   member: ac.newRole({
     ...memberAc.statements,
+    server: ['read'],
   }),
-}
-
-export interface Membership {
-  organizationId: string
-  role: string
-}
-
-// shortcut: without an organization this takes the user's oldest membership,
-// which only holds while a user belongs to one
-export const findMembership = async (
-  db: DbClient,
-  userId: string,
-  organizationId?: string
-): Promise<Membership | null> => {
-  const [row] = await db
-    .select({ organizationId: member.organizationId, role: member.role })
-    .from(member)
-    .where(
-      and(
-        eq(member.userId, userId),
-        organizationId ? eq(member.organizationId, organizationId) : undefined
-      )
-    )
-    .orderBy(asc(member.createdAt))
-    .limit(1)
-  return row ?? null
-}
+} satisfies Record<string, Role>
 
 export const hasRole = (roleField: string, name: string): boolean => {
   return roleField.split(',').includes(name)
