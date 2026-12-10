@@ -51,7 +51,7 @@ const columns = {
   updatedAt: server.updatedAt,
 }
 
-type Row = Omit<typeof server.$inferSelect, 'organizationId' | 'password'>
+type Row = Pick<typeof server.$inferSelect, keyof typeof columns>
 
 const toServer = (row: Row): Server => {
   return {

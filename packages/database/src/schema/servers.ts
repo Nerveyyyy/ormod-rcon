@@ -1,3 +1,5 @@
+import { randomUUIDv7 } from 'node:crypto'
+import { sql } from 'drizzle-orm'
 import {
   boolean,
   integer,
@@ -5,6 +7,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core'
 import { organization } from './auth.js'
 
@@ -22,6 +25,10 @@ export const server = pgTable(
     port: integer('port').notNull(),
     password: text('password').notNull(),
     secure: boolean('secure').default(false).notNull(),
+    enabled: boolean('enabled').default(true).notNull(),
+    reportedName: text('reported_name'),
+    reportedVersion: text('reported_version'),
+    maxPlayers: integer('max_players'),
     createdAt: timestamp('created_at', { precision: 3 }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { precision: 3 })
       .defaultNow()
@@ -29,4 +36,24 @@ export const server = pgTable(
       .notNull(),
   },
   (table) => [unique().on(table.organizationId, table.host, table.port)]
+)
+
+export type GapCause = 'socket_drop' | 'shutdown_event' | 'auth_failed'
+
+export const connectionGap = pgTable(
+  'connection_gap',
+  {
+    id: text('id').primaryKey().$defaultFn(randomUUIDv7),
+    serverId: text('server_id')
+      .notNull()
+      .references(() => server.id, { onDelete: 'cascade' }),
+    startedAt: timestamp('started_at', { precision: 3 }).notNull(),
+    endedAt: timestamp('ended_at', { precision: 3 }),
+    cause: text('cause').$type<GapCause>().notNull(),
+  },
+  (table) => [
+    uniqueIndex('connection_gap_open_uidx')
+      .on(table.serverId)
+      .where(sql`${table.endedAt} is null`),
+  ]
 )

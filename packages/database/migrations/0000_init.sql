@@ -1,3 +1,4 @@
+CREATE EXTENSION IF NOT EXISTS pg_trgm;--> statement-breakpoint
 CREATE TABLE "account" (
 	"id" text PRIMARY KEY NOT NULL,
 	"account_id" text NOT NULL,
@@ -228,6 +229,239 @@ CREATE TABLE "user" (
 	CONSTRAINT "user_email_unique" UNIQUE("email")
 );
 --> statement-breakpoint
+CREATE TABLE "connection_gap" (
+	"id" text PRIMARY KEY NOT NULL,
+	"server_id" text NOT NULL,
+	"started_at" timestamp (3) NOT NULL,
+	"ended_at" timestamp (3),
+	"cause" text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "server" (
+	"id" text PRIMARY KEY NOT NULL,
+	"organization_id" text NOT NULL,
+	"name" text NOT NULL,
+	"host" text NOT NULL,
+	"port" integer NOT NULL,
+	"password" text NOT NULL,
+	"secure" boolean DEFAULT false NOT NULL,
+	"enabled" boolean DEFAULT true NOT NULL,
+	"reported_name" text,
+	"reported_version" text,
+	"max_players" integer,
+	"created_at" timestamp (3) DEFAULT now() NOT NULL,
+	"updated_at" timestamp (3) DEFAULT now() NOT NULL,
+	CONSTRAINT "server_organization_id_host_port_unique" UNIQUE("organization_id","host","port")
+);
+--> statement-breakpoint
+CREATE TABLE "player" (
+	"id" text PRIMARY KEY NOT NULL,
+	"organization_id" text NOT NULL,
+	"steam_id" text NOT NULL,
+	"name" text NOT NULL,
+	"first_seen_at" timestamp (3) NOT NULL,
+	"last_seen_at" timestamp (3) NOT NULL,
+	CONSTRAINT "player_organization_id_steam_id_unique" UNIQUE("organization_id","steam_id")
+);
+--> statement-breakpoint
+CREATE TABLE "player_note" (
+	"id" text PRIMARY KEY NOT NULL,
+	"organization_id" text NOT NULL,
+	"steam_id" text NOT NULL,
+	"author_user_id" text,
+	"body" text NOT NULL,
+	"created_at" timestamp (3) DEFAULT now() NOT NULL,
+	"updated_at" timestamp (3) DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "player_session" (
+	"id" text PRIMARY KEY NOT NULL,
+	"server_id" text NOT NULL,
+	"steam_id" text NOT NULL,
+	"event_id" text,
+	"joined_at" timestamp (3) NOT NULL,
+	"left_at" timestamp (3),
+	"name" text NOT NULL,
+	"ip" text,
+	"leave_reason" text,
+	"inferred" boolean DEFAULT false NOT NULL,
+	CONSTRAINT "player_session_server_id_event_id_unique" UNIQUE("server_id","event_id")
+);
+--> statement-breakpoint
+CREATE TABLE "player_snapshot" (
+	"id" text PRIMARY KEY NOT NULL,
+	"server_id" text NOT NULL,
+	"steam_id" text NOT NULL,
+	"kind" text NOT NULL,
+	"data" jsonb NOT NULL,
+	"requested_by_user_id" text,
+	"created_at" timestamp (3) DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "ip_info" (
+	"id" text PRIMARY KEY NOT NULL,
+	"ip" text NOT NULL,
+	"country" text,
+	"country_code" text,
+	"region" text,
+	"city" text,
+	"isp" text,
+	"org" text,
+	"asn" text,
+	"proxy" boolean,
+	"hosting" boolean,
+	"mobile" boolean,
+	"raw" jsonb NOT NULL,
+	"expires_at" timestamp (3) NOT NULL,
+	CONSTRAINT "ip_info_ip_unique" UNIQUE("ip")
+);
+--> statement-breakpoint
+CREATE TABLE "steam_profile" (
+	"steam_id" text PRIMARY KEY NOT NULL,
+	"account_created_at" timestamp (3),
+	"profile_visibility" text,
+	"vac_banned" boolean,
+	"vac_ban_count" integer,
+	"game_ban_count" integer,
+	"community_banned" boolean,
+	"economy_ban" text,
+	"last_ban_at" timestamp (3),
+	"raw" jsonb NOT NULL,
+	"expires_at" timestamp (3) NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "ban" (
+	"id" text PRIMARY KEY NOT NULL,
+	"organization_id" text NOT NULL,
+	"type" text NOT NULL,
+	"steam_id" text,
+	"ip" text,
+	"reason" text NOT NULL,
+	"scope" text NOT NULL,
+	"source" text NOT NULL,
+	"created_by_user_id" text,
+	"expires_at" timestamp (3),
+	"lifted_at" timestamp (3),
+	"lifted_by_user_id" text,
+	"lift_reason" text,
+	"created_at" timestamp (3) DEFAULT now() NOT NULL,
+	"updated_at" timestamp (3) DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "ban_server" (
+	"ban_id" text NOT NULL,
+	"server_id" text NOT NULL,
+	CONSTRAINT "ban_server_ban_id_server_id_pk" PRIMARY KEY("ban_id","server_id")
+);
+--> statement-breakpoint
+CREATE TABLE "anticheat_alert" (
+	"id" text PRIMARY KEY NOT NULL,
+	"server_id" text NOT NULL,
+	"occurred_at" timestamp (3) NOT NULL,
+	"event_id" text NOT NULL,
+	"steam_id" text NOT NULL,
+	"violation" text NOT NULL,
+	"x" real NOT NULL,
+	"y" real NOT NULL,
+	"z" real NOT NULL,
+	CONSTRAINT "anticheat_alert_server_id_event_id_unique" UNIQUE("server_id","event_id")
+);
+--> statement-breakpoint
+CREATE TABLE "chat_message" (
+	"id" text PRIMARY KEY NOT NULL,
+	"server_id" text NOT NULL,
+	"occurred_at" timestamp (3) NOT NULL,
+	"event_id" text NOT NULL,
+	"steam_id" text NOT NULL,
+	"name" text NOT NULL,
+	"channel" text NOT NULL,
+	"message" text NOT NULL,
+	CONSTRAINT "chat_message_server_id_event_id_unique" UNIQUE("server_id","event_id")
+);
+--> statement-breakpoint
+CREATE TABLE "player_death" (
+	"id" text PRIMARY KEY NOT NULL,
+	"server_id" text NOT NULL,
+	"occurred_at" timestamp (3) NOT NULL,
+	"event_id" text NOT NULL,
+	"steam_id" text NOT NULL,
+	"killer_steam_id" text,
+	"killer_name" text,
+	"killer" text,
+	"weapon" text,
+	"cause" text NOT NULL,
+	"distance" real,
+	"headshot" boolean DEFAULT false NOT NULL,
+	"x" real NOT NULL,
+	"y" real NOT NULL,
+	"z" real NOT NULL,
+	CONSTRAINT "player_death_server_id_event_id_unique" UNIQUE("server_id","event_id")
+);
+--> statement-breakpoint
+CREATE TABLE "audit_log" (
+	"id" text PRIMARY KEY NOT NULL,
+	"organization_id" text NOT NULL,
+	"actor_type" text NOT NULL,
+	"actor_id" text,
+	"actor_label" text NOT NULL,
+	"channel" text,
+	"server_id" text,
+	"action" text NOT NULL,
+	"target" text,
+	"target_label" text,
+	"details" jsonb,
+	"ip" text,
+	"user_agent" text,
+	"created_at" timestamp (3) DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "game_audit" (
+	"id" text PRIMARY KEY NOT NULL,
+	"server_id" text NOT NULL,
+	"occurred_at" timestamp (3) NOT NULL,
+	"event_id" text,
+	"steam_id" text,
+	"kind" text NOT NULL,
+	"reason" text,
+	"permission" text,
+	"command" text,
+	"setting" text,
+	"value" text,
+	"audit_log_id" text,
+	CONSTRAINT "game_audit_server_id_event_id_unique" UNIQUE("server_id","event_id")
+);
+--> statement-breakpoint
+CREATE TABLE "schedule" (
+	"id" text PRIMARY KEY NOT NULL,
+	"organization_id" text NOT NULL,
+	"name" text NOT NULL,
+	"enabled" boolean DEFAULT true NOT NULL,
+	"action" text NOT NULL,
+	"params" jsonb NOT NULL,
+	"pattern" text,
+	"every_ms" integer,
+	"tz" text,
+	"created_by_user_id" text,
+	"created_at" timestamp (3) DEFAULT now() NOT NULL,
+	"updated_at" timestamp (3) DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "webhook_rule" (
+	"id" text PRIMARY KEY NOT NULL,
+	"organization_id" text NOT NULL,
+	"name" text NOT NULL,
+	"enabled" boolean DEFAULT true NOT NULL,
+	"url" text NOT NULL,
+	"kind" text NOT NULL,
+	"events" text[] DEFAULT '{}' NOT NULL,
+	"server_ids" text[] DEFAULT '{}' NOT NULL,
+	"chat_regex" text,
+	"min_fps" real,
+	"for_seconds" integer,
+	"created_at" timestamp (3) DEFAULT now() NOT NULL,
+	"updated_at" timestamp (3) DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
 ALTER TABLE "account" ADD CONSTRAINT "account_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "invitation" ADD CONSTRAINT "invitation_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "invitation" ADD CONSTRAINT "invitation_inviter_id_user_id_fk" FOREIGN KEY ("inviter_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -248,6 +482,29 @@ ALTER TABLE "oauth_refresh_token" ADD CONSTRAINT "oauth_refresh_token_user_id_us
 ALTER TABLE "passkey" ADD CONSTRAINT "passkey_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "session" ADD CONSTRAINT "session_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "two_factor" ADD CONSTRAINT "two_factor_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "connection_gap" ADD CONSTRAINT "connection_gap_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "server" ADD CONSTRAINT "server_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "player" ADD CONSTRAINT "player_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "player_note" ADD CONSTRAINT "player_note_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "player_note" ADD CONSTRAINT "player_note_author_user_id_user_id_fk" FOREIGN KEY ("author_user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "player_session" ADD CONSTRAINT "player_session_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "player_snapshot" ADD CONSTRAINT "player_snapshot_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "player_snapshot" ADD CONSTRAINT "player_snapshot_requested_by_user_id_user_id_fk" FOREIGN KEY ("requested_by_user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ban" ADD CONSTRAINT "ban_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ban" ADD CONSTRAINT "ban_created_by_user_id_user_id_fk" FOREIGN KEY ("created_by_user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ban" ADD CONSTRAINT "ban_lifted_by_user_id_user_id_fk" FOREIGN KEY ("lifted_by_user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ban_server" ADD CONSTRAINT "ban_server_ban_id_ban_id_fk" FOREIGN KEY ("ban_id") REFERENCES "public"."ban"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ban_server" ADD CONSTRAINT "ban_server_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "anticheat_alert" ADD CONSTRAINT "anticheat_alert_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "chat_message" ADD CONSTRAINT "chat_message_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "player_death" ADD CONSTRAINT "player_death_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "game_audit" ADD CONSTRAINT "game_audit_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "game_audit" ADD CONSTRAINT "game_audit_audit_log_id_audit_log_id_fk" FOREIGN KEY ("audit_log_id") REFERENCES "public"."audit_log"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "schedule" ADD CONSTRAINT "schedule_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "schedule" ADD CONSTRAINT "schedule_created_by_user_id_user_id_fk" FOREIGN KEY ("created_by_user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "webhook_rule" ADD CONSTRAINT "webhook_rule_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "account_userId_idx" ON "account" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "invitation_organizationId_idx" ON "invitation" USING btree ("organization_id");--> statement-breakpoint
 CREATE INDEX "invitation_email_idx" ON "invitation" USING btree ("email");--> statement-breakpoint
@@ -273,5 +530,22 @@ CREATE INDEX "passkey_credentialID_idx" ON "passkey" USING btree ("credential_id
 CREATE INDEX "session_userId_idx" ON "session" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "twoFactor_secret_idx" ON "two_factor" USING btree ("secret");--> statement-breakpoint
 CREATE INDEX "twoFactor_userId_idx" ON "two_factor" USING btree ("user_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "connection_gap_open_uidx" ON "connection_gap" USING btree ("server_id") WHERE "connection_gap"."ended_at" is null;--> statement-breakpoint
+CREATE INDEX "player_note_org_steam_idx" ON "player_note" USING btree ("organization_id","steam_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "player_session_open_uidx" ON "player_session" USING btree ("server_id","steam_id") WHERE "player_session"."left_at" is null;--> statement-breakpoint
+CREATE INDEX "player_session_server_joined_idx" ON "player_session" USING btree ("server_id","joined_at");--> statement-breakpoint
+CREATE INDEX "player_session_steam_idx" ON "player_session" USING btree ("steam_id");--> statement-breakpoint
+CREATE INDEX "player_snapshot_server_steam_created_idx" ON "player_snapshot" USING btree ("server_id","steam_id","created_at");--> statement-breakpoint
+CREATE INDEX "ban_org_steam_active_idx" ON "ban" USING btree ("organization_id","steam_id") WHERE "ban"."lifted_at" is null;--> statement-breakpoint
+CREATE INDEX "anticheat_alert_server_occurred_idx" ON "anticheat_alert" USING btree ("server_id","occurred_at");--> statement-breakpoint
+CREATE INDEX "chat_message_server_occurred_idx" ON "chat_message" USING btree ("server_id","occurred_at");--> statement-breakpoint
+CREATE INDEX "chat_message_message_trgm_idx" ON "chat_message" USING gin ("message" gin_trgm_ops);--> statement-breakpoint
+CREATE INDEX "player_death_server_occurred_idx" ON "player_death" USING btree ("server_id","occurred_at");--> statement-breakpoint
+CREATE INDEX "player_death_distance_idx" ON "player_death" USING btree ("distance");--> statement-breakpoint
+CREATE INDEX "audit_log_org_created_idx" ON "audit_log" USING btree ("organization_id","created_at");--> statement-breakpoint
+CREATE INDEX "audit_log_server_created_idx" ON "audit_log" USING btree ("server_id","created_at");--> statement-breakpoint
+CREATE INDEX "game_audit_server_occurred_idx" ON "game_audit" USING btree ("server_id","occurred_at");--> statement-breakpoint
+CREATE VIEW "public"."server_timeline" AS (((((select "server_id", "occurred_at", 'chat' as "kind", "id", "steam_id" as "steam_id" from "chat_message") union all (select "server_id", "occurred_at", 'death' as "kind", "id", "steam_id" as "steam_id" from "player_death")) union all (select "server_id", "occurred_at", 'anticheat' as "kind", "id", "steam_id" as "steam_id" from "anticheat_alert")) union all (select "server_id", "occurred_at", 'audit' as "kind", "id", "steam_id" as "steam_id" from "game_audit")) union all (select "server_id", "joined_at", 'join' as "kind", "id", "steam_id" as "steam_id" from "player_session"));
+--> statement-breakpoint
 -- the better-auth schema generator cannot declare this, so it lives here
 CREATE UNIQUE INDEX "member_organizationId_userId_uidx" ON "member" USING btree ("organization_id","user_id");
