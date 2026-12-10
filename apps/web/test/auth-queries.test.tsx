@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query'
 import type { JSX, ReactNode } from 'react'
 import { SessionNotSavedError } from '@/lib/errors'
 
@@ -285,5 +290,24 @@ describe('auth mutations', () => {
 describe('sessionQueryOptions', () => {
   it('keys on the session', () => {
     expect(sessionQueryOptions.queryKey).toEqual(sessionKey)
+  })
+
+  it('does not refetch on window focus', async () => {
+    vi.clearAllMocks()
+    mockSession(session)
+    const client = new QueryClient()
+    const { result } = renderHook(
+      () => {
+        return useQuery(sessionQueryOptions)
+      },
+      { wrapper: makeWrapper(client) }
+    )
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true)
+    })
+    focusManager.setFocused(false)
+    focusManager.setFocused(true)
+    expect(getSession).toHaveBeenCalledTimes(1)
+    focusManager.setFocused(undefined)
   })
 })

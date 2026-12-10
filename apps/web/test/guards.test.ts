@@ -81,8 +81,12 @@ describe('requireSession', () => {
     ).resolves.toBeUndefined()
   })
 
-  it('rechecks a stale cached session instead of trusting it', async () => {
+  it('rechecks an invalidated session instead of trusting it', async () => {
     const queryClient = seeded(false)
+    await queryClient.invalidateQueries({
+      queryKey: sessionKey,
+      refetchType: 'none',
+    })
     getSession.mockResolvedValue({ data: null, error: null })
     const error = await caught(() => {
       return requireSession({ context: { queryClient }, location })
@@ -91,8 +95,12 @@ describe('requireSession', () => {
     expect(isRedirect(error)).toBe(true)
   })
 
-  it('lets /login stay put after a stale session is gone', async () => {
+  it('lets /login stay put after an invalidated session is gone', async () => {
     const queryClient = seeded(false)
+    await queryClient.invalidateQueries({
+      queryKey: sessionKey,
+      refetchType: 'none',
+    })
     getSession.mockResolvedValue({ data: null, error: null })
     await caught(() => {
       return requireSession({ context: { queryClient }, location })

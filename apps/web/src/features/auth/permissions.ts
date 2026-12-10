@@ -10,6 +10,7 @@ const activeRoleQueryOptions = queryOptions({
   queryFn: async () => {
     return unwrap(await authClient.organization.getActiveMemberRole())
   },
+  staleTime: Infinity,
 })
 
 // Hides what the role cannot do. The api still checks every request.

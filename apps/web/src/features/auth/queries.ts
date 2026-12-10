@@ -15,6 +15,9 @@ export const sessionQueryOptions = queryOptions({
   queryFn: async () => {
     return unwrap(await authClient.getSession())
   },
+  // the api checks the session on every request and a 401 signs out, so the
+  // client only refetches when an auth flow changes it
+  staleTime: Infinity,
   meta: { authFlow: true },
 })
 
