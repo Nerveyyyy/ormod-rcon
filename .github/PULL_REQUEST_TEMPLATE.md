@@ -23,5 +23,5 @@
 - [ ] Lint, typecheck and tests pass (`pnpm lint && pnpm typecheck && pnpm test`)
 - [ ] Tested locally with `pnpm dev`
 - [ ] No unrelated changes included
-- [ ] All commits signed off (`git commit -s`) per [CONTRIBUTING.md](../CONTRIBUTING.md) (DCO)
+- [ ] All commits signed off (`git commit -s`) per [CONTRIBUTING.md](https://github.com/Nerveyyyy/ormod-rcon/blob/main/CONTRIBUTING.md) (DCO)
 - [ ] I agree to the [contribution license](https://github.com/Nerveyyyy/ormod-rcon/blob/main/CONTRIBUTING.md#contribution-license)
