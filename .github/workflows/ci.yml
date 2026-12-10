@@ -45,6 +45,9 @@ jobs:
       - name: Verify
         run: pnpm verify
 
+      - name: Check migrations are committed
+        run: pnpm db:generate && node scripts/check-migrations.mjs
+
   integration:
     name: integration
     runs-on: ubuntu-latest

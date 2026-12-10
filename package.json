@@ -24,7 +24,7 @@
     "format": "biome format --write .",
     "deps:check": "syncpack lint",
     "deps:fix": "syncpack fix",
-    "verify": "pnpm deps:check && pnpm --filter @ormod/web routes:generate && git diff --exit-code apps/web/src/routeTree.gen.ts && pnpm db:check && pnpm db:generate && node scripts/check-migrations.mjs && pnpm lint && pnpm typecheck && pnpm build && pnpm test"
+    "verify": "pnpm deps:check && pnpm --filter @ormod/web routes:generate && git diff --exit-code apps/web/src/routeTree.gen.ts && pnpm db:check && pnpm lint && pnpm typecheck && pnpm build && pnpm test"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
