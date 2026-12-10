@@ -40,18 +40,18 @@ cp .env.example .env
 
 On cmd, use `copy .env.example .env`. Bash and PowerShell both run `cp`.
 
-Generate the secrets, the two passwords and the two connection URLs. This works in bash and PowerShell, not cmd:
+Generate the secrets and the two passwords. This works in bash and PowerShell, not cmd:
 
 ```sh
-docker run --rm alpine sh -c 'r() { head -c 32 /dev/urandom | base64 | tr /+ _- | tr -d =; }; p=$(r); q=$(r); echo BETTER_AUTH_SECRET=$(r); echo ORMOD_SECRET_KEY=$(r); echo POSTGRES_PASSWORD=$p; echo REDIS_PASSWORD=$q; echo DATABASE_URL=postgres://postgres:$p@postgres:5432/ormod; echo REDIS_URL=redis://:$q@redis:6379'
+docker run --rm alpine sh -c 'r() { head -c 32 /dev/urandom | base64 | tr /+ _- | tr -d =; }; echo BETTER_AUTH_SECRET=$(r); echo ORMOD_SECRET_KEY=$(r); echo POSTGRES_PASSWORD=$(r); echo REDIS_PASSWORD=$(r)'
 ```
 
-It prints six complete lines. Replace the matching lines in `.env` with them. If you pick your own passwords, use letters, digits, `-` and `_` only, because they go into the connection URLs, and write the same password into `DATABASE_URL` or `REDIS_URL`. Compose refuses to start without these keys. Keep them:
+It prints four complete lines. Replace the matching lines in `.env` with them. If you pick your own passwords, use letters, digits, `-` and `_` only, because they go into the connection URLs. Compose refuses to start without these keys. Keep them:
 
 - `BETTER_AUTH_SECRET` signs sessions and encrypts 2FA secrets. Changing it signs everyone out and locks users with 2FA out of password sign-in. The owner reset command below clears 2FA for an owner.
 - `ORMOD_SECRET_KEY` encrypts stored RCON passwords. It must be 32 random bytes in base64, as the command makes. Changing it leaves those passwords unreadable, so you would delete and add the servers again.
-- `POSTGRES_PASSWORD` only takes effect when the database volume is first created. Editing it in `.env` later breaks the connection, and so does a `DATABASE_URL` that no longer matches it.
-- `REDIS_PASSWORD` protects Redis, which holds a session cache and rate limit counters. To change it, edit the password in `REDIS_URL` too.
+- `POSTGRES_PASSWORD` only takes effect when the database volume is first created. Editing it in `.env` later breaks the connection.
+- `REDIS_PASSWORD` protects Redis, which holds a session cache and rate limit counters.
 
 Leave `PUBLIC_URL` as `http://localhost:3000` to use the dashboard on the same machine. For any other address, see [Remote access](#remote-access).
 
@@ -164,18 +164,9 @@ Cloudflare's proxied DNS in front of Caddy or nginx: set up the proxy as above w
 
 ### Ports and your own datastores
 
-To publish a different host port, keep `PORT` at 3000 and create `compose.override.yaml` next to `compose.yaml`. Compose reads it automatically and git ignores it:
+To publish the dashboard on another port, set `PORT` in `.env` and update `PUBLIC_URL` to match, for example `PORT=8080` and `PUBLIC_URL=http://localhost:8080`.
 
-```yaml
-services:
-  api:
-    ports: !override
-      - "127.0.0.1:8080:3000"
-```
-
-Then update `PUBLIC_URL` to match.
-
-To use an external Postgres or Redis, set `DATABASE_URL` and `REDIS_URL` for `api`, under `environment:` in `compose.override.yaml`. The bundled `postgres` and `redis` containers still start, because `api` depends on them.
+To use an external Postgres or Redis, set `DATABASE_URL` and `REDIS_URL` for `api`, under `environment:` in `compose.override.yaml` next to `compose.yaml`. Compose reads it automatically and git ignores it. The bundled `postgres` and `redis` containers still start, because `api` depends on them.
 
 Postgres and Redis do not publish host ports. `compose.dev.yaml` does that for development.
 

@@ -38,13 +38,13 @@ Setup:
    cp .env.example .env
    ```
 
-2. Generate the secrets, passwords and connection URLs, and replace the matching lines in `.env`:
+2. Generate the secrets, passwords and connection URLs, and replace the matching lines in `.env` (uncomment the two URLs):
 
    ```
-   docker run --rm alpine sh -c 'r() { head -c 32 /dev/urandom | base64 | tr /+ _- | tr -d =; }; p=$(r); q=$(r); echo BETTER_AUTH_SECRET=$(r); echo ORMOD_SECRET_KEY=$(r); echo POSTGRES_PASSWORD=$p; echo REDIS_PASSWORD=$q; echo DATABASE_URL=postgres://postgres:$p@postgres:5432/ormod; echo REDIS_URL=redis://:$q@redis:6379'
+   docker run --rm alpine sh -c 'r() { head -c 32 /dev/urandom | base64 | tr /+ _- | tr -d =; }; p=$(r); q=$(r); echo BETTER_AUTH_SECRET=$(r); echo ORMOD_SECRET_KEY=$(r); echo POSTGRES_PASSWORD=$p; echo REDIS_PASSWORD=$q; echo DATABASE_URL=postgres://postgres:$p@localhost:5432/ormod; echo REDIS_URL=redis://:$q@localhost:6379'
    ```
 
-3. For `pnpm dev`, change the hostnames in `DATABASE_URL` and `REDIS_URL` from `postgres` and `redis` to `localhost`.
+3. Set `PUBLIC_URL=http://localhost:5173`, the Vite dev server. Vite takes its port from it and the api its port from `PORT` (default 3000).
 
 4. Start Postgres and Redis:
 
@@ -73,7 +73,8 @@ Then give one a one-time password and make it an owner: `node --env-file=.env pa
 
 Gotchas:
 
-- Keep `PUBLIC_URL=http://localhost:3000` in development, even though you browse http://localhost:5173. The api checks the `Origin` header the Vite proxy sends against it, and any other value makes sign-in answer 403.
+- `PUBLIC_URL` must be the address in the browser bar. Opening the api port directly in development shows only the API, Vite serves the dashboard.
+- `docker compose -f compose.yaml -f compose.dev.yaml up` runs the full stack from the same `.env`: compose sets its own connection URLs and serves the dashboard at http://localhost:<PORT>.
 - `apps/web/src/routeTree.gen.ts` is committed and CI fails if it is stale. Regenerate it with `pnpm --filter @ormod/web routes:generate`.
 
 ## Questions?

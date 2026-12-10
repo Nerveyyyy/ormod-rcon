@@ -14,6 +14,14 @@ const rootPkg = JSON.parse(
 ) as { version: string }
 
 const apiTarget = `http://localhost:${process.env.PORT ?? '3000'}`
+const publicUrl = new URL(process.env.PUBLIC_URL ?? 'http://localhost:5173')
+// vite binds ::1 and the api 127.0.0.1, so a shared port starts both silently
+if (publicUrl.port === new URL(apiTarget).port) {
+  throw new Error(
+    `PUBLIC_URL (${publicUrl.origin}) uses the api port. In dev it is the ` +
+      'Vite server, e.g. http://localhost:5173'
+  )
+}
 
 export default defineConfig({
   define: {
@@ -45,22 +53,15 @@ export default defineConfig({
       polyfill: false,
     },
   },
+  // in dev PUBLIC_URL is this server, the address the browser opens
   server: {
-    port: 5173,
+    port: Number(publicUrl.port) || 5173,
+    // another port would not match PUBLIC_URL, so sign-in would fail
+    strictPort: true,
     proxy: {
-      '/api': {
-        target: apiTarget,
-        configure: (proxy) => {
-          // the api checks Origin against PUBLIC_URL (changeOrigin only rewrites
-          // Host). Only this dev server's own origin is rewritten, so a page on
-          // another local port still fails the check.
-          proxy.on('proxyReq', (proxyReq, req) => {
-            if (proxyReq.getHeader('origin') === `http://${req.headers.host}`) {
-              proxyReq.setHeader('origin', apiTarget)
-            }
-          })
-        },
-      },
+      '/api': apiTarget,
+      '/mcp': apiTarget,
+      '/.well-known': apiTarget,
     },
   },
 })

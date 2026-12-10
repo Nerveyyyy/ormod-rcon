@@ -8,6 +8,10 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile
+    # a pnpm dev .env points PUBLIC_URL at vite; the container serves the
+    # dashboard itself
+    environment:
+      PUBLIC_URL: http://localhost:${PORT:-3000}
 
   postgres:
     ports:
