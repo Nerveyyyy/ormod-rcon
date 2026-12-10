@@ -30,6 +30,7 @@ export const loggerOptions = (
 ): Record<string, unknown> => {
   const base = {
     level: logLevel,
+    base: undefined,
     serializers: { err: serializeError },
     redact: {
       paths: [
@@ -43,15 +44,26 @@ export const loggerOptions = (
     },
   }
 
-  if (!process.stdout.isTTY) return base
+  // turbo pipes the dev server's output, so a TTY alone misses pnpm dev
+  if (process.env.NODE_ENV === 'development' || process.stdout.isTTY) {
+    return {
+      ...base,
+      transport: {
+        target: 'pino-pretty',
+        options: {
+          translateTime: 'HH:MM:ss Z',
+          colorize: true,
+          singleLine: true,
+        },
+      },
+    }
+  }
 
   return {
     ...base,
-    transport: {
-      target: 'pino-pretty',
-      options: {
-        translateTime: 'HH:MM:ss Z',
-        ignore: 'pid,hostname',
+    formatters: {
+      level: (label: string) => {
+        return { level: label }
       },
     },
   }

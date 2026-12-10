@@ -21,8 +21,6 @@ export const errorHandler = (
     request.log.warn({ request: context.request }, err.message)
   } else if (statusCode >= 500) {
     request.log.error(context, 'Unhandled error occurred')
-  } else {
-    request.log.warn(context, 'Request failed')
   }
 
   // a 503 is shed load or an unavailable dependency, so its message helps
