@@ -68,6 +68,12 @@ const TABLE: Record<string, string[]> = {
   'GET /api/servers/stream': ['owner', 'admin', 'member'],
   'GET /api/servers/:serverId/stream': ['owner', 'admin', 'member'],
   'GET /api/servers/:serverId/metrics': ['owner', 'admin', 'member'],
+  'GET /api/webhooks': ['owner', 'admin'],
+  'POST /api/webhooks': ['owner', 'admin'],
+  'GET /api/webhooks/:webhookId': ['owner', 'admin'],
+  'PATCH /api/webhooks/:webhookId': ['owner', 'admin'],
+  'DELETE /api/webhooks/:webhookId': ['owner', 'admin'],
+  'POST /api/webhooks/:webhookId/test': ['owner', 'admin'],
 }
 
 const routes = new Map<string, RouteOptions>()

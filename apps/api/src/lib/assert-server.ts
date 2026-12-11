@@ -1,5 +1,5 @@
 import type { DbClient } from '@ormod/database'
-import { and, eq, server } from '@ormod/database'
+import { and, eq, inArray, server } from '@ormod/database'
 import { ServerNotFound } from './errors.js'
 
 export const ownServer = (organizationId: string, serverId: string) => {
@@ -16,4 +16,29 @@ export const assertServer = async (
     .from(server)
     .where(ownServer(organizationId, serverId))
   if (!row) throw new ServerNotFound()
+}
+
+export const orgServers = (db: DbClient, organizationId: string) => {
+  return db
+    .select({ id: server.id })
+    .from(server)
+    .where(eq(server.organizationId, organizationId))
+}
+
+export const assertServers = async (
+  db: DbClient,
+  organizationId: string,
+  serverIds: string[]
+): Promise<void> => {
+  if (serverIds.length === 0) return
+  const rows = await db
+    .select({ id: server.id })
+    .from(server)
+    .where(
+      and(
+        eq(server.organizationId, organizationId),
+        inArray(server.id, serverIds)
+      )
+    )
+  if (rows.length !== new Set(serverIds).size) throw new ServerNotFound()
 }

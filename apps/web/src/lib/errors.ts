@@ -29,6 +29,8 @@ const API_MESSAGES = {
   BAN_NOT_FOUND: m.error_ban_not_found,
   BAN_ALREADY_LIFTED: m.error_ban_already_lifted,
   PLAYER_ALREADY_BANNED: m.error_player_already_banned,
+  WEBHOOK_NOT_FOUND: m.error_webhook_not_found,
+  WEBHOOK_TEST_FAILED: m.error_webhook_test_failed,
 } satisfies Record<ErrorCode, () => string>
 
 const insecureContext = (): string => {

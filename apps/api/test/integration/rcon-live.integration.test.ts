@@ -138,6 +138,12 @@ describe('live streams and metrics', () => {
     })
   }
 
+  // the app keeps its own bus listeners (webhooks), streams add to those
+  const own = { status: 0, info: 0, record: 0 }
+  const streamListeners = (event: keyof typeof own) => {
+    return app.live.listenerCount(event) - own[event]
+  }
+
   beforeAll(async () => {
     const started = await startApp(
       {},
@@ -145,6 +151,9 @@ describe('live streams and metrics', () => {
     )
     app = started.app
     base = await app.listen({ port: 0, host: '127.0.0.1' })
+    for (const event of ['status', 'info', 'record'] as const) {
+      own[event] = app.live.listenerCount(event)
+    }
     await createAccount(app, {
       email: 'owner@example.com',
       password: 'live-test-password',
@@ -207,13 +216,13 @@ describe('live streams and metrics', () => {
 
     it('removes its listener when the client leaves', async () => {
       await vi.waitFor(() => {
-        return expect(app.live.listenerCount('status')).toBe(0)
+        return expect(streamListeners('status')).toBe(0)
       })
       const stream = await openStream(`${base}/api/servers/stream`, cookie)
-      expect(app.live.listenerCount('status')).toBe(1)
+      expect(streamListeners('status')).toBe(1)
       stream.close()
       await vi.waitFor(() => {
-        return expect(app.live.listenerCount('status')).toBe(0)
+        return expect(streamListeners('status')).toBe(0)
       })
     })
 
@@ -343,20 +352,20 @@ describe('live streams and metrics', () => {
     it('removes its listeners when the client leaves', async () => {
       const { id } = await makeServer()
       await vi.waitFor(() => {
-        return expect(app.live.listenerCount('record')).toBe(0)
+        return expect(streamListeners('record')).toBe(0)
       })
       const stream = await openStream(
         `${base}/api/servers/${id}/stream`,
         cookie
       )
-      expect(app.live.listenerCount('status')).toBe(1)
-      expect(app.live.listenerCount('info')).toBe(1)
-      expect(app.live.listenerCount('record')).toBe(1)
+      expect(streamListeners('status')).toBe(1)
+      expect(streamListeners('info')).toBe(1)
+      expect(streamListeners('record')).toBe(1)
       stream.close()
       await vi.waitFor(() => {
-        expect(app.live.listenerCount('status')).toBe(0)
-        expect(app.live.listenerCount('info')).toBe(0)
-        expect(app.live.listenerCount('record')).toBe(0)
+        expect(streamListeners('status')).toBe(0)
+        expect(streamListeners('info')).toBe(0)
+        expect(streamListeners('record')).toBe(0)
       })
     })
     it("answers 404 for another organization's server", async () => {

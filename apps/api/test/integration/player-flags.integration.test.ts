@@ -1,0 +1,327 @@
+import { randomUUIDv7 } from 'node:crypto'
+import {
+  anticheatAlert,
+  ban,
+  ipInfo,
+  organization,
+  organizationSettings,
+  playerSession,
+  steamProfile,
+} from '@ormod/database'
+import type { FastifyInstance } from 'fastify'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { computeFlags, loadFlagSettings } from '../../src/lib/player-flags.js'
+import type { PlayerFlag } from '../../src/lib/schemas.js'
+import { DAY_MS } from '../../src/lib/schemas.js'
+import { insertServer, startApp } from '../helpers/integration.js'
+
+const ago = (days: number) => {
+  return new Date(Date.now() - days * DAY_MS)
+}
+
+describe('player flags', () => {
+  let app: FastifyInstance
+  let organizationId = ''
+  let otherOrganizationId = ''
+  let serverId = ''
+  let otherServerId = ''
+  let counter = 0
+
+  const newOrg = async (): Promise<string> => {
+    const id = randomUUIDv7()
+    await app.db.insert(organization).values({
+      id,
+      name: id,
+      slug: id,
+      createdAt: new Date(),
+    })
+    return id
+  }
+  // a fresh id per test keeps the cases apart in the shared tables
+  const steamId = (): string => {
+    counter += 1
+    return `7656119800${String(counter).padStart(7, '0')}`
+  }
+  const session = (
+    id: string,
+    ip: string | null,
+    joinedAt = new Date(),
+    on = serverId
+  ) => {
+    return app.db.insert(playerSession).values({
+      serverId: on,
+      steamId: id,
+      joinedAt,
+      leftAt: joinedAt,
+      name: 'Alex',
+      ip,
+    })
+  }
+  const profile = (
+    id: string,
+    values: Partial<typeof steamProfile.$inferInsert>
+  ) => {
+    return app.db
+      .insert(steamProfile)
+      .values({ steamId: id, raw: {}, expiresAt: ago(-1), ...values })
+  }
+  const flagsOf = async (id: string): Promise<PlayerFlag[]> => {
+    const flags = await computeFlags(app.db, organizationId, [id])
+    return flags.get(id) ?? []
+  }
+
+  beforeAll(async () => {
+    app = (await startApp()).app
+    organizationId = await newOrg()
+    otherOrganizationId = await newOrg()
+    serverId = await insertServer(app, organizationId)
+    otherServerId = await insertServer(app, otherOrganizationId)
+  })
+
+  afterAll(async () => {
+    await app.close()
+  })
+
+  it('returns an entry for every player and none for an empty list', async () => {
+    const a = steamId()
+    const flags = await computeFlags(app.db, organizationId, [a, steamId()])
+    expect(flags.size).toBe(2)
+    expect(flags.get(a)).toEqual([])
+    expect((await computeFlags(app.db, organizationId, [])).size).toBe(0)
+  })
+
+  describe('vpn', () => {
+    it('flags a proxy or hosting address on the latest session', async () => {
+      const [proxied, hosted, clean] = [steamId(), steamId(), steamId()]
+      await app.db.insert(ipInfo).values([
+        {
+          ip: '30.0.0.1',
+          proxy: true,
+          hosting: false,
+          raw: {},
+          expiresAt: ago(-1),
+        },
+        {
+          ip: '30.0.0.2',
+          proxy: false,
+          hosting: true,
+          raw: {},
+          expiresAt: ago(-1),
+        },
+        {
+          ip: '30.0.0.3',
+          proxy: false,
+          hosting: false,
+          raw: {},
+          expiresAt: ago(-1),
+        },
+      ])
+      await session(proxied, '30.0.0.1')
+      await session(hosted, '30.0.0.2')
+      await session(clean, '30.0.0.3')
+
+      expect(await flagsOf(proxied)).toEqual(['vpn'])
+      expect(await flagsOf(hosted)).toEqual(['vpn'])
+      expect(await flagsOf(clean)).toEqual([])
+    })
+
+    it('judges the newest session, not an older one', async () => {
+      const id = steamId()
+      await app.db
+        .insert(ipInfo)
+        .values({ ip: '31.0.0.1', proxy: true, raw: {}, expiresAt: ago(-1) })
+      await session(id, '31.0.0.1', ago(5))
+      await session(id, '31.0.0.9', ago(1))
+      expect(await flagsOf(id)).toEqual([])
+    })
+
+    it('ignores an address that was never looked up', async () => {
+      const id = steamId()
+      await session(id, '32.0.0.1')
+      expect(await flagsOf(id)).toEqual([])
+    })
+  })
+
+  describe('steam profile', () => {
+    it('flags an account younger than the threshold, not an older or unknown one', async () => {
+      const [young, old, unknown] = [steamId(), steamId(), steamId()]
+      await profile(young, { accountCreatedAt: ago(5) })
+      await profile(old, { accountCreatedAt: ago(400) })
+      await profile(unknown, { accountCreatedAt: null })
+
+      expect(await flagsOf(young)).toEqual(['new_account'])
+      expect(await flagsOf(old)).toEqual([])
+      expect(await flagsOf(unknown)).toEqual([])
+    })
+
+    it('flags a private profile', async () => {
+      const [hidden, open] = [steamId(), steamId()]
+      await profile(hidden, { profileVisibility: 'private' })
+      await profile(open, { profileVisibility: 'public' })
+
+      expect(await flagsOf(hidden)).toEqual(['private_profile'])
+      expect(await flagsOf(open)).toEqual([])
+    })
+
+    it('flags vac and game bans, not a clean record', async () => {
+      const [vac, counted, game, clean] = [
+        steamId(),
+        steamId(),
+        steamId(),
+        steamId(),
+      ]
+      await profile(vac, { vacBanned: true })
+      await profile(counted, { vacBanned: false, vacBanCount: 2 })
+      await profile(game, { gameBanCount: 1 })
+      await profile(clean, {
+        vacBanned: false,
+        vacBanCount: 0,
+        gameBanCount: 0,
+        communityBanned: true,
+      })
+
+      expect(await flagsOf(vac)).toEqual(['game_bans'])
+      expect(await flagsOf(counted)).toEqual(['game_bans'])
+      expect(await flagsOf(game)).toEqual(['game_bans'])
+      expect(await flagsOf(clean)).toEqual([])
+    })
+  })
+
+  describe('shared ip with a banned player', () => {
+    const banPlayer = (
+      id: string,
+      values: Partial<typeof ban.$inferInsert> = {}
+    ) => {
+      return app.db.insert(ban).values({
+        organizationId,
+        type: 'player',
+        steamId: id,
+        reason: 'cheating',
+        scope: 'all',
+        source: 'panel',
+        ...values,
+      })
+    }
+
+    it('flags a player who used the ip of an actively banned one', async () => {
+      const [player, banned] = [steamId(), steamId()]
+      await session(player, '40.0.0.1')
+      await session(banned, '40.0.0.1', ago(10))
+      await banPlayer(banned)
+
+      expect(await flagsOf(player)).toEqual(['shared_ip_with_banned'])
+      // the banned player shares the ip only with themselves
+      expect(await flagsOf(banned)).toEqual([])
+    })
+
+    it('ignores a lifted ban, another ip and a ban in another org', async () => {
+      const [lifted, apart, foreign] = [steamId(), steamId(), steamId()]
+      const [liftedBanned, apartBanned, foreignBanned] = [
+        steamId(),
+        steamId(),
+        steamId(),
+      ]
+      await session(lifted, '41.0.0.1')
+      await session(liftedBanned, '41.0.0.1')
+      await banPlayer(liftedBanned, { liftedAt: new Date() })
+
+      await session(apart, '41.0.0.2')
+      await session(apartBanned, '41.0.0.3')
+      await banPlayer(apartBanned)
+
+      await session(foreign, '41.0.0.4')
+      await session(foreignBanned, '41.0.0.4', new Date(), otherServerId)
+      await banPlayer(foreignBanned, { organizationId: otherOrganizationId })
+
+      expect(await flagsOf(lifted)).toEqual([])
+      expect(await flagsOf(apart)).toEqual([])
+      expect(await flagsOf(foreign)).toEqual([])
+    })
+  })
+
+  describe('anticheat', () => {
+    const alerts = (
+      id: string,
+      count: number,
+      daysAgo: number,
+      on = serverId
+    ) => {
+      return app.db.insert(anticheatAlert).values(
+        Array.from({ length: count }, () => {
+          return {
+            serverId: on,
+            occurredAt: ago(daysAgo),
+            eventId: randomUUIDv7(),
+            steamId: id,
+            violation: 'speed',
+            x: 0,
+            y: 0,
+            z: 0,
+          }
+        })
+      )
+    }
+
+    it('flags the alert count inside the window', async () => {
+      const [enough, few, old] = [steamId(), steamId(), steamId()]
+      await alerts(enough, 3, 1)
+      await alerts(few, 2, 1)
+      await alerts(old, 3, 30)
+
+      expect(await flagsOf(enough)).toEqual(['anticheat'])
+      expect(await flagsOf(few)).toEqual([])
+      expect(await flagsOf(old)).toEqual([])
+    })
+
+    it('counts only the org servers', async () => {
+      const id = steamId()
+      await alerts(id, 2, 1)
+      await alerts(id, 5, 1, otherServerId)
+      expect(await flagsOf(id)).toEqual([])
+    })
+  })
+
+  describe('loadFlagSettings', () => {
+    it('falls back to the defaults without a row', async () => {
+      expect(await loadFlagSettings(app.db, organizationId)).toEqual({
+        newAccountDays: 30,
+        alertCount: 3,
+        alertWindowDays: 7,
+      })
+    })
+
+    it('uses the stored thresholds', async () => {
+      const id = steamId()
+      await profile(id, { accountCreatedAt: ago(10) })
+      await app.db.insert(anticheatAlert).values(
+        [1, 2].map(() => {
+          return {
+            serverId,
+            occurredAt: ago(20),
+            eventId: randomUUIDv7(),
+            steamId: id,
+            violation: 'speed',
+            x: 0,
+            y: 0,
+            z: 0,
+          }
+        })
+      )
+      expect(await flagsOf(id)).toEqual(['new_account'])
+
+      await app.db.insert(organizationSettings).values({
+        organizationId,
+        newAccountDays: 5,
+        alertCount: 2,
+        alertWindowDays: 30,
+      })
+      const settings = await loadFlagSettings(app.db, organizationId)
+      expect(settings).toEqual({
+        newAccountDays: 5,
+        alertCount: 2,
+        alertWindowDays: 30,
+      })
+      expect(await flagsOf(id)).toEqual(['anticheat'])
+    })
+  })
+})

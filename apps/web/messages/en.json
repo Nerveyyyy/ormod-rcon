@@ -161,6 +161,8 @@
   "error_ban_not_found": "That ban no longer exists.",
   "error_ban_already_lifted": "That ban is already lifted.",
   "error_player_already_banned": "That player is already banned on those servers.",
+  "error_webhook_not_found": "That webhook no longer exists.",
+  "error_webhook_test_failed": "Discord did not accept the test message.",
   "table_loading_more": "Loading more...",
   "common_yes": "Yes",
   "common_no": "No",

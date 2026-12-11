@@ -1,5 +1,5 @@
 {
-  "id": "35f6c8d4-7d5c-4892-95da-1f04a2c85417",
+  "id": "64be6a0b-8f8a-48bf-9d62-d68ae3b68f51",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -4028,13 +4028,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "events": {
-          "name": "events",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
-        },
         "server_ids": {
           "name": "server_ids",
           "type": "text[]",
@@ -4042,23 +4035,11 @@
           "notNull": true,
           "default": "'{}'"
         },
-        "chat_regex": {
-          "name": "chat_regex",
-          "type": "text",
+        "options": {
+          "name": "options",
+          "type": "jsonb",
           "primaryKey": false,
-          "notNull": false
-        },
-        "min_fps": {
-          "name": "min_fps",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "for_seconds": {
-          "name": "for_seconds",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "created_at": {
           "name": "created_at",
@@ -4080,6 +4061,64 @@
         "webhook_rule_organization_id_organization_id_fk": {
           "name": "webhook_rule_organization_id_organization_id_fk",
           "tableFrom": "webhook_rule",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "organization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.organization_settings": {
+      "name": "organization_settings",
+      "schema": "",
+      "columns": {
+        "organization_id": {
+          "name": "organization_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "new_account_days": {
+          "name": "new_account_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "alert_count": {
+          "name": "alert_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "alert_window_days": {
+          "name": "alert_window_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp (3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "organization_settings_organization_id_organization_id_fk": {
+          "name": "organization_settings_organization_id_organization_id_fk",
+          "tableFrom": "organization_settings",
           "tableTo": "organization",
           "columnsFrom": [
             "organization_id"
@@ -4177,7 +4216,15 @@
       "name": "webhook_kind",
       "schema": "public",
       "values": [
-        "event",
+        "chat",
+        "death",
+        "anticheat",
+        "anticheat_burst",
+        "flagged_join",
+        "moderation",
+        "server_online",
+        "server_offline",
+        "restart",
         "performance"
       ]
     }

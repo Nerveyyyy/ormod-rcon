@@ -69,6 +69,16 @@ export const PlayerAlreadyBanned = createError(
   'that player is already banned on those servers',
   409
 )
+export const WebhookNotFound = createError(
+  'WEBHOOK_NOT_FOUND',
+  'webhook not found',
+  404
+)
+export const WebhookTestFailed = createError(
+  'WEBHOOK_TEST_FAILED',
+  'discord did not accept the test message',
+  502
+)
 
 // every error above, so the web cannot miss a message for one
 export type ErrorCode = InstanceType<

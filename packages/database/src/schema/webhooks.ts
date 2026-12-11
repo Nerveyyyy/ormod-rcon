@@ -1,16 +1,26 @@
 import { randomUUIDv7 } from 'node:crypto'
 import {
   boolean,
-  integer,
+  jsonb,
   pgEnum,
   pgTable,
-  real,
   text,
   timestamp,
 } from 'drizzle-orm/pg-core'
 import { organization } from './auth.js'
 
-export const webhookKindEnum = pgEnum('webhook_kind', ['event', 'performance'])
+export const webhookKindEnum = pgEnum('webhook_kind', [
+  'chat',
+  'death',
+  'anticheat',
+  'anticheat_burst',
+  'flagged_join',
+  'moderation',
+  'server_online',
+  'server_offline',
+  'restart',
+  'performance',
+])
 
 export const webhookRule = pgTable('webhook_rule', {
   id: text('id').primaryKey().$defaultFn(randomUUIDv7),
@@ -26,11 +36,8 @@ export const webhookRule = pgTable('webhook_rule', {
   enabled: boolean('enabled').default(true).notNull(),
   url: text('url').notNull(),
   kind: webhookKindEnum('kind').notNull(),
-  events: text('events').array().default([]).notNull(),
   serverIds: text('server_ids').array().default([]).notNull(),
-  chatRegex: text('chat_regex'),
-  minFps: real('min_fps'),
-  forSeconds: integer('for_seconds'),
+  options: jsonb('options').notNull(),
   createdAt: timestamp('created_at', { precision: 3 }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { precision: 3 })
     .defaultNow()

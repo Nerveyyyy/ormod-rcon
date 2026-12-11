@@ -34,7 +34,7 @@ export const buildApi = async (
 
   const app = Fastify()
   if (options.onRoute) app.addHook('onRoute', options.onRoute)
-  await app.register(fp(serviceApp))
+  await app.register(fp(serviceApp), { queues: false })
   options.extra?.(app)
   if (options.defaultOrigin !== false) {
     defaultOrigin(app, 'https://rcon.example.com')

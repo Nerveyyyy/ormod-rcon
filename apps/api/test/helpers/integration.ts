@@ -4,6 +4,7 @@ import {
   eq,
   member,
   organization,
+  server,
   twoFactor,
   user,
 } from '@ormod/database'
@@ -158,6 +159,24 @@ export const call = (
   payload?: object
 ) => {
   return app.inject({ method, url, headers: { cookie }, payload })
+}
+
+export const insertServer = async (
+  app: FastifyInstance,
+  organizationId: string,
+  name = 'Test server'
+): Promise<string> => {
+  const id = randomUUIDv7()
+  await app.db.insert(server).values({
+    id,
+    organizationId,
+    name,
+    host: `${id}.example.com`,
+    port: 27_015,
+    password: app.encrypter.encrypt('secret', id),
+    enabled: false,
+  })
+  return id
 }
 
 export interface NewAccount {

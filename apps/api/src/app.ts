@@ -13,7 +13,10 @@ import {
   parseTrustedProxies,
   requestIdGenerator,
 } from './lib/server.js'
+import type { LookupsPluginOptions } from './plugins/app/lookups.js'
+import type { QueuesPluginOptions } from './plugins/app/queues.js'
 import type { RconPluginOptions } from './plugins/app/rcon.js'
+import type { WebhooksPluginOptions } from './plugins/app/webhooks.js'
 
 const rootDir = dirname(fileURLToPath(import.meta.url))
 
@@ -38,7 +41,10 @@ export const serverOptions = () => {
 }
 
 // the options reach every plugin under plugins/app, which pick what they use
-export type ServiceAppOptions = RconPluginOptions
+export type ServiceAppOptions = RconPluginOptions &
+  QueuesPluginOptions &
+  LookupsPluginOptions &
+  WebhooksPluginOptions
 
 const serviceApp: FastifyPluginAsync<ServiceAppOptions> = async (
   fastify,

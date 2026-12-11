@@ -40,6 +40,9 @@ export const ServerParams = z.object({
 
 export const PlayerParams = ServerParams.extend({ steamId: SteamId })
 
+// empty means every server of the community
+export const ServerIds = z.array(PgText).max(500)
+
 const ServerFields = {
   name: PgText.trim().min(1).max(100),
   host: PgText.trim().toLowerCase().min(1).max(255),

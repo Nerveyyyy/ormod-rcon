@@ -7,7 +7,7 @@ CREATE TYPE "public"."ban_type" AS ENUM('player', 'ip');--> statement-breakpoint
 CREATE TYPE "public"."actor_type" AS ENUM('user', 'schedule', 'mcp', 'system');--> statement-breakpoint
 CREATE TYPE "public"."audit_channel" AS ENUM('web', 'mcp');--> statement-breakpoint
 CREATE TYPE "public"."game_audit_kind" AS ENUM('kick', 'ban', 'unban', 'permission_change', 'command_executed', 'setting_change', 'restart');--> statement-breakpoint
-CREATE TYPE "public"."webhook_kind" AS ENUM('event', 'performance');--> statement-breakpoint
+CREATE TYPE "public"."webhook_kind" AS ENUM('chat', 'death', 'anticheat', 'anticheat_burst', 'flagged_join', 'moderation', 'server_online', 'server_offline', 'restart', 'performance');--> statement-breakpoint
 CREATE TABLE "account" (
 	"id" text PRIMARY KEY NOT NULL,
 	"account_id" text NOT NULL,
@@ -471,12 +471,17 @@ CREATE TABLE "webhook_rule" (
 	"enabled" boolean DEFAULT true NOT NULL,
 	"url" text NOT NULL,
 	"kind" "webhook_kind" NOT NULL,
-	"events" text[] DEFAULT '{}' NOT NULL,
 	"server_ids" text[] DEFAULT '{}' NOT NULL,
-	"chat_regex" text,
-	"min_fps" real,
-	"for_seconds" integer,
+	"options" jsonb NOT NULL,
 	"created_at" timestamp (3) DEFAULT now() NOT NULL,
+	"updated_at" timestamp (3) DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "organization_settings" (
+	"organization_id" text PRIMARY KEY NOT NULL,
+	"new_account_days" integer NOT NULL,
+	"alert_count" integer NOT NULL,
+	"alert_window_days" integer NOT NULL,
 	"updated_at" timestamp (3) DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
@@ -524,6 +529,7 @@ ALTER TABLE "game_audit" ADD CONSTRAINT "game_audit_audit_log_id_audit_log_id_fk
 ALTER TABLE "schedule" ADD CONSTRAINT "schedule_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "schedule" ADD CONSTRAINT "schedule_created_by_user_id_user_id_fk" FOREIGN KEY ("created_by_user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "webhook_rule" ADD CONSTRAINT "webhook_rule_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "organization_settings" ADD CONSTRAINT "organization_settings_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "account_userId_idx" ON "account" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "invitation_organizationId_idx" ON "invitation" USING btree ("organization_id");--> statement-breakpoint
 CREATE INDEX "invitation_email_idx" ON "invitation" USING btree ("email");--> statement-breakpoint
