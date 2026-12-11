@@ -1,5 +1,7 @@
 import type { Rcon } from '../rcon.js'
 
+export const STEAM_ID = /^\d{17}$/
+
 export interface Vector3 {
   x: number
   y: number

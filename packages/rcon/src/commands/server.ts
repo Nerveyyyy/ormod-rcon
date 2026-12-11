@@ -1,13 +1,16 @@
 import type { Rcon } from '../rcon.js'
 
-export type Weather =
-  | 'cloudy'
-  | 'stormy'
-  | 'overcast'
-  | 'sparse'
-  | 'clear'
-  | 'lightningstorm'
-  | 'lightrain'
+export const WEATHERS = [
+  'cloudy',
+  'stormy',
+  'overcast',
+  'sparse',
+  'clear',
+  'lightningstorm',
+  'lightrain',
+] as const
+
+export type Weather = (typeof WEATHERS)[number]
 
 export type ServerSettings = Record<string, string | number | boolean>
 

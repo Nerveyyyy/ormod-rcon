@@ -1,6 +1,8 @@
 import type { Rcon } from '../rcon.js'
 
-export type PermissionLevel = 'operator' | 'admin' | 'server'
+export const PERMISSION_LEVELS = ['operator', 'admin', 'server'] as const
+
+export type PermissionLevel = (typeof PERMISSION_LEVELS)[number]
 
 export interface Ban {
   steamId: string
