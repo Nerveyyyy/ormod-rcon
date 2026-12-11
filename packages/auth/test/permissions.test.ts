@@ -20,14 +20,43 @@ describe('organization roles', () => {
   })
 
   it('gives each role its server actions', () => {
+    const actions = [
+      'create',
+      'read',
+      'update',
+      'delete',
+      'operate',
+      'manage',
+      'shutdown',
+    ] as const
     const allowed = (role: string) => {
-      return ['create', 'read', 'update', 'delete'].filter((action) => {
-        return can(role, { server: [action as 'read'] })
+      return actions.filter((action) => {
+        return can(role, { server: [action] })
       })
     }
-    expect(allowed('owner')).toEqual(['create', 'read', 'update', 'delete'])
-    expect(allowed('admin')).toEqual(['read', 'update'])
+    expect(allowed('owner')).toEqual([...actions])
+    expect(allowed('admin')).toEqual(['read', 'update', 'operate', 'manage'])
     expect(allowed('member')).toEqual(['read'])
-    expect(allowed('admin,member')).toEqual(['read', 'update'])
+    expect(allowed('admin,member')).toEqual([
+      'read',
+      'update',
+      'operate',
+      'manage',
+    ])
+  })
+
+  it('gives each role its moderation and config access', () => {
+    expect(can('admin', { ban: ['lift'], webhook: ['delete'] })).toBe(true)
+    expect(can('admin', { schedule: ['create'], player: ['note'] })).toBe(true)
+    expect(can('admin', { orgSettings: ['update'] })).toBe(true)
+    expect(can('member', { ban: ['read'], schedule: ['read'] })).toBe(true)
+    expect(can('member', { orgSettings: ['read'], player: ['note'] })).toBe(
+      true
+    )
+    expect(can('member', { ban: ['create'] })).toBe(false)
+    expect(can('member', { schedule: ['update'] })).toBe(false)
+    expect(can('member', { orgSettings: ['update'] })).toBe(false)
+    expect(can('member', { webhook: ['read'] })).toBe(false)
+    expect(can('owner', { webhook: ['create'], ban: ['create'] })).toBe(true)
   })
 })
