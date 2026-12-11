@@ -1,11 +1,15 @@
 import type { FastifyBaseLogger } from 'fastify'
 import { describe, expect, it, vi } from 'vitest'
-import { RconManager } from '../../src/plugins/app/rcon.js'
+import {
+  noHandlers,
+  RconManager,
+  type RconHandlers,
+} from '../../src/rcon/manager.js'
 import { stubFactory } from '../helpers/stub-rcon.js'
 
 const FRAMES = { name: 'server.frames', start: 1_000, cpu: 1, frames: [8333] }
 
-const setup = () => {
+const setup = (handlers: Partial<RconHandlers> = {}) => {
   const call = vi.fn().mockRejectedValue(new Error('redis is down'))
   const log = { warn: vi.fn(), info: vi.fn(), error: vi.fn() }
   const stubs = stubFactory()
@@ -17,26 +21,32 @@ const setup = () => {
     createRcon: stubs.createRcon,
     infoIntervalMs: 60_000,
     retention: { rawHours: 6, fineHours: 24 },
+    handlers: { ...noHandlers, ...handlers },
   })
-  manager.add({
-    id: 'server-1',
-    host: 'unit.example.com',
-    port: 27_015,
-    password: 'encrypted',
-    secure: false,
-    enabled: true,
-    reportedName: null,
-    reportedVersion: null,
-    maxPlayers: null,
-  } as never)
-  return { call, log, manager, stub: stubs.latest('unit.example.com')! }
+  const addServer = (id: string) => {
+    manager.add({
+      id,
+      organizationId: 'org-1',
+      host: `${id}.example.com`,
+      port: 27_015,
+      password: 'encrypted',
+      secure: false,
+      enabled: true,
+      reportedName: null,
+      reportedVersion: null,
+      maxPlayers: null,
+    } as never)
+    return stubs.latest(`${id}.example.com`)!
+  }
+  return { call, log, manager, addServer }
 }
 
 const flush = () => new Promise((resolve) => setImmediate(resolve))
 
 describe('rcon manager redis writes', () => {
   it('warns once while frame writes fail, then logs one recovery', async () => {
-    const { call, log, manager, stub } = setup()
+    const { call, log, manager, addServer } = setup()
+    const stub = addServer('server-1')
     stub.gameEvent(FRAMES)
     stub.gameEvent(FRAMES)
     stub.gameEvent(FRAMES)
@@ -50,6 +60,73 @@ describe('rcon manager redis writes', () => {
     await flush()
     expect(log.warn).toHaveBeenCalledTimes(1)
     expect(log.info).toHaveBeenCalledTimes(1)
+    manager.close()
+  })
+})
+
+describe('rcon manager handlers', () => {
+  it('passes the server id and event details to onEvent', async () => {
+    const onEvent = vi.fn()
+    const { manager, addServer } = setup({ onEvent })
+    addServer('server-1').gameEvent({ name: 'player.join' }, 'abc')
+    await flush()
+    expect(onEvent).toHaveBeenCalledWith(
+      'server-1',
+      { name: 'player.join' },
+      expect.any(String),
+      'abc'
+    )
+    manager.close()
+  })
+
+  it('logs a failing handler and keeps delivering later events', async () => {
+    const unhandled = vi.fn()
+    process.on('unhandledRejection', unhandled)
+    const onEvent = vi.fn().mockRejectedValueOnce(new Error('postgres is down'))
+    const { log, manager, addServer } = setup({ onEvent })
+    const stub = addServer('server-1')
+    stub.gameEvent({ name: 'player.join' })
+    stub.gameEvent({ name: 'player.leave' })
+    await flush()
+    process.off('unhandledRejection', unhandled)
+
+    expect(onEvent).toHaveBeenCalledTimes(2)
+    expect(log.error).toHaveBeenCalledWith(
+      expect.objectContaining({ serverId: 'server-1', what: 'player.join' }),
+      expect.any(String)
+    )
+    expect(unhandled).not.toHaveBeenCalled()
+    manager.close()
+  })
+
+  it('runs one server in order without blocking another', async () => {
+    const started: string[] = []
+    let finishFirst = () => {}
+    const onEvent = vi.fn(async (serverId: string, event: { name: string }) => {
+      started.push(`${serverId}:${event.name}`)
+      if (serverId === 'server-1' && event.name === 'first') {
+        await new Promise<void>((resolve) => {
+          finishFirst = resolve
+        })
+      }
+    })
+    const { manager, addServer } = setup({ onEvent })
+    const one = addServer('server-1')
+    const two = addServer('server-2')
+
+    one.gameEvent({ name: 'first' })
+    one.gameEvent({ name: 'second' })
+    two.gameEvent({ name: 'first' })
+    await flush()
+    expect(started).toEqual(['server-1:first', 'server-2:first'])
+
+    finishFirst()
+    await flush()
+    expect(started).toEqual([
+      'server-1:first',
+      'server-2:first',
+      'server-1:second',
+    ])
     manager.close()
   })
 })

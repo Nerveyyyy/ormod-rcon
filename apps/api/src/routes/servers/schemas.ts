@@ -1,17 +1,6 @@
 import { z } from 'zod'
 import { listQuery, Page } from '../../lib/list.js'
-
-export const ConnectionStatus = z.object({
-  state: z.enum([
-    'disabled',
-    'connecting',
-    'online',
-    'retrying',
-    'auth_failed',
-  ]),
-  lastError: z.string().nullable(),
-})
-export type ConnectionStatus = z.output<typeof ConnectionStatus>
+import { ConnectionStatus } from '../../rcon/status.js'
 
 export const Server = z.object({
   id: z.string(),

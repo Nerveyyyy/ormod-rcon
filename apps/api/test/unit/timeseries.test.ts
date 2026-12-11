@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { frameSamples } from '../../src/lib/timeseries.js'
+import { frameSamples } from '../../src/rcon/timeseries.js'
 
 describe('frameSamples', () => {
   it('stamps each frame at its end and stores milliseconds', () => {

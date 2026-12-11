@@ -10,7 +10,7 @@ import {
 import { createRedisClient } from '@ormod/redis'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { ConnectionStatus } from '../../src/routes/servers/schemas.js'
+import type { ConnectionStatus } from '../../src/rcon/status.js'
 import {
   bootApp,
   createAccount,
@@ -312,23 +312,6 @@ describe('rcon connection manager', () => {
     expect(forever[forever.indexOf('retentionTime') + 1]).toBe(0)
   })
 
-  it('re-emits game events tagged with the server id', async () => {
-    const seen: unknown[] = []
-    const listener = (e: unknown) => seen.push(e)
-    app.rcon.on('event', listener)
-    const stub = stubs.latest('boot-on.example.com')!
-    stub.gameEvent({ name: 'player.join' }, 'abc')
-    app.rcon.off('event', listener)
-    expect(seen).toEqual([
-      {
-        serverId: bootEnabled,
-        event: { name: 'player.join' },
-        timestamp: expect.any(String),
-        id: 'abc',
-      },
-    ])
-  })
-
   it('writes serverinfo metrics and updates reported fields only on change', async () => {
     const made = await create()
     const stub = await online(made.host)
@@ -462,7 +445,7 @@ describe('rcon connection manager', () => {
   })
 
   it('applies a changed retention to existing series on boot', async () => {
-    const { ensureSeries } = await import('../../src/lib/timeseries.js')
+    const { ensureSeries } = await import('../../src/rcon/timeseries.js')
     await ensureSeries(redisHandle.client, bootEnabled, {
       rawHours: 2,
       fineHours: 3,

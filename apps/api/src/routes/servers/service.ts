@@ -22,13 +22,8 @@ import type {
 import type { z } from 'zod'
 import { ServerExists, ServerNotFound } from '../../lib/errors.js'
 import { paginate } from '../../lib/paginate.js'
-import {
-  deleteSeries,
-  ensureSeries,
-  retentionOf,
-} from '../../lib/timeseries.js'
+import type { ConnectionStatus } from '../../rcon/status.js'
 import type {
-  ConnectionStatus,
   CreateServerBody,
   ListServersQuery,
   Server,
@@ -153,7 +148,7 @@ export const createServer: Handler<{
   body: typeof CreateServerBody
   response: { 201: typeof Server }
 }> = async (request, reply) => {
-  const { db, encrypter, rcon, redis, config } = request.server
+  const { db, encrypter, rcon } = request.server
   const { password, ...body } = request.body
   const id = randomUUIDv7()
   try {
@@ -166,13 +161,7 @@ export const createServer: Handler<{
         password: encrypter.encrypt(password, id),
       })
       .returning()
-    try {
-      await ensureSeries(redis, id, retentionOf(config))
-    } catch (err) {
-      // boot retries it, and the row is already saved
-      request.log.error({ err, serverId: id }, 'could not create metric series')
-    }
-    rcon.add(row!)
+    await rcon.create(row!)
     return reply.code(201).send(toServer(row!, rcon.status(id)))
   } catch (error) {
     if (isUniqueViolation(error)) throw new ServerExists()
@@ -230,15 +219,6 @@ export const deleteServer: Handler<{
     )
     .returning({ id: server.id })
   if (rows.length === 0) throw new ServerNotFound()
-  request.server.rcon.remove(serverId)
-  try {
-    await deleteSeries(
-      request.server.redis,
-      serverId,
-      retentionOf(request.server.config)
-    )
-  } catch (err) {
-    request.log.error({ err, serverId }, 'could not delete metric series')
-  }
+  await request.server.rcon.delete(serverId)
   return reply.code(204).send()
 }
