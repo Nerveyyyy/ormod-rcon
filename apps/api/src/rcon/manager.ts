@@ -29,15 +29,21 @@ import {
 
 export type ManagedServer = typeof server.$inferSelect
 
+export interface RconContext {
+  serverId: string
+  organizationId: string
+  rcon: Rcon
+}
+
 export interface RconHandlers {
   onEvent: (
-    serverId: string,
+    ctx: RconContext,
     event: GameEvent,
     timestamp: string,
     id: string
   ) => Promise<void> | void
-  onReady: (serverId: string) => Promise<void> | void
-  onInfo: (serverId: string, info: ServerInfo) => Promise<void> | void
+  onReady: (ctx: RconContext) => Promise<void> | void
+  onInfo: (ctx: RconContext, info: ServerInfo) => Promise<void> | void
 }
 
 export const noHandlers: RconHandlers = {
@@ -47,7 +53,9 @@ export const noHandlers: RconHandlers = {
 }
 
 interface ManagerEvents {
-  status: [{ serverId: string; status: ConnectionStatus }]
+  status: [
+    { serverId: string; organizationId: string; status: ConnectionStatus },
+  ]
 }
 
 interface Connection {
@@ -220,7 +228,7 @@ export class RconManager extends EventEmitter<ManagerEvents> {
       if (conn.rcon === rcon) this.onDisconnect(conn, code)
     })
     rcon.on('event', (event, timestamp, id) => {
-      if (conn.rcon === rcon) this.onEvent(conn, event, timestamp, id)
+      if (conn.rcon === rcon) this.onEvent(conn, rcon, event, timestamp, id)
     })
     // a failed attempt also arrives as a disconnect event
     rcon.connect().catch(() => {})
@@ -242,7 +250,15 @@ export class RconManager extends EventEmitter<ManagerEvents> {
       return
     }
     conn.status = { state, lastError }
-    this.emit('status', { serverId: conn.id, status: conn.status })
+    this.emit('status', {
+      serverId: conn.id,
+      organizationId: conn.organizationId,
+      status: conn.status,
+    })
+  }
+
+  private contextOf(conn: Connection, rcon: Rcon): RconContext {
+    return { serverId: conn.id, organizationId: conn.organizationId, rcon }
   }
 
   // a failure is logged and the chain carries on with the next write
@@ -275,7 +291,9 @@ export class RconManager extends EventEmitter<ManagerEvents> {
           )
         )
     })
-    this.queueWrite(conn, 'ready', () => handlers.onReady(conn.id))
+    this.queueWrite(conn, 'ready', () =>
+      handlers.onReady(this.contextOf(conn, rcon))
+    )
 
     // the timer starts here, not after the send, so a slow send cannot
     // leave two timers running after a quick reconnect
@@ -311,6 +329,7 @@ export class RconManager extends EventEmitter<ManagerEvents> {
 
   private onEvent(
     conn: Connection,
+    rcon: Rcon,
     event: GameEvent,
     timestamp: string,
     id: string
@@ -324,9 +343,15 @@ export class RconManager extends EventEmitter<ManagerEvents> {
           event as unknown as Events['server.frames']
         )
       })
+      return
     }
     this.queueWrite(conn, event.name, () => {
-      return this.deps.handlers.onEvent(conn.id, event, timestamp, id)
+      return this.deps.handlers.onEvent(
+        this.contextOf(conn, rcon),
+        event,
+        timestamp,
+        id
+      )
     })
   }
 
@@ -360,7 +385,7 @@ export class RconManager extends EventEmitter<ManagerEvents> {
         return writeInfo(this.deps.redis, conn.id, info, Date.now())
       })
       this.queueWrite(conn, 'info', () => {
-        return this.deps.handlers.onInfo(conn.id, info)
+        return this.deps.handlers.onInfo(this.contextOf(conn, rcon), info)
       })
       await this.storeReported(conn, info)
     } catch (err) {

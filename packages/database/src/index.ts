@@ -10,7 +10,9 @@ export {
   gt,
   ilike,
   isNull,
+  inArray,
   lt,
+  ne,
   or,
   type SQL,
 } from 'drizzle-orm'

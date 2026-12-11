@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify'
 import fp from 'fastify-plugin'
 import { Rcon, type RconOptions } from 'ormod-rcon'
-import { noHandlers, RconManager } from '../../rcon/manager.js'
+import { createIngest } from '../../rcon/ingest/index.js'
+import { createLive, type Live } from '../../rcon/live.js'
+import { RconManager } from '../../rcon/manager.js'
 import { retentionOf } from '../../rcon/timeseries.js'
 
 export interface RconPluginOptions {
@@ -12,11 +14,13 @@ export interface RconPluginOptions {
 declare module 'fastify' {
   interface FastifyInstance {
     rcon: RconManager
+    live: Live
   }
 }
 
 export default fp<RconPluginOptions>(
   async (fastify: FastifyInstance, opts) => {
+    const live = createLive()
     const manager = new RconManager({
       db: fastify.db,
       redis: fastify.redis,
@@ -25,9 +29,18 @@ export default fp<RconPluginOptions>(
       createRcon: opts.createRcon ?? ((options) => new Rcon(options)),
       infoIntervalMs: opts.infoIntervalMs ?? 5_000,
       retention: retentionOf(fastify.config),
-      handlers: noHandlers,
+      handlers: createIngest({
+        db: fastify.db,
+        redis: fastify.redis,
+        log: fastify.log,
+        live,
+      }),
+    })
+    manager.on('status', (payload) => {
+      live.emit('status', payload)
     })
     fastify.decorate('rcon', manager)
+    fastify.decorate('live', live)
     fastify.addHook('onReady', async () => {
       await manager.boot()
     })

@@ -196,3 +196,17 @@ export const writeInfo = async (
     })
   )
 }
+
+export const writeSave = async (
+  redis: Redis,
+  serverId: string,
+  timestamp: number,
+  durationMs: number
+): Promise<void> => {
+  await redis.call(
+    'TS.ADD',
+    seriesKey(serverId, 'save'),
+    String(timestamp),
+    String(durationMs)
+  )
+}

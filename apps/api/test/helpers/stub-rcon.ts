@@ -40,8 +40,8 @@ export class StubRcon extends Rcon {
     this.emit('disconnect', { code, reconnecting })
   }
 
-  gameEvent(event: { name: string }, id = 'event-id'): void {
-    this.emit('event', event as GameEvent, new Date().toISOString(), id)
+  gameEvent(event: GameEvent, id = 'event-id'): void {
+    this.emit('event', event, new Date().toISOString(), id)
   }
 }
 

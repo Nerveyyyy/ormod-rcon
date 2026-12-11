@@ -65,13 +65,16 @@ describe('rcon manager redis writes', () => {
 })
 
 describe('rcon manager handlers', () => {
-  it('passes the server id and event details to onEvent', async () => {
+  it('passes the server context and event details to onEvent', async () => {
     const onEvent = vi.fn()
     const { manager, addServer } = setup({ onEvent })
     addServer('server-1').gameEvent({ name: 'player.join' }, 'abc')
     await flush()
     expect(onEvent).toHaveBeenCalledWith(
-      'server-1',
+      expect.objectContaining({
+        serverId: 'server-1',
+        organizationId: 'org-1',
+      }),
       { name: 'player.join' },
       expect.any(String),
       'abc'
@@ -102,14 +105,17 @@ describe('rcon manager handlers', () => {
   it('runs one server in order without blocking another', async () => {
     const started: string[] = []
     let finishFirst = () => {}
-    const onEvent = vi.fn(async (serverId: string, event: { name: string }) => {
-      started.push(`${serverId}:${event.name}`)
-      if (serverId === 'server-1' && event.name === 'first') {
-        await new Promise<void>((resolve) => {
-          finishFirst = resolve
-        })
+    const onEvent = vi.fn(
+      async (ctx: { serverId: string }, event: { name: string }) => {
+        const serverId = ctx.serverId
+        started.push(`${serverId}:${event.name}`)
+        if (serverId === 'server-1' && event.name === 'first') {
+          await new Promise<void>((resolve) => {
+            finishFirst = resolve
+          })
+        }
       }
-    })
+    )
     const { manager, addServer } = setup({ onEvent })
     const one = addServer('server-1')
     const two = addServer('server-2')
@@ -127,6 +133,19 @@ describe('rcon manager handlers', () => {
       'server-2:first',
       'server-1:second',
     ])
+    manager.close()
+  })
+})
+
+describe('rcon manager frames', () => {
+  it('does not pass server.frames to onEvent', async () => {
+    const onEvent = vi.fn()
+    const { call, manager, addServer } = setup({ onEvent })
+    call.mockResolvedValue([])
+    addServer('server-1').gameEvent(FRAMES)
+    await flush()
+    expect(call).toHaveBeenCalled()
+    expect(onEvent).not.toHaveBeenCalled()
     manager.close()
   })
 })
