@@ -8,19 +8,10 @@ import {
   type SQL,
   server,
 } from '@ormod/database'
-import type { ZodTypeProvider } from '@fastify/type-provider-zod'
-import type {
-  ContextConfigDefault,
-  FastifyInstance,
-  FastifySchema,
-  RawReplyDefaultExpression,
-  RawRequestDefaultExpression,
-  RawServerDefault,
-  RouteGenericInterface,
-  RouteHandlerMethod,
-} from 'fastify'
+import type { FastifyInstance } from 'fastify'
 import type { z } from 'zod'
 import { ServerExists, ServerNotFound } from '../../lib/errors.js'
+import type { Handler } from '../../app.js'
 import { paginate } from '../../lib/paginate.js'
 import type { ConnectionStatus } from '../../rcon/status.js'
 import type {
@@ -31,16 +22,6 @@ import type {
   ServerParams,
   UpdateServerBody,
 } from './schemas.js'
-
-type Handler<Schema extends FastifySchema> = RouteHandlerMethod<
-  RawServerDefault,
-  RawRequestDefaultExpression,
-  RawReplyDefaultExpression,
-  RouteGenericInterface,
-  ContextConfigDefault,
-  Schema,
-  ZodTypeProvider
->
 
 const columns = {
   id: server.id,
@@ -218,7 +199,7 @@ export const deleteServer: Handler<{
       )
     )
     .returning({ id: server.id })
-  if (rows.length === 0) throw new ServerNotFound()
+  if (!rows[0]) throw new ServerNotFound()
   await request.server.rcon.delete(serverId)
   return reply.code(204).send()
 }

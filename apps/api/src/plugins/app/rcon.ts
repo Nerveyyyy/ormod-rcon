@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 import fp from 'fastify-plugin'
 import { Rcon, type RconOptions } from 'ormod-rcon'
 import { createIngest } from '../../rcon/ingest/index.js'
@@ -15,6 +15,9 @@ declare module 'fastify' {
   interface FastifyInstance {
     rcon: RconManager
     live: Live
+  }
+  interface FastifyRequest {
+    rcon: Rcon
   }
 }
 
@@ -41,6 +44,12 @@ export default fp<RconPluginOptions>(
     })
     fastify.decorate('rcon', manager)
     fastify.decorate('live', live)
+    fastify.decorateRequest('rcon', {
+      getter(this: FastifyRequest): Rcon {
+        const { serverId } = this.params as { serverId: string }
+        return this.server.rcon.client(serverId, this.organizationId!)
+      },
+    })
     fastify.addHook('onReady', async () => {
       await manager.boot()
     })

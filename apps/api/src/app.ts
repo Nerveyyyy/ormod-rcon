@@ -5,12 +5,24 @@ import {
   serializerCompiler,
   validatorCompiler,
 } from '@fastify/type-provider-zod'
-import type { FastifyPluginAsync } from 'fastify'
-import { clientIpHook } from './lib/client-ip.js'
-import { errorHandler } from './lib/error-handler.js'
+import type { ZodTypeProvider } from '@fastify/type-provider-zod'
+import type {
+  ContextConfigDefault,
+  FastifyPluginAsync,
+  FastifySchema,
+  RawReplyDefaultExpression,
+  RawRequestDefaultExpression,
+  RawServerDefault,
+  RouteGenericInterface,
+  RouteHandlerMethod,
+} from 'fastify'
 import { loggerOptions, RequestLogController } from './lib/logger.js'
-import { requestIdGenerator } from './lib/request-id.js'
-import { parseTrustedProxies } from './lib/trusted-proxies.js'
+import {
+  clientIpHook,
+  errorHandler,
+  parseTrustedProxies,
+  requestIdGenerator,
+} from './lib/server.js'
 import type { RconPluginOptions } from './plugins/app/rcon.js'
 import env, { autoConfig as envConfig } from './plugins/env.js'
 
@@ -73,6 +85,7 @@ const serviceApp: FastifyPluginAsync<ServiceAppOptions> = async (
   await fastify.register(autoload, {
     dir: join(rootDir, 'routes'),
     options: { prefix: '/api' },
+    routeParams: true,
   })
 
   fastify.setNotFoundHandler(
@@ -98,3 +111,13 @@ const serviceApp: FastifyPluginAsync<ServiceAppOptions> = async (
 }
 
 export default serviceApp
+
+export type Handler<Schema extends FastifySchema> = RouteHandlerMethod<
+  RawServerDefault,
+  RawRequestDefaultExpression,
+  RawReplyDefaultExpression,
+  RouteGenericInterface,
+  ContextConfigDefault,
+  Schema,
+  ZodTypeProvider
+>

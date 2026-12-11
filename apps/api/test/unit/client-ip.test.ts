@@ -3,9 +3,8 @@ import rateLimit from '@fastify/rate-limit'
 import Fastify, { type FastifyBaseLogger, type FastifyRequest } from 'fastify'
 import { pino } from 'pino'
 import { describe, expect, it } from 'vitest'
-import { clientIpHook } from '../../src/lib/client-ip.js'
+import { clientIpHook, parseTrustedProxies } from '../../src/lib/server.js'
 import { RequestLogController } from '../../src/lib/logger.js'
-import { parseTrustedProxies } from '../../src/lib/trusted-proxies.js'
 import { rateLimitOptions } from '../../src/plugins/external/rate-limit.js'
 
 const seen = async (

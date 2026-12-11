@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { RconError, type RconErrorCode } from 'ormod-rcon'
 import { z } from 'zod'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import createError from '@fastify/error'
@@ -31,6 +32,14 @@ beforeAll(async () => {
       a.get('/api/db-constraint', { config: { public: true } }, async () => {
         throw Object.assign(new Error('duplicate key'), { code: '23505' })
       })
+      a.get(
+        '/api/game/:code',
+        { config: { public: true } },
+        async (request) => {
+          const { code } = request.params as { code: RconErrorCode }
+          throw new RconError(code, `game said ${code}`)
+        }
+      )
       a.get('/api/pressure', { config: { public: true } }, async () => {
         throw new UnderPressure()
       })
@@ -73,6 +82,25 @@ describe('error responses', () => {
     expect(res.json().code).toBe('FST_ERR_UNDER_PRESSURE')
     expect(res.json().message).not.toBe('Internal Server Error')
   })
+
+  it.each(['PLAYER_NOT_ONLINE', 'PLAYER_NOT_FOUND'])(
+    'answers the game code %s with a 409',
+    async (code) => {
+      const res = await app.inject(`/api/game/${code}`)
+      expect(res.statusCode).toBe(409)
+      expect(res.json().code).toBe('PLAYER_NOT_ONLINE')
+    }
+  )
+
+  it.each(['INVALID_ARGS', 'SERVER_BUSY', 'TIMEOUT', 'NOT_CONNECTED'])(
+    'answers the game code %s with a 502 and hides the game code',
+    async (code) => {
+      const res = await app.inject(`/api/game/${code}`)
+      expect(res.statusCode).toBe(502)
+      expect(res.json().code).toBe('GAME_COMMAND_FAILED')
+      expect(res.body).not.toContain(code)
+    }
+  )
 
   it('keeps other database errors a 500', async () => {
     const res = await app.inject('/api/db-constraint')

@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events'
 import type {
   anticheatAlert,
+  auditLog,
   chatMessage,
   gameAudit,
   playerDeath,
@@ -21,6 +22,7 @@ export type LiveRecord = Origin &
     | { topic: 'death'; data: typeof playerDeath.$inferSelect }
     | { topic: 'anticheat'; data: typeof anticheatAlert.$inferSelect }
     | { topic: 'game_audit'; data: typeof gameAudit.$inferSelect }
+    | { topic: 'panel_audit'; data: typeof auditLog.$inferSelect }
   )
 
 interface LiveEvents {

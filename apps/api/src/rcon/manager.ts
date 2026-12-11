@@ -18,6 +18,7 @@ import type {
   RconOptions,
   ServerInfo,
 } from 'ormod-rcon'
+import { ServerNotFound, ServerOffline } from '../lib/errors.js'
 import type { ConnectionStatus } from './status.js'
 import {
   deleteSeries,
@@ -186,6 +187,15 @@ export class RconManager extends EventEmitter<ManagerEvents> {
     if (!conn) return
     this.stop(conn)
     this.connections.delete(serverId)
+  }
+
+  client(serverId: string, organizationId: string): Rcon {
+    const conn = this.connections.get(serverId)
+    if (!conn || conn.organizationId !== organizationId) {
+      throw new ServerNotFound()
+    }
+    if (conn.status.state !== 'online' || !conn.rcon) throw new ServerOffline()
+    return conn.rcon
   }
 
   status(serverId: string): ConnectionStatus {

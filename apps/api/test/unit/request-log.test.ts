@@ -4,7 +4,7 @@ import sensible from '@fastify/sensible'
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify'
 import { pino } from 'pino'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { errorHandler } from '../../src/lib/error-handler.js'
+import { errorHandler } from '../../src/lib/server.js'
 import { RequestLogController } from '../../src/lib/logger.js'
 
 const lines: Record<string, unknown>[] = []

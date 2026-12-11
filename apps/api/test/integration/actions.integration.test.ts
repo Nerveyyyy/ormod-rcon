@@ -1,0 +1,611 @@
+import { randomUUIDv7 } from 'node:crypto'
+import {
+  and,
+  auditLog,
+  eq,
+  organization,
+  playerSnapshot,
+  server,
+} from '@ormod/database'
+import type { FastifyInstance } from 'fastify'
+import { RconError } from 'ormod-rcon'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import {
+  createAccount,
+  signIn as signInAs,
+  startApp,
+} from '../helpers/integration.js'
+import { type StubRcon, stubFactory } from '../helpers/stub-rcon.js'
+
+const PASSWORD = 'actions-test-password'
+const STEAM = '76561198000000001'
+const OTHER_STEAM = '76561198000000002'
+
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
+
+interface Action {
+  name: string
+  method: Method
+  path: string
+  body?: object
+  audit: string
+  cmd: string
+  data?: object
+  target?: string
+}
+
+const ACTIONS: Action[] = [
+  {
+    name: 'announce',
+    method: 'POST',
+    path: '/announcements',
+    body: { message: 'restart soon' },
+    audit: 'server.announce',
+    cmd: 'announce',
+    data: { message: 'restart soon' },
+  },
+  {
+    name: 'time',
+    method: 'POST',
+    path: '/time',
+    body: { time: 1200 },
+    audit: 'server.time',
+    cmd: 'settime',
+    data: { time: 1200 },
+  },
+  {
+    name: 'weather',
+    method: 'POST',
+    path: '/weather',
+    body: { weather: 'clear' },
+    audit: 'server.weather',
+    cmd: 'setweather',
+    data: { weather: 'clear' },
+  },
+  {
+    name: 'loot respawn',
+    method: 'POST',
+    path: '/loot-respawn',
+    audit: 'server.loot_respawn',
+    cmd: 'forcerespawnloot',
+  },
+  {
+    name: 'shutdown',
+    method: 'POST',
+    path: '/shutdown',
+    audit: 'server.shutdown',
+    cmd: 'shutdown',
+  },
+  {
+    name: 'whitelist add',
+    method: 'POST',
+    path: '/whitelist',
+    body: { steamId: STEAM },
+    audit: 'whitelist.add',
+    cmd: 'whitelist',
+    data: { steamId: STEAM },
+    target: STEAM,
+  },
+  {
+    name: 'whitelist remove',
+    method: 'DELETE',
+    path: `/whitelist/${STEAM}`,
+    audit: 'whitelist.remove',
+    cmd: 'removewhitelist',
+    data: { steamId: STEAM },
+    target: STEAM,
+  },
+  {
+    name: 'admin set',
+    method: 'POST',
+    path: '/admins',
+    body: { steamId: STEAM, permission: 'operator' },
+    audit: 'admin.set',
+    cmd: 'setpermissions',
+    data: { steamId: STEAM, permission: 'operator' },
+    target: STEAM,
+  },
+  {
+    name: 'admin remove',
+    method: 'DELETE',
+    path: `/admins/${STEAM}`,
+    audit: 'admin.remove',
+    cmd: 'removepermissions',
+    data: { steamId: STEAM },
+    target: STEAM,
+  },
+  {
+    name: 'kick',
+    method: 'POST',
+    path: `/players/${STEAM}/kick`,
+    body: { reason: 'afk' },
+    audit: 'player.kick',
+    cmd: 'kick',
+    data: { steamId: STEAM, reason: 'afk' },
+    target: STEAM,
+  },
+  {
+    name: 'message',
+    method: 'POST',
+    path: `/players/${STEAM}/message`,
+    body: { message: 'hello' },
+    audit: 'player.message',
+    cmd: 'privatemessage',
+    data: { steamId: STEAM, message: 'hello' },
+    target: STEAM,
+  },
+  {
+    name: 'teleport to a position',
+    method: 'POST',
+    path: `/players/${STEAM}/teleport`,
+    body: { to: { x: 1, y: 2, z: 3 } },
+    audit: 'player.teleport',
+    cmd: 'teleport',
+    data: { steamId: STEAM, x: 1, y: 2, z: 3 },
+    target: STEAM,
+  },
+  {
+    name: 'teleport to a player',
+    method: 'POST',
+    path: `/players/${STEAM}/teleport`,
+    body: { to: { steamId: OTHER_STEAM } },
+    audit: 'player.teleport',
+    cmd: 'teleport',
+    data: { steamId: STEAM, target: OTHER_STEAM },
+    target: STEAM,
+  },
+]
+
+const READS: Omit<Action, 'audit'>[] = [
+  {
+    name: 'settings',
+    method: 'GET',
+    path: '/settings',
+    cmd: 'getserversettings',
+  },
+  { name: 'whitelist', method: 'GET', path: '/whitelist', cmd: 'getwhitelist' },
+  { name: 'admins', method: 'GET', path: '/admins', cmd: 'getadmins' },
+  {
+    name: 'player data',
+    method: 'GET',
+    path: `/players/${STEAM}/data`,
+    cmd: 'playerdata',
+  },
+  {
+    name: 'combat log',
+    method: 'GET',
+    path: `/players/${STEAM}/combat-log`,
+    cmd: 'servercombatlog',
+  },
+  {
+    name: 'inventory',
+    method: 'GET',
+    path: `/players/${STEAM}/inventory`,
+    cmd: 'playerinv',
+  },
+  {
+    name: 'party',
+    method: 'GET',
+    path: `/players/${STEAM}/party`,
+    cmd: 'playerparty',
+  },
+]
+
+const PLAYER_DATA = {
+  steamId: STEAM,
+  displayName: 'Rook',
+  location: { x: 1, y: 2, z: 3 },
+  health: 90,
+  isDead: false,
+  xp: 10,
+  money: 20,
+  temperature: 36,
+  food: 50,
+  maxFood: 100,
+  water: 60,
+  maxWater: 100,
+  skills: ['mining'],
+  blueprints: ['axe'],
+}
+
+describe('server, whitelist, admin and player actions', () => {
+  let app: FastifyInstance
+  let owner = ''
+  let admin = ''
+  let member = ''
+  let organizationId = ''
+  let counter = 0
+  const stubs = stubFactory()
+
+  const asUser = async (role: string) => {
+    const email = `${role}@example.com`
+    await createAccount(app, { email, password: PASSWORD, role })
+    const { res, cookie } = await signInAs(app, email, PASSWORD)
+    expect(res.statusCode).toBe(200)
+    return cookie
+  }
+
+  const go = (
+    cookie: string,
+    method: Method,
+    path: string,
+    payload?: object
+  ) => {
+    return app.inject({
+      method,
+      url: `/api/servers${path}`,
+      headers: { cookie },
+      payload,
+    })
+  }
+
+  const create = async () => {
+    counter += 1
+    const res = await go(owner, 'POST', '', {
+      name: `Actions ${counter}`,
+      host: `actions${counter}.example.com`,
+      port: 27_015,
+      password: 'rcon-secret',
+    })
+    expect(res.statusCode).toBe(201)
+    const { id, host } = res.json() as { id: string; host: string }
+    return { id, stub: stubs.latest(host)! }
+  }
+
+  const online = async (): Promise<{ id: string; stub: StubRcon }> => {
+    const made = await create()
+    made.stub.handlers.set('getplayers', () => ({ players: [] }))
+    made.stub.becomeReady()
+    await vi.waitFor(() => {
+      expect(app.rcon.status(made.id).state).toBe('online')
+    })
+    return made
+  }
+
+  // the connection also sends its own watchframes, serverinfo and getplayers
+  const sentByTests = (stub: StubRcon) => {
+    const own = ['watchframes', 'serverinfo', 'getplayers']
+    return stub.sent.filter((c) => !own.includes(c.cmd)).length
+  }
+
+  const lastSent = (stub: StubRcon) => {
+    return stub.sent.at(-1)
+  }
+
+  const auditRows = (serverId: string, action: string) => {
+    return app.db
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.serverId, serverId), eq(auditLog.action, action)))
+  }
+
+  const snapshots = (serverId: string) => {
+    return app.db
+      .select()
+      .from(playerSnapshot)
+      .where(eq(playerSnapshot.serverId, serverId))
+  }
+
+  beforeAll(async () => {
+    app = (await startApp({}, { createRcon: stubs.createRcon })).app
+    owner = await asUser('owner')
+    admin = await asUser('admin')
+    member = await asUser('member')
+    const [org] = await app.db.select().from(organization)
+    organizationId = org!.id
+  })
+
+  afterAll(async () => {
+    await app?.close()
+  })
+
+  describe('actions', () => {
+    it.each(ACTIONS)(
+      'runs $name with the exact command and audits it',
+      async (action) => {
+        const { id, stub } = await online()
+        const res = await go(
+          action.cmd === 'shutdown' ? owner : admin,
+          action.method,
+          `/${id}${action.path}`,
+          action.body
+        )
+        expect(res.statusCode).toBe(204)
+        expect(stub.sent.filter((c) => c.cmd === action.cmd)).toEqual([
+          { cmd: action.cmd, data: action.data },
+        ])
+
+        await vi.waitFor(async () => {
+          const [row] = await auditRows(id, action.audit)
+          expect(row).toMatchObject({
+            organizationId,
+            actorType: 'user',
+            channel: 'web',
+            target: action.target ?? null,
+          })
+        })
+      }
+    )
+
+    it('sends one command per setting that was sent', async () => {
+      const { id, stub } = await online()
+      const res = await go(admin, 'PUT', `/${id}/settings`, {
+        MaxPlayers: 20,
+        PvP: true,
+        Motd: 'hi',
+      })
+      expect(res.statusCode).toBe(204)
+      expect(stub.sent.filter((c) => c.cmd === 'setserversetting')).toEqual([
+        {
+          cmd: 'setserversetting',
+          data: { setting: 'MaxPlayers', value: '20' },
+        },
+        { cmd: 'setserversetting', data: { setting: 'PvP', value: 'true' } },
+        { cmd: 'setserversetting', data: { setting: 'Motd', value: 'hi' } },
+      ])
+      await vi.waitFor(async () => {
+        expect(await auditRows(id, 'server.settings.update')).toHaveLength(1)
+      })
+    })
+
+    it('sends a kick without a reason and without a body', async () => {
+      const { id, stub } = await online()
+      const res = await go(admin, 'POST', `/${id}/players/${STEAM}/kick`)
+      expect(res.statusCode).toBe(204)
+      expect(lastSent(stub)).toEqual({
+        cmd: 'kick',
+        data: { steamId: STEAM, reason: undefined },
+      })
+    })
+
+    it('rejects input the game would not understand', async () => {
+      const { id, stub } = await online()
+      const sentBefore = sentByTests(stub)
+      const bad: [Method, string, object?][] = [
+        ['POST', `/${id}/players/Rook/kick`, {}],
+        ['POST', `/${id}/whitelist`, { steamId: '123' }],
+        ['POST', `/${id}/admins`, { steamId: STEAM, permission: 'god' }],
+        ['POST', `/${id}/time`, { time: 2500 }],
+        ['POST', `/${id}/time`, { time: 1275 }],
+        ['POST', `/${id}/weather`, { weather: 'snow' }],
+        ['PUT', `/${id}/settings`, {}],
+        ['POST', `/${id}/players/${STEAM}/teleport`, { to: { x: 1 } }],
+        ['POST', `/${id}/announcements`, { message: '' }],
+      ]
+      for (const [method, path, body] of bad) {
+        const res = await go(admin, method, path, body)
+        expect(res.statusCode, `${method} ${path}`).toBe(400)
+      }
+      expect(sentByTests(stub)).toBe(sentBefore)
+    })
+
+    it('lets only the owner shut a server down', async () => {
+      const { id, stub } = await online()
+      const res = await go(admin, 'POST', `/${id}/shutdown`)
+      expect(res.statusCode).toBe(403)
+      expect(stub.sent.some((c) => c.cmd === 'shutdown')).toBe(false)
+      const ok = await go(owner, 'POST', `/${id}/shutdown`)
+      expect(ok.statusCode).toBe(204)
+    })
+
+    it('keeps a member from every action', async () => {
+      const { id, stub } = await online()
+      const sentBefore = sentByTests(stub)
+      for (const action of ACTIONS) {
+        const res = await go(
+          member,
+          action.method,
+          `/${id}${action.path}`,
+          action.body
+        )
+        expect(res.statusCode, action.name).toBe(403)
+      }
+      expect(sentByTests(stub)).toBe(sentBefore)
+    })
+  })
+
+  describe('reads', () => {
+    it('returns what the game reports', async () => {
+      const { id, stub } = await online()
+      stub.handlers.set('getserversettings', () => ({ PvP: true, Slots: 20 }))
+      stub.handlers.set('getwhitelist', () => ({ whitelist: [STEAM] }))
+      stub.handlers.set('getadmins', () => ({
+        admins: [{ steamId: STEAM, permission: 'admin' }],
+      }))
+
+      const settings = await go(member, 'GET', `/${id}/settings`)
+      expect(settings.json()).toEqual({ PvP: true, Slots: 20 })
+      const whitelist = await go(member, 'GET', `/${id}/whitelist`)
+      expect(whitelist.json()).toEqual({ whitelist: [STEAM] })
+      const admins = await go(member, 'GET', `/${id}/admins`)
+      expect(admins.json()).toEqual({
+        admins: [{ steamId: STEAM, permission: 'admin' }],
+      })
+    })
+
+    it.each([
+      { kind: 'playerdata', path: `/players/${STEAM}/data`, cmd: 'playerdata' },
+      {
+        kind: 'combatlog',
+        path: `/players/${STEAM}/combat-log`,
+        cmd: 'servercombatlog',
+      },
+      {
+        kind: 'inventory',
+        path: `/players/${STEAM}/inventory`,
+        cmd: 'playerinv',
+      },
+      { kind: 'party', path: `/players/${STEAM}/party`, cmd: 'playerparty' },
+    ])('caches $kind and keeps a snapshot on a miss only', async (read) => {
+      const { id, stub } = await online()
+      let calls = 0
+      const answers = {
+        playerdata: () => ({ ...PLAYER_DATA, health: 90 - calls }),
+        combatlog: () => ({ steamId: STEAM, lines: [`line ${calls}`] }),
+        inventory: () => ({
+          steamId: STEAM,
+          nodes: [
+            {
+              entityId: calls,
+              itemId: 'axe',
+              parentId: 0,
+              slot: 1,
+              tags: [{ key: 'durability', value: '5' }],
+            },
+          ],
+        }),
+        party: () => ({
+          parties: [
+            {
+              leaderSteamId: STEAM,
+              members: [{ steamId: STEAM, displayName: `Rook ${calls}` }],
+            },
+          ],
+        }),
+      }
+      stub.handlers.set(read.cmd, () => {
+        calls += 1
+        return answers[read.kind as keyof typeof answers]()
+      })
+      const sends = () => stub.sent.filter((c) => c.cmd === read.cmd).length
+
+      const miss = await go(member, 'GET', `/${id}${read.path}`)
+      expect(miss.statusCode).toBe(200)
+      expect(sends()).toBe(1)
+      expect(lastSent(stub)).toEqual({
+        cmd: read.cmd,
+        data: { steamId: STEAM },
+      })
+      expect(await snapshots(id)).toHaveLength(1)
+      expect(miss.json().fetchedAt).toEqual(expect.any(String))
+
+      const hit = await go(member, 'GET', `/${id}${read.path}`)
+      expect(hit.json()).toEqual(miss.json())
+      expect(sends()).toBe(1)
+      expect(await snapshots(id)).toHaveLength(1)
+
+      const refreshed = await go(
+        member,
+        'GET',
+        `/${id}${read.path}?refresh=true`
+      )
+      expect(refreshed.statusCode).toBe(200)
+      expect(sends()).toBe(2)
+      expect(refreshed.json().data).not.toEqual(miss.json().data)
+      expect(await snapshots(id)).toHaveLength(1)
+
+      const after = await go(member, 'GET', `/${id}${read.path}`)
+      expect(after.json()).toEqual(refreshed.json())
+      expect(sends()).toBe(2)
+
+      const [row] = await snapshots(id)
+      expect(row).toMatchObject({
+        kind: read.kind,
+        steamId: STEAM,
+        data: miss.json().data,
+      })
+      expect(row?.requestedByUserId).toBeTruthy()
+    })
+
+    it('keeps the cache per server and per player', async () => {
+      const first = await online()
+      const second = await online()
+      for (const { stub } of [first, second]) {
+        stub.handlers.set('playerdata', () => PLAYER_DATA)
+      }
+      await go(member, 'GET', `/${first.id}/players/${STEAM}/data`)
+      await go(member, 'GET', `/${second.id}/players/${STEAM}/data`)
+      await go(member, 'GET', `/${first.id}/players/${OTHER_STEAM}/data`)
+      expect(
+        first.stub.sent.filter((c) => c.cmd === 'playerdata')
+      ).toHaveLength(2)
+      expect(
+        second.stub.sent.filter((c) => c.cmd === 'playerdata')
+      ).toHaveLength(1)
+    })
+  })
+
+  describe('failures', () => {
+    const every = [...ACTIONS, ...READS]
+
+    it.each(every)('answers 409 SERVER_OFFLINE for $name', async (action) => {
+      const { id } = await create()
+      const res = await go(
+        owner,
+        action.method,
+        `/${id}${action.path}`,
+        (action as Action).body
+      )
+      expect(res.statusCode).toBe(409)
+      expect(res.json().code).toBe('SERVER_OFFLINE')
+    })
+
+    it.each(every)(
+      'answers 404 for $name on another community server',
+      async (action) => {
+        const [other] = await app.db
+          .insert(organization)
+          .values({
+            id: randomUUIDv7(),
+            name: 'Other',
+            slug: `other-${randomUUIDv7()}`,
+            createdAt: new Date(),
+          })
+          .returning({ id: organization.id })
+        const id = randomUUIDv7()
+        const [row] = await app.db
+          .insert(server)
+          .values({
+            id,
+            organizationId: other!.id,
+            name: 'Theirs',
+            host: `theirs-${id}.example.com`,
+            port: 27_015,
+            password: app.encrypter.encrypt('pw', id),
+          })
+          .returning()
+        app.rcon.add(row!)
+        stubs.latest(row!.host)!.becomeReady()
+        await vi.waitFor(() => {
+          expect(app.rcon.status(id).state).toBe('online')
+        })
+
+        const res = await go(
+          owner,
+          action.method,
+          `/${id}${action.path}`,
+          (action as Action).body
+        )
+        expect(res.statusCode).toBe(404)
+        expect(res.json().code).toBe('SERVER_NOT_FOUND')
+        expect(
+          stubs.latest(row!.host)!.sent.some((c) => c.cmd === action.cmd)
+        ).toBe(false)
+      }
+    )
+
+    it('answers 409 when the player is not online', async () => {
+      const { id, stub } = await online()
+      stub.handlers.set('kick', () => {
+        throw new RconError('PLAYER_NOT_ONLINE', 'not online')
+      })
+      const res = await go(admin, 'POST', `/${id}/players/${STEAM}/kick`, {})
+      expect(res.statusCode).toBe(409)
+      expect(res.json().code).toBe('PLAYER_NOT_ONLINE')
+      expect(await auditRows(id, 'player.kick')).toHaveLength(0)
+    })
+
+    it('answers 502 when the game rejects a command', async () => {
+      const { id, stub } = await online()
+      stub.handlers.set('settime', () => {
+        throw new RconError('INVALID_ARGS', 'bad time')
+      })
+      const res = await go(admin, 'POST', `/${id}/time`, { time: 100 })
+      expect(res.statusCode).toBe(502)
+      expect(res.json().code).toBe('GAME_COMMAND_FAILED')
+      expect(res.body).not.toContain('INVALID_ARGS')
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      expect(await auditRows(id, 'server.time')).toHaveLength(0)
+    })
+  })
+})

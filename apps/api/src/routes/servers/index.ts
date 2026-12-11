@@ -35,7 +35,10 @@ const servers: FastifyPluginAsyncZod = async (fastify) => {
   fastify.post(
     '',
     {
-      config: { permissions: { server: ['create'] } },
+      config: {
+        permissions: { server: ['create'] },
+        audit: { action: 'server.create', target: 'id', label: 'name' },
+      },
       schema: {
         tags: ['servers'],
         summary: 'Add a server',
@@ -64,7 +67,14 @@ const servers: FastifyPluginAsyncZod = async (fastify) => {
   fastify.patch(
     '/:serverId',
     {
-      config: { permissions: { server: ['update'] } },
+      config: {
+        permissions: { server: ['update'] },
+        audit: {
+          action: 'server.update',
+          target: 'serverId',
+          label: 'name',
+        },
+      },
       schema: {
         tags: ['servers'],
         summary: 'Update a server',
@@ -79,7 +89,10 @@ const servers: FastifyPluginAsyncZod = async (fastify) => {
   fastify.delete(
     '/:serverId',
     {
-      config: { permissions: { server: ['delete'] } },
+      config: {
+        permissions: { server: ['delete'] },
+        audit: { action: 'server.delete', target: 'serverId' },
+      },
       schema: {
         tags: ['servers'],
         summary: 'Delete a server',

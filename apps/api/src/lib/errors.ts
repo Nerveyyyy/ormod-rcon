@@ -35,6 +35,21 @@ export const ServerExists = createError(
   'a server with this host and port already exists',
   409
 )
+export const ServerOffline = createError(
+  'SERVER_OFFLINE',
+  'the game server is not connected',
+  409
+)
+export const PlayerNotOnline = createError(
+  'PLAYER_NOT_ONLINE',
+  'that player is not online',
+  409
+)
+export const GameCommandFailed = createError(
+  'GAME_COMMAND_FAILED',
+  'the game server could not run the command',
+  502
+)
 
 export type ErrorCode =
   | InstanceType<typeof PasswordChangeRequired>['code']
@@ -44,3 +59,6 @@ export type ErrorCode =
   | InstanceType<typeof InvalidCursor>['code']
   | InstanceType<typeof ServerNotFound>['code']
   | InstanceType<typeof ServerExists>['code']
+  | InstanceType<typeof ServerOffline>['code']
+  | InstanceType<typeof PlayerNotOnline>['code']
+  | InstanceType<typeof GameCommandFailed>['code']

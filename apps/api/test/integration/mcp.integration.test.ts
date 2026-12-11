@@ -8,10 +8,10 @@ import {
   UnauthorizedError,
 } from '@modelcontextprotocol/client'
 import { resetOwnerPassword } from '@ormod/auth'
-import { eq, organization, server } from '@ormod/database'
+import { auditLog, eq, organization, server } from '@ormod/database'
 import { symmetricEncrypt } from 'better-auth/crypto'
 import type { FastifyInstance } from 'fastify'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   bootApp,
   type Containers,
@@ -21,6 +21,7 @@ import {
   signIn as signInAs,
   startContainers,
 } from '../helpers/integration.js'
+import { stubFactory } from '../helpers/stub-rcon.js'
 
 const OWNER_PASSWORD = 'owner-test-password'
 const REDIRECT = 'http://127.0.0.1:8976/callback'
@@ -81,6 +82,7 @@ describe('mcp', () => {
   let app: FastifyInstance
   let url = ''
   let ownerCookie = ''
+  const stubs = stubFactory()
 
   const signIn = async (email: string, password: string) => {
     const { res, cookie } = await signInAs(app, email, password)
@@ -172,7 +174,7 @@ describe('mcp', () => {
       MCP_ENABLED: 'true',
     })
 
-    app = await bootApp()
+    app = await bootApp({ createRcon: stubs.createRcon })
     await app.listen({ host: '127.0.0.1', port })
 
     await createAccount(app, {
@@ -338,6 +340,52 @@ describe('mcp', () => {
         return item.name
       })
     ).toEqual(['Mine'])
+  })
+
+  it('audits a game action as an mcp call', async () => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/api/servers',
+      headers: { cookie: ownerCookie },
+      payload: {
+        name: 'Announced',
+        host: 'announced.example.com',
+        port: 27_015,
+        password: 'pw',
+      },
+    })
+    expect(created.statusCode).toBe(201)
+    const { id } = created.json()
+    const stub = stubs.latest('announced.example.com')!
+    stub.handlers.set('getplayers', () => ({ players: [] }))
+    stub.becomeReady()
+    await vi.waitFor(() => {
+      expect(app.rcon.status(id).state).toBe('online')
+    })
+
+    const { client } = await connect(ownerCookie)
+    const result = await client.callTool({
+      name: 'announce',
+      arguments: { params: { serverId: id }, body: { message: 'hello' } },
+    })
+    await client.close()
+    expect(result.isError).toBeFalsy()
+    expect(stub.sent).toContainEqual({
+      cmd: 'announce',
+      data: { message: 'hello' },
+    })
+    await vi.waitFor(async () => {
+      const [row] = await app.db
+        .select()
+        .from(auditLog)
+        .where(eq(auditLog.action, 'server.announce'))
+      expect(row).toMatchObject({
+        actorType: 'mcp',
+        channel: 'mcp',
+        serverId: id,
+        details: { serverId: id, message: 'hello' },
+      })
+    })
   })
 
   it('cuts the client off when the user changes their password', async () => {

@@ -1,8 +1,15 @@
-import { organization } from '@ormod/database'
+import { randomUUIDv7 } from 'node:crypto'
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod'
+import type { Auth } from '@ormod/auth'
+import {
+  account,
+  type DbClient,
+  member,
+  organization,
+  user,
+} from '@ormod/database'
 import fp from 'fastify-plugin'
 import { z } from 'zod'
-import { createOwner } from '../../lib/create-owner.js'
 import { SetupExpired, SetupRequired } from '../../lib/errors.js'
 
 const SETUP_WINDOW_MS = 1_800_000
@@ -23,6 +30,55 @@ const SetupBody = z.object({
   email: z.email().toLowerCase(),
   password: z.string().min(8).max(128),
 })
+
+interface NewOwner {
+  communityName: string
+  name: string
+  email: string
+  password: string
+}
+
+const createOwner = async (
+  db: DbClient,
+  auth: Auth,
+  input: NewOwner
+): Promise<void> => {
+  const password = await (await auth.$context).password.hash(input.password)
+  const userId = randomUUIDv7()
+  const organizationId = randomUUIDv7()
+  const now = new Date()
+
+  await db.transaction(async (tx) => {
+    await tx.insert(user).values({
+      id: userId,
+      name: input.name,
+      email: input.email,
+      emailVerified: false,
+      mustChangePassword: false,
+    })
+    await tx.insert(account).values({
+      id: randomUUIDv7(),
+      accountId: userId,
+      providerId: 'credential',
+      userId,
+      password,
+    })
+    // the fixed slug is unique, so a second replica's insert fails
+    await tx.insert(organization).values({
+      id: organizationId,
+      name: input.communityName,
+      slug: 'community',
+      createdAt: now,
+    })
+    await tx.insert(member).values({
+      id: randomUUIDv7(),
+      organizationId,
+      userId,
+      role: 'owner',
+      createdAt: now,
+    })
+  })
+}
 
 const setup: FastifyPluginAsyncZod = async (fastify) => {
   // another replica can finish setup, so the table decides, not this process

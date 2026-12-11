@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_TRUSTED_PROXIES,
   parseTrustedProxies,
-} from '../../src/lib/trusted-proxies.js'
+} from '../../src/lib/server.js'
 
 describe('parseTrustedProxies', () => {
   it('falls back to loopback only', () => {

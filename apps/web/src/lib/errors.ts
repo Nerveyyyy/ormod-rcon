@@ -21,6 +21,9 @@ const API_MESSAGES = {
   INVALID_CURSOR: m.error_list_outdated,
   SERVER_NOT_FOUND: m.error_server_not_found,
   SERVER_EXISTS: m.error_server_exists,
+  SERVER_OFFLINE: m.error_server_offline,
+  PLAYER_NOT_ONLINE: m.error_player_not_online,
+  GAME_COMMAND_FAILED: m.error_game_command_failed,
 } satisfies Record<ErrorCode, () => string>
 
 const insecureContext = (): string => {

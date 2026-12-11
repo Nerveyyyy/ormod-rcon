@@ -1,0 +1,149 @@
+import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod'
+import { z } from 'zod'
+import {
+  CombatLogSnapshot,
+  InventorySnapshot,
+  KickBody,
+  MessageBody,
+  PartySnapshot,
+  PlayerDataSnapshot,
+  PlayerParams,
+  SnapshotQuery,
+  TeleportBody,
+} from './schemas.js'
+import {
+  getPlayerCombatLog,
+  getPlayerData,
+  getPlayerInventory,
+  getPlayerParty,
+  kickPlayer,
+  messagePlayer,
+  teleportPlayer,
+} from './service.js'
+
+const NoContent = { 204: z.undefined() }
+
+const players: FastifyPluginAsyncZod = async (fastify) => {
+  fastify.post(
+    '/:steamId/kick',
+    {
+      config: {
+        permissions: { server: ['operate'] },
+        audit: { action: 'player.kick', target: 'steamId' },
+      },
+      schema: {
+        operationId: 'kickPlayer',
+        tags: ['players'],
+        summary: 'Kick a player',
+        params: PlayerParams,
+        body: KickBody.nullish(),
+        response: NoContent,
+      },
+    },
+    kickPlayer
+  )
+
+  fastify.post(
+    '/:steamId/message',
+    {
+      config: {
+        permissions: { server: ['operate'] },
+        audit: { action: 'player.message', target: 'steamId' },
+      },
+      schema: {
+        operationId: 'messagePlayer',
+        tags: ['players'],
+        summary: 'Send a private message to a player',
+        params: PlayerParams,
+        body: MessageBody,
+        response: NoContent,
+      },
+    },
+    messagePlayer
+  )
+
+  fastify.post(
+    '/:steamId/teleport',
+    {
+      config: {
+        permissions: { server: ['operate'] },
+        audit: { action: 'player.teleport', target: 'steamId' },
+      },
+      schema: {
+        operationId: 'teleportPlayer',
+        tags: ['players'],
+        summary: 'Teleport a player to a position or another player',
+        params: PlayerParams,
+        body: TeleportBody,
+        response: NoContent,
+      },
+    },
+    teleportPlayer
+  )
+
+  fastify.get(
+    '/:steamId/data',
+    {
+      config: { permissions: { server: ['read'] } },
+      schema: {
+        operationId: 'getPlayerData',
+        tags: ['players'],
+        summary: 'Get a player live data from the game',
+        params: PlayerParams,
+        querystring: SnapshotQuery,
+        response: { 200: PlayerDataSnapshot },
+      },
+    },
+    getPlayerData
+  )
+
+  fastify.get(
+    '/:steamId/combat-log',
+    {
+      config: { permissions: { server: ['read'] } },
+      schema: {
+        operationId: 'getPlayerCombatLog',
+        tags: ['players'],
+        summary: 'Get a player combat log from the game',
+        params: PlayerParams,
+        querystring: SnapshotQuery,
+        response: { 200: CombatLogSnapshot },
+      },
+    },
+    getPlayerCombatLog
+  )
+
+  fastify.get(
+    '/:steamId/inventory',
+    {
+      config: { permissions: { server: ['read'] } },
+      schema: {
+        operationId: 'getPlayerInventory',
+        tags: ['players'],
+        summary: 'Get a player inventory from the game',
+        params: PlayerParams,
+        querystring: SnapshotQuery,
+        response: { 200: InventorySnapshot },
+      },
+    },
+    getPlayerInventory
+  )
+
+  fastify.get(
+    '/:steamId/party',
+    {
+      config: { permissions: { server: ['read'] } },
+      schema: {
+        operationId: 'getPlayerParty',
+        tags: ['players'],
+        summary: 'Get a player party from the game',
+        params: PlayerParams,
+        querystring: SnapshotQuery,
+        response: { 200: PartySnapshot },
+      },
+    },
+    getPlayerParty
+  )
+}
+
+export default players

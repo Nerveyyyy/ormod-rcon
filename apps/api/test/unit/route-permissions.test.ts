@@ -23,6 +23,42 @@ const TABLE: Record<string, string[]> = {
   'GET /api/servers/:serverId': ['owner', 'admin', 'member'],
   'PATCH /api/servers/:serverId': ['owner', 'admin'],
   'DELETE /api/servers/:serverId': ['owner'],
+  'POST /api/servers/:serverId/announcements': ['owner', 'admin'],
+  'GET /api/servers/:serverId/settings': ['owner', 'admin', 'member'],
+  'PUT /api/servers/:serverId/settings': ['owner', 'admin'],
+  'POST /api/servers/:serverId/time': ['owner', 'admin'],
+  'POST /api/servers/:serverId/weather': ['owner', 'admin'],
+  'POST /api/servers/:serverId/loot-respawn': ['owner', 'admin'],
+  'POST /api/servers/:serverId/shutdown': ['owner'],
+  'GET /api/servers/:serverId/whitelist': ['owner', 'admin', 'member'],
+  'POST /api/servers/:serverId/whitelist': ['owner', 'admin'],
+  'DELETE /api/servers/:serverId/whitelist/:steamId': ['owner', 'admin'],
+  'GET /api/servers/:serverId/admins': ['owner', 'admin', 'member'],
+  'POST /api/servers/:serverId/admins': ['owner', 'admin'],
+  'DELETE /api/servers/:serverId/admins/:steamId': ['owner', 'admin'],
+  'POST /api/servers/:serverId/players/:steamId/kick': ['owner', 'admin'],
+  'POST /api/servers/:serverId/players/:steamId/message': ['owner', 'admin'],
+  'POST /api/servers/:serverId/players/:steamId/teleport': ['owner', 'admin'],
+  'GET /api/servers/:serverId/players/:steamId/data': [
+    'owner',
+    'admin',
+    'member',
+  ],
+  'GET /api/servers/:serverId/players/:steamId/combat-log': [
+    'owner',
+    'admin',
+    'member',
+  ],
+  'GET /api/servers/:serverId/players/:steamId/inventory': [
+    'owner',
+    'admin',
+    'member',
+  ],
+  'GET /api/servers/:serverId/players/:steamId/party': [
+    'owner',
+    'admin',
+    'member',
+  ],
 }
 
 const routes = new Map<string, RouteOptions>()

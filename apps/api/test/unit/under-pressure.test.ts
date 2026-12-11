@@ -6,7 +6,7 @@ import {
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify'
 import { pino } from 'pino'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { errorHandler } from '../../src/lib/error-handler.js'
+import { errorHandler } from '../../src/lib/server.js'
 import underPressure, {
   autoConfig,
 } from '../../src/plugins/external/underpressure.js'
