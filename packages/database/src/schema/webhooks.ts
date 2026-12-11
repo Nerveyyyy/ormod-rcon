@@ -2,6 +2,7 @@ import { randomUUIDv7 } from 'node:crypto'
 import {
   boolean,
   integer,
+  pgEnum,
   pgTable,
   real,
   text,
@@ -9,7 +10,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { organization } from './auth.js'
 
-export type WebhookKind = 'event' | 'performance'
+export const webhookKindEnum = pgEnum('webhook_kind', ['event', 'performance'])
 
 export const webhookRule = pgTable('webhook_rule', {
   id: text('id').primaryKey().$defaultFn(randomUUIDv7),
@@ -19,7 +20,7 @@ export const webhookRule = pgTable('webhook_rule', {
   name: text('name').notNull(),
   enabled: boolean('enabled').default(true).notNull(),
   url: text('url').notNull(),
-  kind: text('kind').$type<WebhookKind>().notNull(),
+  kind: webhookKindEnum('kind').notNull(),
   events: text('events').array().default([]).notNull(),
   serverIds: text('server_ids').array().default([]).notNull(),
   chatRegex: text('chat_regex'),

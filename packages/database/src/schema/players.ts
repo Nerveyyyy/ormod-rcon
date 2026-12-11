@@ -4,6 +4,7 @@ import {
   boolean,
   index,
   jsonb,
+  pgEnum,
   pgTable,
   text,
   timestamp,
@@ -13,7 +14,10 @@ import {
 import { organization, user } from './auth.js'
 import { server } from './servers.js'
 
-export type SnapshotKind = 'playerdata' | 'combatlog'
+export const snapshotKindEnum = pgEnum('snapshot_kind', [
+  'playerdata',
+  'combatlog',
+])
 
 export const player = pgTable(
   'player',
@@ -90,7 +94,7 @@ export const playerSnapshot = pgTable(
       .notNull()
       .references(() => server.id, { onDelete: 'cascade' }),
     steamId: text('steam_id').notNull(),
-    kind: text('kind').$type<SnapshotKind>().notNull(),
+    kind: snapshotKindEnum('kind').notNull(),
     data: jsonb('data').notNull(),
     requestedByUserId: text('requested_by_user_id').references(() => user.id, {
       onDelete: 'set null',

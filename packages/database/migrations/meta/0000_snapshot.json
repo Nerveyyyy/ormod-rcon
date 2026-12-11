@@ -1,5 +1,5 @@
 {
-  "id": "57804c75-7656-4955-a361-6cded84a4d4b",
+  "id": "8952bdec-6a5a-419b-9890-1342bbec2517",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2029,7 +2029,8 @@
         },
         "cause": {
           "name": "cause",
-          "type": "text",
+          "type": "gap_cause",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         }
@@ -2550,7 +2551,8 @@
         },
         "kind": {
           "name": "kind",
-          "type": "text",
+          "type": "snapshot_kind",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         },
@@ -2839,7 +2841,8 @@
         },
         "type": {
           "name": "type",
-          "type": "text",
+          "type": "ban_type",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         },
@@ -2863,13 +2866,15 @@
         },
         "scope": {
           "name": "scope",
-          "type": "text",
+          "type": "ban_scope",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         },
         "source": {
           "name": "source",
-          "type": "text",
+          "type": "ban_source",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         },
@@ -3464,7 +3469,8 @@
         },
         "actor_type": {
           "name": "actor_type",
-          "type": "text",
+          "type": "actor_type",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         },
@@ -3482,7 +3488,8 @@
         },
         "channel": {
           "name": "channel",
-          "type": "text",
+          "type": "audit_channel",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": false
         },
@@ -3650,7 +3657,8 @@
         },
         "kind": {
           "name": "kind",
-          "type": "text",
+          "type": "game_audit_kind",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         },
@@ -3909,7 +3917,8 @@
         },
         "kind": {
           "name": "kind",
-          "type": "text",
+          "type": "webhook_kind",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         },
@@ -3983,7 +3992,88 @@
       "isRLSEnabled": false
     }
   },
-  "enums": {},
+  "enums": {
+    "public.gap_cause": {
+      "name": "gap_cause",
+      "schema": "public",
+      "values": [
+        "socket_drop",
+        "shutdown_event",
+        "auth_failed"
+      ]
+    },
+    "public.snapshot_kind": {
+      "name": "snapshot_kind",
+      "schema": "public",
+      "values": [
+        "playerdata",
+        "combatlog"
+      ]
+    },
+    "public.ban_scope": {
+      "name": "ban_scope",
+      "schema": "public",
+      "values": [
+        "all",
+        "servers"
+      ]
+    },
+    "public.ban_source": {
+      "name": "ban_source",
+      "schema": "public",
+      "values": [
+        "panel",
+        "game"
+      ]
+    },
+    "public.ban_type": {
+      "name": "ban_type",
+      "schema": "public",
+      "values": [
+        "player",
+        "ip"
+      ]
+    },
+    "public.actor_type": {
+      "name": "actor_type",
+      "schema": "public",
+      "values": [
+        "user",
+        "schedule",
+        "mcp",
+        "system"
+      ]
+    },
+    "public.audit_channel": {
+      "name": "audit_channel",
+      "schema": "public",
+      "values": [
+        "web",
+        "mcp"
+      ]
+    },
+    "public.game_audit_kind": {
+      "name": "game_audit_kind",
+      "schema": "public",
+      "values": [
+        "kick",
+        "ban",
+        "unban",
+        "permission_change",
+        "command_executed",
+        "setting_change",
+        "restart"
+      ]
+    },
+    "public.webhook_kind": {
+      "name": "webhook_kind",
+      "schema": "public",
+      "values": [
+        "event",
+        "performance"
+      ]
+    }
+  },
   "schemas": {},
   "sequences": {},
   "roles": {},

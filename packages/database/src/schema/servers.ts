@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm'
 import {
   boolean,
   integer,
+  pgEnum,
   pgTable,
   text,
   timestamp,
@@ -38,7 +39,11 @@ export const server = pgTable(
   (table) => [unique().on(table.organizationId, table.host, table.port)]
 )
 
-export type GapCause = 'socket_drop' | 'shutdown_event' | 'auth_failed'
+export const gapCauseEnum = pgEnum('gap_cause', [
+  'socket_drop',
+  'shutdown_event',
+  'auth_failed',
+])
 
 export const connectionGap = pgTable(
   'connection_gap',
@@ -49,7 +54,7 @@ export const connectionGap = pgTable(
       .references(() => server.id, { onDelete: 'cascade' }),
     startedAt: timestamp('started_at', { precision: 3 }).notNull(),
     endedAt: timestamp('ended_at', { precision: 3 }),
-    cause: text('cause').$type<GapCause>().notNull(),
+    cause: gapCauseEnum('cause').notNull(),
   },
   (table) => [
     uniqueIndex('connection_gap_open_uidx')

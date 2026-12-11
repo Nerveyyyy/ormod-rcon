@@ -2,6 +2,7 @@ import { randomUUIDv7 } from 'node:crypto'
 import {
   index,
   jsonb,
+  pgEnum,
   pgTable,
   text,
   timestamp,
@@ -10,16 +11,22 @@ import {
 import { organization } from './auth.js'
 import { server } from './servers.js'
 
-export type ActorType = 'user' | 'schedule' | 'mcp' | 'system'
-export type AuditChannel = 'web' | 'mcp'
-export type GameAuditKind =
-  | 'kick'
-  | 'ban'
-  | 'unban'
-  | 'permission_change'
-  | 'command_executed'
-  | 'setting_change'
-  | 'restart'
+export const actorTypeEnum = pgEnum('actor_type', [
+  'user',
+  'schedule',
+  'mcp',
+  'system',
+])
+export const auditChannelEnum = pgEnum('audit_channel', ['web', 'mcp'])
+export const gameAuditKindEnum = pgEnum('game_audit_kind', [
+  'kick',
+  'ban',
+  'unban',
+  'permission_change',
+  'command_executed',
+  'setting_change',
+  'restart',
+])
 
 export const auditLog = pgTable(
   'audit_log',
@@ -28,10 +35,10 @@ export const auditLog = pgTable(
     organizationId: text('organization_id')
       .notNull()
       .references(() => organization.id, { onDelete: 'cascade' }),
-    actorType: text('actor_type').$type<ActorType>().notNull(),
+    actorType: actorTypeEnum('actor_type').notNull(),
     actorId: text('actor_id'),
     actorLabel: text('actor_label').notNull(),
-    channel: text('channel').$type<AuditChannel>(),
+    channel: auditChannelEnum('channel'),
     serverId: text('server_id').references(() => server.id, {
       onDelete: 'set null',
     }),
@@ -62,7 +69,7 @@ export const gameAudit = pgTable(
     occurredAt: timestamp('occurred_at', { precision: 3 }).notNull(),
     eventId: text('event_id'),
     steamId: text('steam_id'),
-    kind: text('kind').$type<GameAuditKind>().notNull(),
+    kind: gameAuditKindEnum('kind').notNull(),
     reason: text('reason'),
     permission: text('permission'),
     command: text('command'),

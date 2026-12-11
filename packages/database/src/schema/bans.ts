@@ -2,6 +2,7 @@ import { randomUUIDv7 } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import {
   index,
+  pgEnum,
   pgTable,
   primaryKey,
   text,
@@ -10,9 +11,9 @@ import {
 import { organization, user } from './auth.js'
 import { server } from './servers.js'
 
-export type BanType = 'player' | 'ip'
-export type BanScope = 'all' | 'servers'
-export type BanSource = 'panel' | 'game'
+export const banTypeEnum = pgEnum('ban_type', ['player', 'ip'])
+export const banScopeEnum = pgEnum('ban_scope', ['all', 'servers'])
+export const banSourceEnum = pgEnum('ban_source', ['panel', 'game'])
 
 export const ban = pgTable(
   'ban',
@@ -21,12 +22,12 @@ export const ban = pgTable(
     organizationId: text('organization_id')
       .notNull()
       .references(() => organization.id, { onDelete: 'cascade' }),
-    type: text('type').$type<BanType>().notNull(),
+    type: banTypeEnum('type').notNull(),
     steamId: text('steam_id'),
     ip: text('ip'),
     reason: text('reason').notNull(),
-    scope: text('scope').$type<BanScope>().notNull(),
-    source: text('source').$type<BanSource>().notNull(),
+    scope: banScopeEnum('scope').notNull(),
+    source: banSourceEnum('source').notNull(),
     createdByUserId: text('created_by_user_id').references(() => user.id, {
       onDelete: 'set null',
     }),

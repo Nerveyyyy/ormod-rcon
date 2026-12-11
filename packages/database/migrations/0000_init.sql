@@ -1,4 +1,13 @@
 CREATE EXTENSION IF NOT EXISTS pg_trgm;--> statement-breakpoint
+CREATE TYPE "public"."gap_cause" AS ENUM('socket_drop', 'shutdown_event', 'auth_failed');--> statement-breakpoint
+CREATE TYPE "public"."snapshot_kind" AS ENUM('playerdata', 'combatlog');--> statement-breakpoint
+CREATE TYPE "public"."ban_scope" AS ENUM('all', 'servers');--> statement-breakpoint
+CREATE TYPE "public"."ban_source" AS ENUM('panel', 'game');--> statement-breakpoint
+CREATE TYPE "public"."ban_type" AS ENUM('player', 'ip');--> statement-breakpoint
+CREATE TYPE "public"."actor_type" AS ENUM('user', 'schedule', 'mcp', 'system');--> statement-breakpoint
+CREATE TYPE "public"."audit_channel" AS ENUM('web', 'mcp');--> statement-breakpoint
+CREATE TYPE "public"."game_audit_kind" AS ENUM('kick', 'ban', 'unban', 'permission_change', 'command_executed', 'setting_change', 'restart');--> statement-breakpoint
+CREATE TYPE "public"."webhook_kind" AS ENUM('event', 'performance');--> statement-breakpoint
 CREATE TABLE "account" (
 	"id" text PRIMARY KEY NOT NULL,
 	"account_id" text NOT NULL,
@@ -234,7 +243,7 @@ CREATE TABLE "connection_gap" (
 	"server_id" text NOT NULL,
 	"started_at" timestamp (3) NOT NULL,
 	"ended_at" timestamp (3),
-	"cause" text NOT NULL
+	"cause" "gap_cause" NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "server" (
@@ -292,7 +301,7 @@ CREATE TABLE "player_snapshot" (
 	"id" text PRIMARY KEY NOT NULL,
 	"server_id" text NOT NULL,
 	"steam_id" text NOT NULL,
-	"kind" text NOT NULL,
+	"kind" "snapshot_kind" NOT NULL,
 	"data" jsonb NOT NULL,
 	"requested_by_user_id" text,
 	"created_at" timestamp (3) DEFAULT now() NOT NULL
@@ -333,12 +342,12 @@ CREATE TABLE "steam_profile" (
 CREATE TABLE "ban" (
 	"id" text PRIMARY KEY NOT NULL,
 	"organization_id" text NOT NULL,
-	"type" text NOT NULL,
+	"type" "ban_type" NOT NULL,
 	"steam_id" text,
 	"ip" text,
 	"reason" text NOT NULL,
-	"scope" text NOT NULL,
-	"source" text NOT NULL,
+	"scope" "ban_scope" NOT NULL,
+	"source" "ban_source" NOT NULL,
 	"created_by_user_id" text,
 	"expires_at" timestamp (3),
 	"lifted_at" timestamp (3),
@@ -401,10 +410,10 @@ CREATE TABLE "player_death" (
 CREATE TABLE "audit_log" (
 	"id" text PRIMARY KEY NOT NULL,
 	"organization_id" text NOT NULL,
-	"actor_type" text NOT NULL,
+	"actor_type" "actor_type" NOT NULL,
 	"actor_id" text,
 	"actor_label" text NOT NULL,
-	"channel" text,
+	"channel" "audit_channel",
 	"server_id" text,
 	"action" text NOT NULL,
 	"target" text,
@@ -421,7 +430,7 @@ CREATE TABLE "game_audit" (
 	"occurred_at" timestamp (3) NOT NULL,
 	"event_id" text,
 	"steam_id" text,
-	"kind" text NOT NULL,
+	"kind" "game_audit_kind" NOT NULL,
 	"reason" text,
 	"permission" text,
 	"command" text,
@@ -452,7 +461,7 @@ CREATE TABLE "webhook_rule" (
 	"name" text NOT NULL,
 	"enabled" boolean DEFAULT true NOT NULL,
 	"url" text NOT NULL,
-	"kind" text NOT NULL,
+	"kind" "webhook_kind" NOT NULL,
 	"events" text[] DEFAULT '{}' NOT NULL,
 	"server_ids" text[] DEFAULT '{}' NOT NULL,
 	"chat_regex" text,
