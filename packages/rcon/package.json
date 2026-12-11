@@ -1,6 +1,6 @@
 {
   "name": "ormod-rcon",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Lightweight WebSocket RCON client for Ormod: Directive game servers.",
   "license": "MIT",
   "author": "Nerveyyyy",
