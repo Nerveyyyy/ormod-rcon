@@ -1,6 +1,6 @@
 CREATE EXTENSION IF NOT EXISTS pg_trgm;--> statement-breakpoint
 CREATE TYPE "public"."gap_cause" AS ENUM('socket_drop', 'shutdown_event', 'auth_failed');--> statement-breakpoint
-CREATE TYPE "public"."snapshot_kind" AS ENUM('playerdata', 'combatlog');--> statement-breakpoint
+CREATE TYPE "public"."snapshot_kind" AS ENUM('playerdata', 'combatlog', 'inventory', 'party');--> statement-breakpoint
 CREATE TYPE "public"."ban_scope" AS ENUM('all', 'servers');--> statement-breakpoint
 CREATE TYPE "public"."ban_source" AS ENUM('panel', 'game');--> statement-breakpoint
 CREATE TYPE "public"."ban_type" AS ENUM('player', 'ip');--> statement-breakpoint
@@ -508,7 +508,6 @@ ALTER TABLE "anticheat_alert" ADD CONSTRAINT "anticheat_alert_server_id_server_i
 ALTER TABLE "chat_message" ADD CONSTRAINT "chat_message_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "player_death" ADD CONSTRAINT "player_death_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "game_audit" ADD CONSTRAINT "game_audit_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "game_audit" ADD CONSTRAINT "game_audit_audit_log_id_audit_log_id_fk" FOREIGN KEY ("audit_log_id") REFERENCES "public"."audit_log"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "schedule" ADD CONSTRAINT "schedule_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

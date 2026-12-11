@@ -17,6 +17,8 @@ import { server } from './servers.js'
 export const snapshotKindEnum = pgEnum('snapshot_kind', [
   'playerdata',
   'combatlog',
+  'inventory',
+  'party',
 ])
 
 export const player = pgTable(

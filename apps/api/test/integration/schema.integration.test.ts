@@ -197,7 +197,7 @@ describe('rcon schema', () => {
       .select({ serverId: auditLog.serverId })
       .from(auditLog)
       .where(eq(auditLog.id, auditId))
-    expect(log).toEqual({ serverId: null })
+    expect(log).toEqual({ serverId })
   })
 
   it('lists several kinds in the timeline in time order', async () => {

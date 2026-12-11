@@ -39,9 +39,7 @@ export const auditLog = pgTable(
     actorId: text('actor_id'),
     actorLabel: text('actor_label').notNull(),
     channel: auditChannelEnum('channel'),
-    serverId: text('server_id').references(() => server.id, {
-      onDelete: 'set null',
-    }),
+    serverId: text('server_id'),
     action: text('action').notNull(),
     target: text('target'),
     targetLabel: text('target_label'),

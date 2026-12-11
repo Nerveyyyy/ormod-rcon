@@ -1,5 +1,5 @@
 {
-  "id": "8952bdec-6a5a-419b-9890-1342bbec2517",
+  "id": "967a224d-ec47-4e2e-bbb9-b204278ff4d0",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -3600,19 +3600,6 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "audit_log_server_id_server_id_fk": {
-          "name": "audit_log_server_id_server_id_fk",
-          "tableFrom": "audit_log",
-          "tableTo": "server",
-          "columnsFrom": [
-            "server_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4007,7 +3994,9 @@
       "schema": "public",
       "values": [
         "playerdata",
-        "combatlog"
+        "combatlog",
+        "inventory",
+        "party"
       ]
     },
     "public.ban_scope": {
