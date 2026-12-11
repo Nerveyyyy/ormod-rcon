@@ -89,7 +89,7 @@ const serviceApp: FastifyPluginAsync<ServiceAppOptions> = async (
         !request.url.startsWith('/api') &&
         !request.url.startsWith('/.well-known/')
       ) {
-        return reply.sendFile('index.html')
+        return reply.type('text/html; charset=utf-8').send(fastify.indexHtml)
       }
 
       return reply.notFound()

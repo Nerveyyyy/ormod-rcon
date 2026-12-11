@@ -1,4 +1,9 @@
-import { defaultClientConditions, defineConfig } from 'vite'
+import {
+  defaultClientConditions,
+  defineConfig,
+  loadEnv,
+  type Plugin,
+} from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { paraglideVitePlugin } from '@inlang/paraglide-js'
@@ -23,11 +28,34 @@ if (publicUrl.port === new URL(apiTarget).port) {
   )
 }
 
-export default defineConfig({
+// the api injects this meta tag when it serves the built app
+const turnstileSiteKey = (mode: string): Plugin => {
+  const env = loadEnv(mode, path.resolve(here, '../..'), '')
+  const siteKey =
+    env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY
+      ? env.TURNSTILE_SITE_KEY
+      : undefined
+  return {
+    name: 'turnstile-site-key',
+    transformIndexHtml: () => {
+      if (!siteKey) return
+      return [
+        {
+          tag: 'meta',
+          attrs: { name: 'turnstile-site-key', content: siteKey },
+          injectTo: 'head',
+        },
+      ]
+    },
+  }
+}
+
+export default defineConfig(({ mode }) => ({
   define: {
     __APP_VERSION__: JSON.stringify(rootPkg.version),
   },
   plugins: [
+    turnstileSiteKey(mode),
     tanstackRouter({
       target: 'react',
       autoCodeSplitting: true,
@@ -64,4 +92,4 @@ export default defineConfig({
       '/.well-known': apiTarget,
     },
   },
-})
+}))

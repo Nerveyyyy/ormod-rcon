@@ -55,11 +55,21 @@ export const useSignIn = () => {
     mutationFn: async ({
       email,
       password,
+      captchaToken,
     }: {
       email: string
       password: string
+      captchaToken?: string
     }) => {
-      return unwrap(await authClient.signIn.email({ email, password }))
+      return unwrap(
+        await authClient.signIn.email({
+          email,
+          password,
+          fetchOptions: captchaToken
+            ? { headers: { 'x-captcha-response': captchaToken } }
+            : undefined,
+        })
+      )
     },
     onSuccess: async (data): Promise<void> => {
       // a 2FA challenge has no session yet, so there is nothing to refresh

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { JSX, ReactNode } from 'react'
@@ -107,5 +107,34 @@ describe('SignInForm', () => {
       expect(onComplete).toHaveBeenCalledOnce()
     })
     expect(signInEmail).not.toHaveBeenCalled()
+  })
+
+  describe('with a turnstile site key', () => {
+    beforeEach(() => {
+      const meta = document.createElement('meta')
+      meta.name = 'turnstile-site-key'
+      meta.content = 'site-key'
+      document.head.append(meta)
+    })
+
+    afterEach(() => {
+      document.querySelector('meta[name="turnstile-site-key"]')?.remove()
+    })
+
+    it('renders the widget and holds the submit button back', () => {
+      render(
+        wrap(<SignInForm onTwoFactorRequired={vi.fn()} onComplete={vi.fn()} />)
+      )
+      expect(screen.getByTestId('turnstile')).toBeDefined()
+      const submit = screen.getByRole('button', { name: /^sign in$/i })
+      expect((submit as HTMLButtonElement).disabled).toBe(true)
+    })
+  })
+
+  it('renders no widget without the meta tag', () => {
+    render(
+      wrap(<SignInForm onTwoFactorRequired={vi.fn()} onComplete={vi.fn()} />)
+    )
+    expect(screen.queryByTestId('turnstile')).toBeNull()
   })
 })

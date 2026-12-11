@@ -16,6 +16,8 @@ const schema = z.object({
   ORMOD_SECRET_KEY: z.string().min(1),
   MCP_ENABLED: z.boolean().default(false),
   STEAM_API_KEY: z.string().optional(),
+  TURNSTILE_SITE_KEY: z.string().optional(),
+  TURNSTILE_SECRET_KEY: z.string().optional(),
   IP_LOOKUP_ENABLED: z.boolean().default(false),
   IP_LOOKUP_API_KEY: z.string().optional(),
   METRICS_RAW_RETENTION_HOURS: z.int().positive().default(6),

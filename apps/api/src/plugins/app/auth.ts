@@ -36,7 +36,8 @@ export const mcpResource = (publicUrl: string): string => {
 }
 
 const authPlugin: FastifyPluginAsync = async (fastify) => {
-  const { MCP_ENABLED, PUBLIC_URL } = fastify.config
+  const { MCP_ENABLED, PUBLIC_URL, TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY } =
+    fastify.config
   const auth = createAuth({
     logger: authLogger(fastify.log),
     db: fastify.db,
@@ -45,6 +46,7 @@ const authPlugin: FastifyPluginAsync = async (fastify) => {
     trustedOrigins: [PUBLIC_URL],
     redisClient: fastify.redis,
     mcpResource: MCP_ENABLED ? mcpResource(PUBLIC_URL) : undefined,
+    turnstileSecretKey: TURNSTILE_SITE_KEY ? TURNSTILE_SECRET_KEY : undefined,
   })
   fastify.decorate('auth', auth)
 }

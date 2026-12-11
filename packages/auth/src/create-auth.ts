@@ -1,7 +1,7 @@
 import { randomUUIDv7 } from 'node:crypto'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
-import { jwt, organization, twoFactor } from 'better-auth/plugins'
+import { captcha, jwt, organization, twoFactor } from 'better-auth/plugins'
 import { mcp } from '@better-auth/mcp'
 import { passkey } from '@better-auth/passkey'
 import { redisStorage } from '@better-auth/redis-storage'
@@ -21,6 +21,8 @@ export interface CreateAuthOptions {
   redisClient: Redis
   // the MCP server's URL; MCP stays off without it
   mcpResource?: string
+  // Cloudflare Turnstile secret; email sign-in needs a token while it is set
+  turnstileSecretKey?: string
 }
 
 // what an MCP client needs to act as the user through the dashboard API
@@ -176,6 +178,15 @@ export const createAuth = (opts: CreateAuthOptions) => {
       }),
       twoFactor(),
       passkey({ rpName: 'ORMOD RCON' }),
+      ...(opts.turnstileSecretKey
+        ? [
+            captcha({
+              provider: 'cloudflare-turnstile',
+              secretKey: opts.turnstileSecretKey,
+              endpoints: ['/sign-in/email'],
+            }),
+          ]
+        : []),
       ...(opts.mcpResource
         ? [
             jwt({ disableSettingJwtHeader: true }),

@@ -36,6 +36,8 @@ const CODE_MESSAGES = new Map<string, () => string>([
   ['MISSING_OR_NULL_ORIGIN', wrongAddress],
   ['INVALID_EMAIL_OR_PASSWORD', m.error_invalid_credentials],
   ['INVALID_PASSWORD', m.error_invalid_password],
+  ['MISSING_RESPONSE', m.error_captcha],
+  ['VERIFICATION_FAILED', m.error_captcha],
   ['INVALID_CODE', m.error_invalid_code],
   ['INVALID_BACKUP_CODE', m.error_invalid_backup_code],
   ['INVALID_TWO_FACTOR_COOKIE', m.error_two_factor_expired],

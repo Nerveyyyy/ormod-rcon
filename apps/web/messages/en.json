@@ -120,6 +120,7 @@
   "error_load_title": "Couldn't load this page",
   "error_generic": "Something went wrong. Try again.",
   "error_invalid_credentials": "Invalid email or password.",
+  "error_captcha": "The captcha check failed. Complete it again and retry.",
   "error_invalid_code": "Invalid code. Check it and try again.",
   "error_invalid_backup_code": "Invalid backup code.",
   "error_two_factor_expired": "Your sign-in session expired. Sign in again.",
