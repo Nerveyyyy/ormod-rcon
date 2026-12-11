@@ -11,6 +11,7 @@ import { errorHandler } from './lib/error-handler.js'
 import { loggerOptions, RequestLogController } from './lib/logger.js'
 import { requestIdGenerator } from './lib/request-id.js'
 import { parseTrustedProxies } from './lib/trusted-proxies.js'
+import type { RconPluginOptions } from './plugins/app/rcon.js'
 import env, { autoConfig as envConfig } from './plugins/env.js'
 
 const rootDir = dirname(fileURLToPath(import.meta.url))
@@ -35,7 +36,13 @@ export const serverOptions = () => {
   }
 }
 
-const serviceApp: FastifyPluginAsync = async (fastify) => {
+// the options reach every plugin under plugins/app, which pick what they use
+export type ServiceAppOptions = RconPluginOptions
+
+const serviceApp: FastifyPluginAsync<ServiceAppOptions> = async (
+  fastify,
+  opts
+) => {
   await fastify.register(env, envConfig())
 
   fastify.setValidatorCompiler(validatorCompiler)
@@ -61,7 +68,7 @@ const serviceApp: FastifyPluginAsync = async (fastify) => {
   })
   await fastify.register(autoload, {
     dir: join(rootDir, 'plugins/app'),
-    options: {},
+    options: opts,
   })
   await fastify.register(autoload, {
     dir: join(rootDir, 'routes'),

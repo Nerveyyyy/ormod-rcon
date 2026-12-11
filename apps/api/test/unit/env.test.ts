@@ -20,6 +20,8 @@ const OPTIONAL = [
   'STEAM_API_KEY',
   'IP_LOOKUP_ENABLED',
   'IP_LOOKUP_API_KEY',
+  'METRICS_RAW_RETENTION_HOURS',
+  'METRICS_FINE_RETENTION_HOURS',
 ]
 
 let saved: NodeJS.ProcessEnv
@@ -50,6 +52,8 @@ describe('env config', () => {
       LOG_LEVEL: 'info',
       MCP_ENABLED: false,
       IP_LOOKUP_ENABLED: false,
+      METRICS_RAW_RETENTION_HOURS: 6,
+      METRICS_FINE_RETENTION_HOURS: 24,
     })
     expect(app.config.TRUSTED_PROXIES).toBeUndefined()
     expect(app.config.CLIENT_IP_HEADER).toBeUndefined()
@@ -88,6 +92,8 @@ describe('env config', () => {
     ['PORT', 'abc'],
     ['BETTER_AUTH_SECRET', 'short'],
     ['DATABASE_URL', ''],
+    ['METRICS_RAW_RETENTION_HOURS', '0'],
+    ['METRICS_FINE_RETENTION_HOURS', '1.5'],
   ])('rejects %s=%s', async (key, value) => {
     if (value === undefined) delete process.env[key]
     else process.env[key] = value

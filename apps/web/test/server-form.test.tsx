@@ -10,6 +10,8 @@ const SERVER: Server = {
   host: 'play.example.com',
   port: 7777,
   secure: true,
+  enabled: true,
+  status: { state: 'online', lastError: null },
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 }

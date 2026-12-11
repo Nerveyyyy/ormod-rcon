@@ -1,10 +1,16 @@
 import type * as Database from '@ormod/database'
 
-// answers the boot check for an existing organization, so setup stays closed
+// answers the boot check for an existing organization, so setup stays closed,
+// and the rcon boot read of enabled servers
 export const withOrganization = (db: object = {}): object => {
   return {
     select: () => {
-      return { from: () => ({ limit: async () => [{ id: 'org' }] }) }
+      return {
+        from: () => ({
+          limit: async () => [{ id: 'org' }],
+          where: async () => [],
+        }),
+      }
     },
     ...db,
   }

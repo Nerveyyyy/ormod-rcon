@@ -18,6 +18,8 @@ const schema = z.object({
   STEAM_API_KEY: z.string().optional(),
   IP_LOOKUP_ENABLED: z.boolean().default(false),
   IP_LOOKUP_API_KEY: z.string().optional(),
+  METRICS_RAW_RETENTION_HOURS: z.int().positive().default(6),
+  METRICS_FINE_RETENTION_HOURS: z.int().positive().default(24),
 })
 
 type Config = z.infer<typeof schema>

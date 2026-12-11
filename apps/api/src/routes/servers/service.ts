@@ -22,7 +22,13 @@ import type {
 import type { z } from 'zod'
 import { ServerExists, ServerNotFound } from '../../lib/errors.js'
 import { paginate } from '../../lib/paginate.js'
+import {
+  deleteSeries,
+  ensureSeries,
+  retentionOf,
+} from '../../lib/timeseries.js'
 import type {
+  ConnectionStatus,
   CreateServerBody,
   ListServersQuery,
   Server,
@@ -47,15 +53,23 @@ const columns = {
   host: server.host,
   port: server.port,
   secure: server.secure,
+  enabled: server.enabled,
   createdAt: server.createdAt,
   updatedAt: server.updatedAt,
 }
 
 type Row = Pick<typeof server.$inferSelect, keyof typeof columns>
 
-const toServer = (row: Row): Server => {
+// explicit fields, because create and update hand in the full row
+const toServer = (row: Row, status: ConnectionStatus): Server => {
   return {
-    ...row,
+    id: row.id,
+    name: row.name,
+    host: row.host,
+    port: row.port,
+    secure: row.secure,
+    enabled: row.enabled,
+    status,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
@@ -101,14 +115,19 @@ export const listServers: Handler<{
         .limit(limit)
     }
   )
-  return { items: items.map(toServer), nextCursor }
+  const { rcon } = request.server
+  return {
+    items: items.map((row) => toServer(row, rcon.status(row.id))),
+    nextCursor,
+  }
 }
 
 const findServer = async (
-  db: FastifyInstance['db'],
+  fastify: FastifyInstance,
   organizationId: string,
   serverId: string
 ): Promise<Server> => {
+  const { db, rcon } = fastify
   const [row] = await db
     .select(columns)
     .from(server)
@@ -116,7 +135,7 @@ const findServer = async (
       and(eq(server.id, serverId), eq(server.organizationId, organizationId))
     )
   if (!row) throw new ServerNotFound()
-  return toServer(row)
+  return toServer(row, rcon.status(row.id))
 }
 
 export const getServer: Handler<{
@@ -124,7 +143,7 @@ export const getServer: Handler<{
   response: { 200: typeof Server }
 }> = async (request) => {
   return findServer(
-    request.server.db,
+    request.server,
     request.organizationId!,
     request.params.serverId
   )
@@ -134,7 +153,7 @@ export const createServer: Handler<{
   body: typeof CreateServerBody
   response: { 201: typeof Server }
 }> = async (request, reply) => {
-  const { db, encrypter } = request.server
+  const { db, encrypter, rcon, redis, config } = request.server
   const { password, ...body } = request.body
   const id = randomUUIDv7()
   try {
@@ -146,8 +165,15 @@ export const createServer: Handler<{
         organizationId: request.organizationId!,
         password: encrypter.encrypt(password, id),
       })
-      .returning(columns)
-    return reply.code(201).send(toServer(row!))
+      .returning()
+    try {
+      await ensureSeries(redis, id, retentionOf(config))
+    } catch (err) {
+      // boot retries it, and the row is already saved
+      request.log.error({ err, serverId: id }, 'could not create metric series')
+    }
+    rcon.add(row!)
+    return reply.code(201).send(toServer(row!, rcon.status(id)))
   } catch (error) {
     if (isUniqueViolation(error)) throw new ServerExists()
     throw error
@@ -159,7 +185,7 @@ export const updateServer: Handler<{
   body: typeof UpdateServerBody
   response: { 200: typeof Server }
 }> = async (request) => {
-  const { db, encrypter } = request.server
+  const { db, encrypter, rcon } = request.server
   const organizationId = request.organizationId!
   const { serverId } = request.params
   const { password, ...body } = request.body
@@ -170,7 +196,7 @@ export const updateServer: Handler<{
       : { password: encrypter.encrypt(password, serverId) }),
   }
   if (Object.keys(values).length === 0) {
-    return findServer(db, organizationId, serverId)
+    return findServer(request.server, organizationId, serverId)
   }
   try {
     const [row] = await db
@@ -179,9 +205,10 @@ export const updateServer: Handler<{
       .where(
         and(eq(server.id, serverId), eq(server.organizationId, organizationId))
       )
-      .returning(columns)
+      .returning()
     if (!row) throw new ServerNotFound()
-    return toServer(row)
+    rcon.update(row)
+    return toServer(row, rcon.status(serverId))
   } catch (error) {
     if (isUniqueViolation(error)) throw new ServerExists()
     throw error
@@ -203,5 +230,15 @@ export const deleteServer: Handler<{
     )
     .returning({ id: server.id })
   if (rows.length === 0) throw new ServerNotFound()
+  request.server.rcon.remove(serverId)
+  try {
+    await deleteSeries(
+      request.server.redis,
+      serverId,
+      retentionOf(request.server.config)
+    )
+  } catch (err) {
+    request.log.error({ err, serverId }, 'could not delete metric series')
+  }
   return reply.code(204).send()
 }

@@ -1,12 +1,26 @@
 import { z } from 'zod'
 import { listQuery, Page } from '../../lib/list.js'
 
+export const ConnectionStatus = z.object({
+  state: z.enum([
+    'disabled',
+    'connecting',
+    'online',
+    'retrying',
+    'auth_failed',
+  ]),
+  lastError: z.string().nullable(),
+})
+export type ConnectionStatus = z.output<typeof ConnectionStatus>
+
 export const Server = z.object({
   id: z.string(),
   name: z.string(),
   host: z.string(),
   port: z.int(),
   secure: z.boolean(),
+  enabled: z.boolean(),
+  status: ConnectionStatus,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 })
@@ -44,13 +58,14 @@ const serverFields = {
 export const CreateServerBody = z.object({
   ...serverFields,
   secure: z.boolean().default(false),
+  enabled: z.boolean().default(true),
 })
 
 export type CreateServerBody = z.output<typeof CreateServerBody>
 
 // no defaults here, an omitted field keeps its stored value
 export const UpdateServerBody = z
-  .object({ ...serverFields, secure: z.boolean() })
+  .object({ ...serverFields, secure: z.boolean(), enabled: z.boolean() })
   .partial()
 
 export type UpdateServerBody = z.output<typeof UpdateServerBody>

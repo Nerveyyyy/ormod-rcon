@@ -12,6 +12,7 @@ import {
   signIn as signInAs,
   startApp,
 } from '../helpers/integration.js'
+import { stubFactory } from '../helpers/stub-rcon.js'
 
 const PASSWORD = 'server-test-password'
 
@@ -82,7 +83,7 @@ describe('servers endpoints', () => {
   }
 
   beforeAll(async () => {
-    app = (await startApp()).app
+    app = (await startApp({}, { createRcon: stubFactory().createRcon })).app
     owner = await asUser('owner')
     admin = await asUser('admin')
     member = await asUser('member')

@@ -12,6 +12,7 @@ import {
   user,
 } from '@ormod/database'
 import { createRedisClient } from '@ormod/redis'
+import type { ServiceAppOptions } from '../../src/app.js'
 import { TEMPLATE_DATABASE } from '../global-setup.js'
 import { defaultOrigin } from './default-origin.js'
 
@@ -72,12 +73,14 @@ export const setAppEnv = (overrides: Record<string, string> = {}): void => {
 
 // under-pressure judges its last sample, and the one taken during boot reads
 // as a saturated event loop until the next sample replaces it
-export const bootApp = async (): Promise<FastifyInstance> => {
+export const bootApp = async (
+  options: ServiceAppOptions = {}
+): Promise<FastifyInstance> => {
   const { default: serviceApp, serverOptions } = await import(
     '../../src/app.js'
   )
   const app = Fastify(serverOptions())
-  app.register(fp(serviceApp))
+  app.register(fp(serviceApp), options)
   try {
     await app.ready()
     defaultOrigin(app, new URL(app.config.PUBLIC_URL).origin)
@@ -92,7 +95,8 @@ export const bootApp = async (): Promise<FastifyInstance> => {
 }
 
 export const startApp = async (
-  overrides: Record<string, string> = {}
+  overrides: Record<string, string> = {},
+  options: ServiceAppOptions = {}
 ): Promise<{ app: FastifyInstance; containers: Containers }> => {
   const containers = await startContainers()
   setAppEnv({
@@ -100,7 +104,7 @@ export const startApp = async (
     REDIS_URL: containers.redisUrl,
     ...overrides,
   })
-  return { app: await bootApp(), containers }
+  return { app: await bootApp(options), containers }
 }
 
 export const cookieOf = (setCookie: string | string[] | undefined): string => {
