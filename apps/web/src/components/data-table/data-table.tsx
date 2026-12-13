@@ -14,6 +14,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import type { JSX, ReactNode } from 'react'
 import { useEffect, useMemo, useRef } from 'react'
 import { Button } from '@/components/ui/button'
+import { TABLE, TH } from '@/components/ui/table'
 import { errorMessage } from '@/lib/errors'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
@@ -38,10 +39,18 @@ interface Props<TData extends { id: string }, S extends string> {
   resetKey: string
   emptyMessage: string
   onRowClick?: (row: TData) => void
+  // shown above the table while rows are selected
+  bulkBar?: ReactNode
   className?: string
 }
 
-const ROW_HEIGHT = 44
+// a column's `meta.className` reaches its header and cells, for right-aligned
+// numbers (NUM) or a column a phone drops (DROP)
+const columnClass = (meta: unknown): string | undefined => {
+  return (meta as { className?: string } | undefined)?.className
+}
+
+const ROW_HEIGHT = 41
 
 const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const
 
@@ -56,6 +65,7 @@ export const DataTable = <TData extends { id: string }, S extends string>({
   resetKey,
   emptyMessage,
   onRowClick,
+  bulkBar,
   className,
 }: Props<TData, S>): JSX.Element => {
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -139,7 +149,7 @@ export const DataTable = <TData extends { id: string }, S extends string>({
   const fullRow = (content: ReactNode, key?: string): JSX.Element => {
     return (
       <tr key={key}>
-        <td colSpan={columnCount} className="px-4 py-3 text-muted-foreground">
+        <td colSpan={columnCount} className="py-3 text-sm text-muted">
           <div className="flex items-center gap-3">{content}</div>
         </td>
       </tr>
@@ -149,7 +159,7 @@ export const DataTable = <TData extends { id: string }, S extends string>({
     return (
       <>
         <span role="alert">{errorMessage(error)}</span>
-        <Button variant="outline" size="sm" onClick={onRetry}>
+        <Button variant="ghost" size="sm" onClick={onRetry}>
           {m.common_retry()}
         </Button>
       </>
@@ -210,15 +220,21 @@ export const DataTable = <TData extends { id: string }, S extends string>({
                   : undefined
               }
               className={cn(
-                'border-b border-border',
+                'border-b border-line transition-colors duration-150 hover:bg-fg/3',
                 onRowClick &&
-                  'cursor-pointer hover:bg-accent focus-visible:bg-accent focus-visible:outline-none'
+                  'cursor-pointer focus-visible:bg-fg/5 focus-visible:outline-none'
               )}
               style={{ height: item.size }}
             >
               {row.getAllCells().map((cell) => {
                 return (
-                  <td key={cell.id} className="truncate px-4">
+                  <td
+                    key={cell.id}
+                    className={cn(
+                      'truncate px-3 first:pl-0 last:pr-0',
+                      columnClass(cell.column.columnDef.meta)
+                    )}
+                  >
                     <table.FlexRender cell={cell} />
                   </td>
                 )
@@ -236,18 +252,13 @@ export const DataTable = <TData extends { id: string }, S extends string>({
   }
 
   return (
-    <div
-      ref={scrollRef}
-      className={cn('overflow-auto rounded-md border border-border', className)}
-    >
-      <table
-        aria-label={label}
-        className="w-full min-w-[32rem] table-fixed border-collapse text-left text-sm text-foreground"
-      >
-        <thead className="sticky top-0 z-10 bg-card">
+    <div ref={scrollRef} className={cn('overflow-auto', className)}>
+      {bulkBar}
+      <table aria-label={label} className={cn(TABLE, 'table-fixed')}>
+        <thead className="sticky top-0 z-10 bg-ground">
           {table.getHeaderGroups().map((group) => {
             return (
-              <tr key={group.id} className="border-b border-border">
+              <tr key={group.id}>
                 {group.headers.map((header) => {
                   const sorted = header.column.getIsSorted()
                   return (
@@ -255,7 +266,10 @@ export const DataTable = <TData extends { id: string }, S extends string>({
                       key={header.id}
                       scope="col"
                       aria-sort={sorted ? ARIA_SORT[sorted] : undefined}
-                      className="h-10 px-4 text-xs font-semibold text-muted-foreground"
+                      className={cn(
+                        TH,
+                        columnClass(header.column.columnDef.meta)
+                      )}
                       style={{
                         width: `${(header.getSize() / table.getTotalSize()) * 100}%`,
                       }}
@@ -264,7 +278,7 @@ export const DataTable = <TData extends { id: string }, S extends string>({
                         <button
                           type="button"
                           onClick={header.column.getToggleSortingHandler()}
-                          className="inline-flex items-center gap-1 rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="inline-flex items-center gap-1 rounded-sm hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         >
                           <table.FlexRender header={header} />
                           {sorted === 'asc' && (

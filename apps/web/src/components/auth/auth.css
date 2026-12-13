@@ -4,7 +4,7 @@
   grid-template-columns: minmax(420px, 32%) 1fr;
   position: relative;
   overflow: hidden;
-  background: var(--bg-deep) url('/background.webp') center / cover no-repeat fixed;
+  background: var(--shade) url('/background.webp') center / cover no-repeat fixed;
 }
 
 .auth-shell::before {
@@ -28,8 +28,8 @@
   z-index: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(color-mix(in srgb, var(--orange) 4.5%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--orange) 4.5%, transparent) 1px, transparent 1px);
+    linear-gradient(color-mix(in srgb, var(--accent) 4.5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 4.5%, transparent) 1px, transparent 1px);
   background-size: 56px 56px;
   mask-image: radial-gradient(ellipse at center, color-mix(in srgb, black 90%, transparent) 0%, color-mix(in srgb, black 35%, transparent) 75%, transparent 100%);
   -webkit-mask-image: radial-gradient(ellipse at center, color-mix(in srgb, black 90%, transparent) 0%, color-mix(in srgb, black 35%, transparent) 75%, transparent 100%);
@@ -44,8 +44,8 @@
   justify-content: space-between;
   min-height: 100vh;
   gap: 40px;
-  border-right: 1px solid color-mix(in srgb, var(--orange) 35%, transparent);
-  box-shadow: 1px 0 0 color-mix(in srgb, var(--orange) 15%, transparent), inset -60px 0 90px -80px color-mix(in srgb, black 35%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow: 1px 0 0 color-mix(in srgb, var(--accent) 15%, transparent), inset -60px 0 90px -80px color-mix(in srgb, var(--shade) 35%, transparent);
   background: linear-gradient(90deg, color-mix(in srgb, var(--shade) 38%, transparent) 0%, color-mix(in srgb, var(--shade) 18%, transparent) 100%);
 }
 
@@ -59,14 +59,14 @@
   width: 48px;
   height: 48px;
   border-radius: 9px;
-  border: 1px solid color-mix(in srgb, var(--orange-light) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-bright) 55%, transparent);
   padding: 2px;
   background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--orange-light) 8%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-bright) 8%, transparent);
 }
 
 .auth-sidebar-logo-mark img {
@@ -77,14 +77,14 @@
 }
 
 .auth-sidebar-logo-name {
-  font-family: var(--mono);
+  font-family: var(--font);
   font-size: 20px;
-  font-weight: 700;
-  color: var(--text-bright);
-  letter-spacing: 1.2px;
+  font-weight: 600;
+  color: var(--title);
+  letter-spacing: 1.6px;
 }
 
-.auth-sidebar-logo-name .sep { color: var(--orange); }
+.auth-sidebar-logo-name .sep { color: var(--accent); }
 
 .auth-sidebar-headline {
   max-width: 560px;
@@ -94,19 +94,19 @@
 }
 
 .auth-sidebar-tagline {
-  font-family: 'Big Shoulders Display Variable', 'Big Shoulders Display', var(--font);
-  font-size: clamp(44px, 4.5vw, 68px);
-  font-weight: 800;
-  color: var(--text-bright);
-  line-height: 0.95;
-  letter-spacing: 0.5px;
+  font-family: var(--display);
+  font-size: clamp(52px, 5.4vw, 82px);
+  font-weight: 700;
+  color: var(--title);
+  line-height: 0.88;
+  letter-spacing: 0.005em;
   text-transform: uppercase;
   display: flex;
   flex-direction: column;
 }
 
 .auth-sidebar-tagline span {
-  color: var(--orange);
+  color: var(--accent);
   display: block;
 }
 
@@ -133,9 +133,9 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--orange);
+  background: var(--accent);
   flex-shrink: 0;
-  box-shadow: 0 0 10px color-mix(in srgb, var(--orange) 60%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent);
 }
 
 .auth-shell-stage {
@@ -160,16 +160,16 @@
 
 .auth-card {
   width: 100%;
-  background: color-mix(in srgb, var(--bg-glass) 72%, transparent);
-  border: 1px solid color-mix(in srgb, white 7%, transparent);
+  background: color-mix(in srgb, var(--glass) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--title) 7%, transparent);
   border-radius: 10px;
   overflow: hidden;
   backdrop-filter: blur(18px) saturate(1.05);
   -webkit-backdrop-filter: blur(18px) saturate(1.05);
   box-shadow:
-    0 30px 60px color-mix(in srgb, black 55%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--orange) 6%, transparent),
-    inset 0 1px 0 color-mix(in srgb, white 4%, transparent);
+    0 30px 60px color-mix(in srgb, var(--shade) 55%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--accent) 6%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--title) 4%, transparent);
   animation: auth-card-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -178,8 +178,8 @@
 }
 .auth-card-head h1 {
   font-size: 22px;
-  font-weight: 700;
-  color: var(--text-bright);
+  font-weight: 600;
+  color: var(--title);
   margin-bottom: 6px;
   letter-spacing: 0.2px;
 }
@@ -238,8 +238,8 @@
     padding: 32px 24px;
     gap: 28px;
     border-right: none;
-    border-bottom: 1px solid color-mix(in srgb, var(--orange) 35%, transparent);
-    box-shadow: 0 1px 0 color-mix(in srgb, var(--orange) 15%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 15%, transparent);
   }
   .auth-sidebar-headline { gap: 48px; }
   .auth-shell-stage {

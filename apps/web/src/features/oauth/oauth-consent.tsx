@@ -50,7 +50,7 @@ export const OAuthConsent = ({
     >
       <div className="auth-form auth-form--stacked">
         {host && (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-muted">
             {m.oauth_consent_returns_to({ host })}
           </p>
         )}

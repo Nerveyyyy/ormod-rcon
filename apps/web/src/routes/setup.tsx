@@ -24,7 +24,7 @@ const SetupPage = (): JSX.Element => {
           title={m.setup_expired_title()}
           subtitle={m.setup_expired_subtitle()}
         >
-          <code className="block rounded-md bg-black/30 px-3 py-2 font-mono text-sm">
+          <code className="block rounded-md bg-shade/40 px-3 py-2 font-mono text-sm">
             {m.setup_expired_command()}
           </code>
         </AuthForegroundCard>

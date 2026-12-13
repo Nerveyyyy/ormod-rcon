@@ -1,58 +1,36 @@
 import type {
   CreateServerBody,
-  ListServersQuery,
   Server,
   ServerPage,
   UpdateServerBody,
 } from '@ormod/api/schemas/servers'
+import type {
+  AnnounceBody,
+  TimeBody,
+  WeatherBody,
+} from '@ormod/api/schemas/servers/_serverId'
+import type { MetricsResponse } from '@ormod/api/schemas/servers/_serverId/metrics'
+import type {
+  MessageBody,
+  OnlinePlayers as OnlinePlayersSchema,
+} from '@ormod/api/schemas/servers/_serverId/players'
 import {
-  infiniteQueryOptions,
-  keepPreviousData,
   queryOptions,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query'
+import type { z } from 'zod'
 import { api } from '@/lib/api'
 
 const SERVERS_KEY = ['servers'] as const
 
-type ServersSearch = Pick<ListServersQuery, 'sort' | 'order' | 'secure'> & {
-  q: string
-}
+export type OnlinePlayer = z.output<typeof OnlinePlayersSchema>['items'][number]
+export type Weather = z.output<typeof WeatherBody>['weather']
+export type ConnectionState = Server['status']['state']
 
 const serverPath = (id: string): string => {
   return `/api/servers/${encodeURIComponent(id)}`
 }
-
-export const serversInfiniteQueryOptions = (search: ServersSearch) => {
-  return infiniteQueryOptions({
-    queryKey: [...SERVERS_KEY, 'list', search],
-    queryFn: ({ pageParam }) => {
-      return api<ServerPage>('/api/servers', {
-        query: {
-          sort: search.sort,
-          order: search.order,
-          q: search.q || undefined,
-          secure: search.secure,
-          cursor: pageParam || undefined,
-        },
-      })
-    },
-    initialPageParam: '',
-    getNextPageParam: (page) => {
-      return page.nextCursor ?? undefined
-    },
-    // a new sort or search keeps the old rows on screen until it loads
-    placeholderData: keepPreviousData,
-  })
-}
-
-export const serverOptionsQueryOptions = queryOptions({
-  queryKey: [...SERVERS_KEY, 'options'],
-  queryFn: () => {
-    return api<ServerPage>('/api/servers', { query: { limit: 100 } })
-  },
-})
 
 export const serverQueryOptions = (id: string) => {
   return queryOptions({
@@ -95,9 +73,129 @@ export const useDeleteServer = (id: string) => {
     },
     // marks only, an active refetch would 404 on the page being left
     onSuccess: (): Promise<void> => {
+      queryClient.setQueryData(allServersQueryOptions.queryKey, (servers) => {
+        return servers?.filter((server) => {
+          return server.id !== id
+        })
+      })
       return queryClient.invalidateQueries({
         queryKey: SERVERS_KEY,
         refetchType: 'none',
+      })
+    },
+  })
+}
+
+// the sidebar and home need every server, a community has a handful
+export const allServersQueryOptions = queryOptions({
+  queryKey: [...SERVERS_KEY, 'all'],
+  queryFn: async () => {
+    const items: Server[] = []
+    let cursor: string | undefined
+    do {
+      const page = await api<ServerPage>('/api/servers', {
+        query: { limit: 100, cursor },
+      })
+      items.push(...page.items)
+      cursor = page.nextCursor ?? undefined
+    } while (cursor)
+    return items
+  },
+})
+
+// sessions come from the database, so asking often costs the game nothing
+export const onlinePlayersQueryOptions = (id: string) => {
+  return queryOptions({
+    queryKey: [...SERVERS_KEY, 'players', id],
+    queryFn: async () => {
+      const { items } = await api<z.output<typeof OnlinePlayersSchema>>(
+        `${serverPath(id)}/players`
+      )
+      return items
+    },
+    refetchInterval: 30_000,
+  })
+}
+
+export type Metric = 'players' | 'fps'
+
+export const metricsQueryOptions = (
+  id: string,
+  metric: Metric,
+  rangeMs: number
+) => {
+  return queryOptions({
+    queryKey: [...SERVERS_KEY, 'metrics', id, metric, rangeMs],
+    queryFn: () => {
+      return api<MetricsResponse>(`${serverPath(id)}/metrics`, {
+        query: { metric, from: Date.now() - rangeMs },
+      })
+    },
+    refetchInterval: 60_000,
+  })
+}
+
+const useServerAction = <B>(id: string, path: string) => {
+  return useMutation({
+    mutationFn: (body: B) => {
+      return api<undefined>(`${serverPath(id)}/${path}`, {
+        method: 'POST',
+        body,
+      })
+    },
+  })
+}
+
+export const useAnnounce = (id: string) => {
+  return useServerAction<z.output<typeof AnnounceBody>>(id, 'announcements')
+}
+
+export const useSetTime = (id: string) => {
+  return useServerAction<z.output<typeof TimeBody>>(id, 'time')
+}
+
+export const useSetWeather = (id: string) => {
+  return useServerAction<z.output<typeof WeatherBody>>(id, 'weather')
+}
+
+export const useRespawnLoot = (id: string) => {
+  return useServerAction<undefined>(id, 'loot-respawn')
+}
+
+export const useShutdown = (id: string) => {
+  return useServerAction<undefined>(id, 'shutdown')
+}
+
+const playerPath = (id: string, steamId: string): string => {
+  return `${serverPath(id)}/players/${encodeURIComponent(steamId)}`
+}
+
+export const useKickPlayer = (id: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ steamId, reason }: { steamId: string; reason?: string }) => {
+      return api<undefined>(`${playerPath(id, steamId)}/kick`, {
+        method: 'POST',
+        body: reason ? { reason } : {},
+      })
+    },
+    onSuccess: (): Promise<void> => {
+      return queryClient.invalidateQueries({
+        queryKey: onlinePlayersQueryOptions(id).queryKey,
+      })
+    },
+  })
+}
+
+export const useMessagePlayer = (id: string) => {
+  return useMutation({
+    mutationFn: ({
+      steamId,
+      message,
+    }: { steamId: string } & z.output<typeof MessageBody>) => {
+      return api<undefined>(`${playerPath(id, steamId)}/message`, {
+        method: 'POST',
+        body: { message },
       })
     },
   })

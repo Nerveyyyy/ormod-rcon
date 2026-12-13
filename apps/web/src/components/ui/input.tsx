@@ -9,9 +9,9 @@ const inputVariants = cva(
     variants: {
       variant: {
         default:
-          'h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm text-foreground shadow-sm placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring',
+          'h-[38px] rounded-lg border border-line-2 bg-side px-3 text-[14.5px] text-fg transition-[border-color,box-shadow] duration-150 placeholder:text-dim focus-visible:border-accent focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_20%,transparent)]',
         filled:
-          'rounded-[5px] border border-white/8 bg-glass/65 px-3.5 py-[13px] font-mono text-[13px] text-bright placeholder:text-foreground/32 focus-visible:border-primary focus-visible:bg-glass/88',
+          'rounded-[5px] border border-fg/8 bg-glass/65 px-3.5 py-[13px] text-sm text-title placeholder:text-fg/40 focus-visible:border-accent focus-visible:bg-glass/88',
       },
     },
     defaultVariants: {

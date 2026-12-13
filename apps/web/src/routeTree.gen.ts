@@ -14,12 +14,22 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAccountRouteImport } from './routes/_app/account'
+import { Route as AppAuditRouteImport } from './routes/_app/audit'
+import { Route as AppAutomationRouteImport } from './routes/_app/automation'
+import { Route as AppBansRouteImport } from './routes/_app/bans'
 import { Route as AppMembersRouteImport } from './routes/_app/members'
+import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as InviteInvitationIdRouteImport } from './routes/invite.$invitationId'
 import { Route as OauthConsentRouteImport } from './routes/oauth.consent'
-import { Route as AppServersIndexRouteImport } from './routes/_app/servers/index'
-import { Route as AppServersServerIdRouteImport } from './routes/_app/servers/$serverId'
+import { Route as AppPlayersIndexRouteImport } from './routes/_app/players/index'
+import { Route as AppPlayersSteamIdRouteImport } from './routes/_app/players/$steamId'
+import { Route as AppServersServerIdRouteRouteImport } from './routes/_app/servers/$serverId/route'
 import { Route as AppServersNewRouteImport } from './routes/_app/servers/new'
+import { Route as AppServersServerIdIndexRouteImport } from './routes/_app/servers/$serverId/index'
+import { Route as AppServersServerIdLogsRouteImport } from './routes/_app/servers/$serverId/logs'
+import { Route as AppServersServerIdPlayersRouteImport } from './routes/_app/servers/$serverId/players'
+import { Route as AppServersServerIdSettingsRouteImport } from './routes/_app/servers/$serverId/settings'
+import { Route as AppServersServerIdTeamRouteImport } from './routes/_app/servers/$serverId/team'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -45,9 +55,29 @@ const AppAccountRoute = AppAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAuditRoute = AppAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAutomationRoute = AppAutomationRouteImport.update({
+  id: '/automation',
+  path: '/automation',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBansRoute = AppBansRouteImport.update({
+  id: '/bans',
+  path: '/bans',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMembersRoute = AppMembersRouteImport.update({
   id: '/members',
   path: '/members',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
 const InviteInvitationIdRoute = InviteInvitationIdRouteImport.update({
@@ -60,12 +90,17 @@ const OauthConsentRoute = OauthConsentRouteImport.update({
   path: '/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppServersIndexRoute = AppServersIndexRouteImport.update({
-  id: '/servers/',
-  path: '/servers/',
+const AppPlayersIndexRoute = AppPlayersIndexRouteImport.update({
+  id: '/players/',
+  path: '/players/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppServersServerIdRoute = AppServersServerIdRouteImport.update({
+const AppPlayersSteamIdRoute = AppPlayersSteamIdRouteImport.update({
+  id: '/players/$steamId',
+  path: '/players/$steamId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppServersServerIdRouteRoute = AppServersServerIdRouteRouteImport.update({
   id: '/servers/$serverId',
   path: '/servers/$serverId',
   getParentRoute: () => AppRoute,
@@ -75,30 +110,76 @@ const AppServersNewRoute = AppServersNewRouteImport.update({
   path: '/servers/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppServersServerIdIndexRoute = AppServersServerIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppServersServerIdRouteRoute,
+} as any)
+const AppServersServerIdLogsRoute = AppServersServerIdLogsRouteImport.update({
+  id: '/logs',
+  path: '/logs',
+  getParentRoute: () => AppServersServerIdRouteRoute,
+} as any)
+const AppServersServerIdPlayersRoute =
+  AppServersServerIdPlayersRouteImport.update({
+    id: '/players',
+    path: '/players',
+    getParentRoute: () => AppServersServerIdRouteRoute,
+  } as any)
+const AppServersServerIdSettingsRoute =
+  AppServersServerIdSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AppServersServerIdRouteRoute,
+  } as any)
+const AppServersServerIdTeamRoute = AppServersServerIdTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
+  getParentRoute: () => AppServersServerIdRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/account': typeof AppAccountRoute
+  '/audit': typeof AppAuditRoute
+  '/automation': typeof AppAutomationRoute
+  '/bans': typeof AppBansRoute
   '/members': typeof AppMembersRoute
+  '/settings': typeof AppSettingsRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
   '/oauth/consent': typeof OauthConsentRoute
-  '/servers/$serverId': typeof AppServersServerIdRoute
+  '/servers/$serverId': typeof AppServersServerIdRouteRouteWithChildren
+  '/players/$steamId': typeof AppPlayersSteamIdRoute
   '/servers/new': typeof AppServersNewRoute
-  '/servers/': typeof AppServersIndexRoute
+  '/players/': typeof AppPlayersIndexRoute
+  '/servers/$serverId/logs': typeof AppServersServerIdLogsRoute
+  '/servers/$serverId/players': typeof AppServersServerIdPlayersRoute
+  '/servers/$serverId/settings': typeof AppServersServerIdSettingsRoute
+  '/servers/$serverId/team': typeof AppServersServerIdTeamRoute
+  '/servers/$serverId/': typeof AppServersServerIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/account': typeof AppAccountRoute
+  '/audit': typeof AppAuditRoute
+  '/automation': typeof AppAutomationRoute
+  '/bans': typeof AppBansRoute
   '/members': typeof AppMembersRoute
+  '/settings': typeof AppSettingsRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/': typeof AppIndexRoute
-  '/servers/$serverId': typeof AppServersServerIdRoute
+  '/players/$steamId': typeof AppPlayersSteamIdRoute
   '/servers/new': typeof AppServersNewRoute
-  '/servers': typeof AppServersIndexRoute
+  '/players': typeof AppPlayersIndexRoute
+  '/servers/$serverId/logs': typeof AppServersServerIdLogsRoute
+  '/servers/$serverId/players': typeof AppServersServerIdPlayersRoute
+  '/servers/$serverId/settings': typeof AppServersServerIdSettingsRoute
+  '/servers/$serverId/team': typeof AppServersServerIdTeamRoute
+  '/servers/$serverId': typeof AppServersServerIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -106,13 +187,23 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
   '/_app/account': typeof AppAccountRoute
+  '/_app/audit': typeof AppAuditRoute
+  '/_app/automation': typeof AppAutomationRoute
+  '/_app/bans': typeof AppBansRoute
   '/_app/members': typeof AppMembersRoute
+  '/_app/settings': typeof AppSettingsRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
   '/oauth/consent': typeof OauthConsentRoute
   '/_app/': typeof AppIndexRoute
-  '/_app/servers/$serverId': typeof AppServersServerIdRoute
+  '/_app/servers/$serverId': typeof AppServersServerIdRouteRouteWithChildren
+  '/_app/players/$steamId': typeof AppPlayersSteamIdRoute
   '/_app/servers/new': typeof AppServersNewRoute
-  '/_app/servers/': typeof AppServersIndexRoute
+  '/_app/players/': typeof AppPlayersIndexRoute
+  '/_app/servers/$serverId/logs': typeof AppServersServerIdLogsRoute
+  '/_app/servers/$serverId/players': typeof AppServersServerIdPlayersRoute
+  '/_app/servers/$serverId/settings': typeof AppServersServerIdSettingsRoute
+  '/_app/servers/$serverId/team': typeof AppServersServerIdTeamRoute
+  '/_app/servers/$serverId/': typeof AppServersServerIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -121,37 +212,66 @@ export interface FileRouteTypes {
     | '/login'
     | '/setup'
     | '/account'
+    | '/audit'
+    | '/automation'
+    | '/bans'
     | '/members'
+    | '/settings'
     | '/invite/$invitationId'
     | '/oauth/consent'
     | '/servers/$serverId'
+    | '/players/$steamId'
     | '/servers/new'
-    | '/servers/'
+    | '/players/'
+    | '/servers/$serverId/logs'
+    | '/servers/$serverId/players'
+    | '/servers/$serverId/settings'
+    | '/servers/$serverId/team'
+    | '/servers/$serverId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/login'
     | '/setup'
     | '/account'
+    | '/audit'
+    | '/automation'
+    | '/bans'
     | '/members'
+    | '/settings'
     | '/invite/$invitationId'
     | '/oauth/consent'
     | '/'
-    | '/servers/$serverId'
+    | '/players/$steamId'
     | '/servers/new'
-    | '/servers'
+    | '/players'
+    | '/servers/$serverId/logs'
+    | '/servers/$serverId/players'
+    | '/servers/$serverId/settings'
+    | '/servers/$serverId/team'
+    | '/servers/$serverId'
   id:
     | '__root__'
     | '/_app'
     | '/login'
     | '/setup'
     | '/_app/account'
+    | '/_app/audit'
+    | '/_app/automation'
+    | '/_app/bans'
     | '/_app/members'
+    | '/_app/settings'
     | '/invite/$invitationId'
     | '/oauth/consent'
     | '/_app/'
     | '/_app/servers/$serverId'
+    | '/_app/players/$steamId'
     | '/_app/servers/new'
-    | '/_app/servers/'
+    | '/_app/players/'
+    | '/_app/servers/$serverId/logs'
+    | '/_app/servers/$serverId/players'
+    | '/_app/servers/$serverId/settings'
+    | '/_app/servers/$serverId/team'
+    | '/_app/servers/$serverId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -199,11 +319,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/audit': {
+      id: '/_app/audit'
+      path: '/audit'
+      fullPath: '/audit'
+      preLoaderRoute: typeof AppAuditRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/automation': {
+      id: '/_app/automation'
+      path: '/automation'
+      fullPath: '/automation'
+      preLoaderRoute: typeof AppAutomationRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/bans': {
+      id: '/_app/bans'
+      path: '/bans'
+      fullPath: '/bans'
+      preLoaderRoute: typeof AppBansRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/members': {
       id: '/_app/members'
       path: '/members'
       fullPath: '/members'
       preLoaderRoute: typeof AppMembersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
     '/invite/$invitationId': {
@@ -220,18 +368,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/servers/': {
-      id: '/_app/servers/'
-      path: '/servers'
-      fullPath: '/servers/'
-      preLoaderRoute: typeof AppServersIndexRouteImport
+    '/_app/players/': {
+      id: '/_app/players/'
+      path: '/players'
+      fullPath: '/players/'
+      preLoaderRoute: typeof AppPlayersIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/players/$steamId': {
+      id: '/_app/players/$steamId'
+      path: '/players/$steamId'
+      fullPath: '/players/$steamId'
+      preLoaderRoute: typeof AppPlayersSteamIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/servers/$serverId': {
       id: '/_app/servers/$serverId'
       path: '/servers/$serverId'
       fullPath: '/servers/$serverId'
-      preLoaderRoute: typeof AppServersServerIdRouteImport
+      preLoaderRoute: typeof AppServersServerIdRouteRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/servers/new': {
@@ -241,25 +396,92 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppServersNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/servers/$serverId/': {
+      id: '/_app/servers/$serverId/'
+      path: '/'
+      fullPath: '/servers/$serverId/'
+      preLoaderRoute: typeof AppServersServerIdIndexRouteImport
+      parentRoute: typeof AppServersServerIdRouteRoute
+    }
+    '/_app/servers/$serverId/logs': {
+      id: '/_app/servers/$serverId/logs'
+      path: '/logs'
+      fullPath: '/servers/$serverId/logs'
+      preLoaderRoute: typeof AppServersServerIdLogsRouteImport
+      parentRoute: typeof AppServersServerIdRouteRoute
+    }
+    '/_app/servers/$serverId/players': {
+      id: '/_app/servers/$serverId/players'
+      path: '/players'
+      fullPath: '/servers/$serverId/players'
+      preLoaderRoute: typeof AppServersServerIdPlayersRouteImport
+      parentRoute: typeof AppServersServerIdRouteRoute
+    }
+    '/_app/servers/$serverId/settings': {
+      id: '/_app/servers/$serverId/settings'
+      path: '/settings'
+      fullPath: '/servers/$serverId/settings'
+      preLoaderRoute: typeof AppServersServerIdSettingsRouteImport
+      parentRoute: typeof AppServersServerIdRouteRoute
+    }
+    '/_app/servers/$serverId/team': {
+      id: '/_app/servers/$serverId/team'
+      path: '/team'
+      fullPath: '/servers/$serverId/team'
+      preLoaderRoute: typeof AppServersServerIdTeamRouteImport
+      parentRoute: typeof AppServersServerIdRouteRoute
+    }
   }
 }
 
+interface AppServersServerIdRouteRouteChildren {
+  AppServersServerIdLogsRoute: typeof AppServersServerIdLogsRoute
+  AppServersServerIdPlayersRoute: typeof AppServersServerIdPlayersRoute
+  AppServersServerIdSettingsRoute: typeof AppServersServerIdSettingsRoute
+  AppServersServerIdTeamRoute: typeof AppServersServerIdTeamRoute
+  AppServersServerIdIndexRoute: typeof AppServersServerIdIndexRoute
+}
+
+const AppServersServerIdRouteRouteChildren: AppServersServerIdRouteRouteChildren =
+  {
+    AppServersServerIdLogsRoute: AppServersServerIdLogsRoute,
+    AppServersServerIdPlayersRoute: AppServersServerIdPlayersRoute,
+    AppServersServerIdSettingsRoute: AppServersServerIdSettingsRoute,
+    AppServersServerIdTeamRoute: AppServersServerIdTeamRoute,
+    AppServersServerIdIndexRoute: AppServersServerIdIndexRoute,
+  }
+
+const AppServersServerIdRouteRouteWithChildren =
+  AppServersServerIdRouteRoute._addFileChildren(
+    AppServersServerIdRouteRouteChildren,
+  )
+
 interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
+  AppAuditRoute: typeof AppAuditRoute
+  AppAutomationRoute: typeof AppAutomationRoute
+  AppBansRoute: typeof AppBansRoute
   AppMembersRoute: typeof AppMembersRoute
+  AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
-  AppServersServerIdRoute: typeof AppServersServerIdRoute
+  AppServersServerIdRouteRoute: typeof AppServersServerIdRouteRouteWithChildren
+  AppPlayersSteamIdRoute: typeof AppPlayersSteamIdRoute
   AppServersNewRoute: typeof AppServersNewRoute
-  AppServersIndexRoute: typeof AppServersIndexRoute
+  AppPlayersIndexRoute: typeof AppPlayersIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
+  AppAuditRoute: AppAuditRoute,
+  AppAutomationRoute: AppAutomationRoute,
+  AppBansRoute: AppBansRoute,
   AppMembersRoute: AppMembersRoute,
+  AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
-  AppServersServerIdRoute: AppServersServerIdRoute,
+  AppServersServerIdRouteRoute: AppServersServerIdRouteRouteWithChildren,
+  AppPlayersSteamIdRoute: AppPlayersSteamIdRoute,
   AppServersNewRoute: AppServersNewRoute,
-  AppServersIndexRoute: AppServersIndexRoute,
+  AppPlayersIndexRoute: AppPlayersIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

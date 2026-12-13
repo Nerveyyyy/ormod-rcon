@@ -1,3 +1,4 @@
+import { IconChevronDown } from '@tabler/icons-react'
 import type { ComponentProps, JSX, ReactNode } from 'react'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
@@ -6,42 +7,52 @@ import { useFieldContext } from './form-context'
 interface Props
   extends Omit<
     ComponentProps<'select'>,
-    'id' | 'value' | 'onChange' | 'onBlur'
+    'id' | 'value' | 'onChange' | 'onBlur' | 'children'
   > {
   id: string
   label: ReactNode
-  labelClassName?: string
+  options: { value: string; label: string }[]
 }
 
 export const SelectField = ({
   id,
   label,
+  options,
   className,
-  labelClassName,
-  children,
   ...selectProps
 }: Props): JSX.Element => {
   const field = useFieldContext<string>()
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id} className={labelClassName}>
-        {label}
-      </Label>
-      <select
-        {...selectProps}
-        id={id}
-        className={cn(
-          'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm text-foreground shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
-          className
-        )}
-        value={field.state.value}
-        onBlur={field.handleBlur}
-        onChange={(e) => {
-          field.handleChange(e.target.value)
-        }}
-      >
-        {children}
-      </select>
+      <Label htmlFor={id}>{label}</Label>
+      <div className="relative">
+        <select
+          {...selectProps}
+          id={id}
+          value={field.state.value}
+          onBlur={field.handleBlur}
+          onChange={(event) => {
+            field.handleChange(event.target.value)
+          }}
+          className={cn(
+            'h-[38px] w-full appearance-none rounded-lg border border-line-2 bg-side pr-9 pl-3 text-[14.5px] text-fg transition-[border-color,box-shadow] duration-150 focus-visible:border-accent focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_20%,transparent)] focus-visible:outline-none',
+            className
+          )}
+        >
+          {options.map((option) => {
+            return (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            )
+          })}
+        </select>
+        <IconChevronDown
+          size={16}
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-dim"
+        />
+      </div>
     </div>
   )
 }

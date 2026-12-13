@@ -6,7 +6,7 @@ import { useAppForm } from '@/components/form/use-app-form'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
 import { useCan } from '@/features/auth/permissions'
-import { serverOptionsQueryOptions } from '@/features/servers/queries'
+import { allServersQueryOptions } from '@/features/servers/queries'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
 import { copyInviteUrl, inviteUrl } from './invite-link'
@@ -27,17 +27,25 @@ const toServerRole = (value: string): ServerRole | undefined => {
 }
 
 const SERVER_ROLE_OPTIONS = SERVER_ROLES.map((role) => {
-  return (
-    <option key={role} value={role}>
-      {SERVER_ROLE_LABELS[role]()}
-    </option>
-  )
+  return { value: role, label: SERVER_ROLE_LABELS[role]() }
 })
+
+const ACCESS_OPTIONS = [
+  { value: 'none', label: m.members_access_none() },
+  { value: 'all', label: m.members_access_all() },
+  { value: 'choose', label: m.members_access_choose() },
+]
 
 export const InviteForm = (): JSX.Element => {
   const invite = useInviteMember()
   const canGrantAdmin = useCan({ community: ['update'] })
-  const servers = useQuery(serverOptionsQueryOptions)
+  const roleOptions = canGrantAdmin
+    ? [
+        { value: 'member', label: m.members_role_member() },
+        { value: 'admin', label: m.members_role_admin() },
+      ]
+    : [{ value: 'member', label: m.members_role_member() }]
+  const servers = useQuery(allServersQueryOptions)
   const [createdId, setCreatedId] = useState<string>()
 
   const form = useAppForm({
@@ -77,14 +85,12 @@ export const InviteForm = (): JSX.Element => {
   })
 
   return (
-    <section className="max-w-xl space-y-4 rounded-md border border-border bg-card p-5">
+    <section className="max-w-xl space-y-4 rounded-md border border-line bg-side p-5">
       <header className="space-y-1">
-        <h2 className="text-base font-semibold text-foreground">
+        <h2 className="text-base font-semibold text-fg">
           {m.members_invite_title()}
         </h2>
-        <p className="text-sm text-muted-foreground">
-          {m.members_invite_description()}
-        </p>
+        <p className="text-sm text-muted">{m.members_invite_description()}</p>
       </header>
 
       {invite.error && <FormError>{errorMessage(invite.error)}</FormError>}
@@ -99,7 +105,6 @@ export const InviteForm = (): JSX.Element => {
                     id="invite-email"
                     label={m.common_email()}
                     className="flex-1"
-                    labelClassName="text-sm font-normal text-muted-foreground"
                     type="email"
                     autoComplete="off"
                     required
@@ -113,13 +118,8 @@ export const InviteForm = (): JSX.Element => {
                   <field.SelectField
                     id="invite-role"
                     label={m.members_invite_role()}
-                    labelClassName="text-sm font-normal text-muted-foreground"
-                  >
-                    <option value="member">{m.members_role_member()}</option>
-                    {canGrantAdmin && (
-                      <option value="admin">{m.members_role_admin()}</option>
-                    )}
-                  </field.SelectField>
+                    options={roleOptions}
+                  />
                 )
               }}
             </form.AppField>
@@ -130,12 +130,8 @@ export const InviteForm = (): JSX.Element => {
                 <field.SelectField
                   id="invite-access"
                   label={m.members_invite_access()}
-                  labelClassName="text-sm font-normal text-muted-foreground"
-                >
-                  <option value="none">{m.members_access_none()}</option>
-                  <option value="all">{m.members_access_all()}</option>
-                  <option value="choose">{m.members_access_choose()}</option>
-                </field.SelectField>
+                  options={ACCESS_OPTIONS}
+                />
               )
             }}
           </form.AppField>
@@ -153,20 +149,18 @@ export const InviteForm = (): JSX.Element => {
                         <field.SelectField
                           id="invite-all-role"
                           label={m.members_access_role()}
-                          labelClassName="text-sm font-normal text-muted-foreground"
-                        >
-                          {SERVER_ROLE_OPTIONS}
-                        </field.SelectField>
+                          options={SERVER_ROLE_OPTIONS}
+                        />
                       )
                     }}
                   </form.AppField>
                 )
               }
               if (access !== 'choose') return null
-              const items = servers.data?.items ?? []
+              const items = servers.data ?? []
               if (items.length === 0) {
                 return (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-sm text-muted">
                     {m.members_access_empty()}
                   </p>
                 )
@@ -184,13 +178,11 @@ export const InviteForm = (): JSX.Element => {
                             <field.SelectField
                               id={`invite-server-${server.id}`}
                               label={server.name}
-                              labelClassName="text-sm font-normal text-muted-foreground"
-                            >
-                              <option value="">
-                                {m.members_server_role_none()}
-                              </option>
-                              {SERVER_ROLE_OPTIONS}
-                            </field.SelectField>
+                              options={[
+                                { value: '', label: m.members_server_role_none() },
+                                ...SERVER_ROLE_OPTIONS,
+                              ]}
+                            />
                           )
                         }}
                       </form.AppField>
@@ -210,15 +202,13 @@ export const InviteForm = (): JSX.Element => {
 
       {createdId && (
         <div className="space-y-1">
-          <div className="text-xs text-muted-foreground">
-            {m.members_invite_link()}
-          </div>
+          <div className="text-xs text-muted">{m.members_invite_link()}</div>
           <div className="flex items-center gap-2">
-            <code className="block min-w-0 flex-1 font-mono text-sm break-all text-foreground select-all">
+            <code className="block min-w-0 flex-1 font-mono text-sm break-all text-fg select-all">
               {inviteUrl(createdId)}
             </code>
             <Button
-              variant="outline"
+              variant="subtle"
               onClick={() => {
                 void copyInviteUrl(createdId)
               }}

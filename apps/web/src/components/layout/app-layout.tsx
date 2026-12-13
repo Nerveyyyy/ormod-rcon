@@ -1,11 +1,40 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate, useParams, useRouterState } from '@tanstack/react-router'
 import type { JSX, ReactNode } from 'react'
 import { toast } from 'sonner'
 import { DashboardShell } from '@/components/layout/dashboard-shell'
+import type { SidebarServer } from '@/components/layout/sidebar'
+import { NAV, SERVER_NAV, Sidebar } from '@/components/layout/sidebar'
+import { StateDot } from '@/components/ui/state-dot'
+import { useCan } from '@/features/auth/permissions'
 import { useSignOut } from '@/features/auth/queries'
 import { endSession } from '@/features/auth/session'
+import { communityQueryOptions } from '@/features/community/queries'
+import { STATE_LABEL, STATE_TONE } from '@/features/servers/connection-state'
+import {
+  allServersQueryOptions,
+  onlinePlayersQueryOptions,
+} from '@/features/servers/queries'
+import { useServerStatuses } from '@/features/servers/use-server-stream'
 import { errorMessage } from '@/lib/errors'
+import { m } from '@/paraglide/messages.js'
+
+const PAGES = new Map<string, () => string>([
+  ...NAV.map((item) => {
+    return [item.to, item.label] as const
+  }),
+  ...SERVER_NAV.map((item) => {
+    return [item.to, item.label] as const
+  }),
+  ['/account', m.common_account],
+  ['/servers/new', m.servers_new_title],
+  ['/players/$steamId', m.nav_players],
+])
+
+const pageLabel = (fullPath = '/'): string | undefined => {
+  const path = fullPath.length > 1 ? fullPath.replace(/\/$/, '') : fullPath
+  return PAGES.get(path)?.()
+}
 
 interface Props {
   children: ReactNode
@@ -15,20 +44,90 @@ export const AppLayout = ({ children }: Props): JSX.Element => {
   const signOut = useSignOut()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  useServerStatuses()
+
+  const { data: community } = useQuery(communityQueryOptions)
+  const { data: servers = [] } = useQuery(allServersQueryOptions)
+  const online = useQueries({
+    queries: servers.map((server) => {
+      return {
+        ...onlinePlayersQueryOptions(server.id),
+        enabled: server.status.state === 'online',
+      }
+    }),
+  })
+  const canAddServer = useCan({ server: ['create'] })
+  const { serverId } = useParams({ strict: false })
+  const fullPath = useRouterState({
+    select: (state) => {
+      return state.matches.at(-1)?.fullPath
+    },
+  })
+
+  const sidebarServers = servers.map((server, index): SidebarServer => {
+    const state = server.status.state
+    return {
+      id: server.id,
+      name: server.name,
+      tone: STATE_TONE[state],
+      stateLabel: STATE_LABEL[state](),
+      online: state === 'online' ? online[index]?.data?.length : undefined,
+    }
+  })
+  const current = sidebarServers.find((server) => {
+    return server.id === serverId
+  })
+  const page = pageLabel(fullPath)
 
   return (
     <DashboardShell
-      signingOut={signOut.isPending}
-      onSignOut={() => {
-        signOut.mutate(undefined, {
-          onSuccess: () => {
-            void endSession(navigate, queryClient)
-          },
-          onError: (error) => {
-            toast.error(errorMessage(error))
-          },
-        })
-      }}
+      scope={
+        <>
+          {current ? (
+            <>
+              <StateDot
+                tone={current.tone}
+                label={current.stateLabel}
+                hideLabel
+              />
+              <span className="truncate font-medium text-fg">
+                {current.name}
+              </span>
+            </>
+          ) : (
+            <span className="truncate font-medium text-fg">
+              {community?.name ?? m.common_brand()}
+            </span>
+          )}
+          {page && (
+            <>
+              <span aria-hidden="true" className="text-dim">
+                /
+              </span>
+              <span className="truncate text-muted">{page}</span>
+            </>
+          )}
+        </>
+      }
+      sidebar={
+        <Sidebar
+          community={community}
+          servers={sidebarServers}
+          currentServerId={current?.id}
+          canAddServer={canAddServer}
+          signingOut={signOut.isPending}
+          onSignOut={() => {
+            signOut.mutate(undefined, {
+              onSuccess: () => {
+                void endSession(navigate, queryClient)
+              },
+              onError: (error) => {
+                toast.error(errorMessage(error))
+              },
+            })
+          }}
+        />
+      }
     >
       {children}
     </DashboardShell>

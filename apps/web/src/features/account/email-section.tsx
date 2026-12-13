@@ -32,18 +32,16 @@ export const EmailSection = (): JSX.Element => {
   const unchanged = newEmail === '' || newEmail === me?.email.toLowerCase()
 
   return (
-    <section className="max-w-xl space-y-4 rounded-md border border-border bg-card p-5">
+    <section className="max-w-xl space-y-4 rounded-md border border-line bg-side p-5">
       <header className="space-y-1">
-        <h2 className="text-base font-semibold text-foreground">
+        <h2 className="text-base font-semibold text-fg">
           {m.account_email_title()}
         </h2>
-        <p className="text-sm text-muted-foreground">
-          {m.account_email_description()}
-        </p>
+        <p className="text-sm text-muted">{m.account_email_description()}</p>
       </header>
 
       {me && (
-        <p className="text-sm text-foreground">
+        <p className="text-sm text-fg">
           {m.account_email_current({ email: me.email })}
         </p>
       )}

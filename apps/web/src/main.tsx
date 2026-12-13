@@ -12,9 +12,10 @@ import { Pending } from '@/components/layout/pending'
 import { createSessionLostHandler } from '@/features/auth/session'
 import { shouldRetry } from '@/lib/query-retry'
 import { routeTree } from './routeTree.gen'
-import '@fontsource-variable/inter'
-import '@fontsource-variable/jetbrains-mono'
-import '@fontsource-variable/big-shoulders-display'
+import '@fontsource/fira-sans/400.css'
+import '@fontsource/fira-sans/500.css'
+import '@fontsource/fira-sans/600.css'
+import '@fontsource/saira-extra-condensed/700.css'
 import './styles/globals.css'
 
 const queryClient: QueryClient = new QueryClient({
@@ -67,7 +68,17 @@ createRoot(container).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
-      <Toaster position="top-center" richColors theme="dark" />
+      <Toaster
+        position="bottom-center"
+        theme="dark"
+        toastOptions={{
+          classNames: {
+            toast:
+              'bg-toast! border-line-2! text-fg! rounded-lg! text-sm! font-sans! shadow-[var(--float-shadow)]!',
+            error: 'text-bad!',
+          },
+        }}
+      />
     </QueryClientProvider>
   </StrictMode>
 )

@@ -8,10 +8,7 @@ export const Label = ({
   return (
     // biome-ignore lint/a11y/noLabelWithoutControl: association comes from the caller's htmlFor
     <label
-      className={cn(
-        'text-xs leading-[1.5] font-semibold text-foreground',
-        className
-      )}
+      className={cn('text-sm leading-normal font-medium text-fg', className)}
       {...props}
     />
   )

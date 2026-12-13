@@ -24,9 +24,9 @@ export const PendingInvitations = (): JSX.Element => {
   const error = cancel.error ?? invitations.error
 
   return (
-    <section className="max-w-xl space-y-4 rounded-md border border-border bg-card p-5">
+    <section className="max-w-xl space-y-4 rounded-md border border-line bg-side p-5">
       <header className="space-y-1">
-        <h2 className="text-base font-semibold text-foreground">
+        <h2 className="text-base font-semibold text-fg">
           {m.members_pending_title()}
         </h2>
       </header>
@@ -34,22 +34,20 @@ export const PendingInvitations = (): JSX.Element => {
       {error && <FormError>{errorMessage(error)}</FormError>}
 
       {invitations.data?.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          {m.members_pending_empty()}
-        </p>
+        <p className="text-sm text-muted">{m.members_pending_empty()}</p>
       )}
 
       {invitations.data && invitations.data.length > 0 && (
-        <ul className="divide-y divide-border border-y border-border">
+        <ul className="divide-y divide-line border-y border-line">
           {invitations.data.map((invitation) => {
             return (
               <li key={invitation.id} className="flex items-center gap-3 py-2">
-                <IconMail size={16} className="text-muted-foreground" />
+                <IconMail size={16} className="text-muted" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm text-foreground">
+                  <div className="truncate text-sm text-fg">
                     {invitation.email}
                   </div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-xs text-muted">
                     {(ROLE_LABELS[invitation.role] ?? m.members_role_member)()}
                     {' · '}
                     {m.members_pending_expires({
@@ -58,7 +56,7 @@ export const PendingInvitations = (): JSX.Element => {
                   </div>
                 </div>
                 <Button
-                  variant="ghost"
+                  variant="plain"
                   size="sm"
                   onClick={() => {
                     void copyInviteUrl(invitation.id)
@@ -69,7 +67,7 @@ export const PendingInvitations = (): JSX.Element => {
                 {confirmingId === invitation.id ? (
                   <div className="flex gap-1">
                     <Button
-                      variant="outline"
+                      variant="subtle"
                       size="sm"
                       autoFocus
                       disabled={cancel.isPending}
@@ -90,7 +88,7 @@ export const PendingInvitations = (): JSX.Element => {
                       {m.members_cancel_confirm()}
                     </Button>
                     <Button
-                      variant="ghost"
+                      variant="plain"
                       size="sm"
                       disabled={cancel.isPending}
                       onClick={() => {
@@ -102,7 +100,7 @@ export const PendingInvitations = (): JSX.Element => {
                   </div>
                 ) : (
                   <Button
-                    variant="ghost"
+                    variant="plain"
                     size="sm"
                     disabled={cancel.isPending}
                     onClick={() => {

@@ -1,0 +1,54 @@
+import { getLocale } from '@/paraglide/runtime.js'
+
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
+
+const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ['year', 365 * DAY],
+  ['day', DAY],
+  ['hour', HOUR],
+  ['minute', MINUTE],
+]
+
+// "65d ago", "4h ago", "now"
+export const timeAgo = (iso: string, now = Date.now()): string => {
+  const rtf = new Intl.RelativeTimeFormat(getLocale(), {
+    style: 'narrow',
+    numeric: 'auto',
+  })
+  const diff = new Date(iso).getTime() - now
+  for (const [unit, ms] of UNITS) {
+    if (Math.abs(diff) >= ms) return rtf.format(Math.trunc(diff / ms), unit)
+  }
+  return rtf.format(0, 'second')
+}
+
+// "Oct 7, 03:26"
+export const dateTime = (iso: string): string => {
+  return new Intl.DateTimeFormat(getLocale(), {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(iso))
+}
+
+// "4h 48m", "12m", "3d 2h"
+export const duration = (ms: number): string => {
+  const total = Math.max(0, Math.floor(ms / MINUTE))
+  const days = Math.floor(total / 1440)
+  const hours = Math.floor((total % 1440) / 60)
+  const minutes = total % 60
+  const unit = (value: number, name: 'day' | 'hour' | 'minute'): string => {
+    return new Intl.NumberFormat(getLocale(), {
+      style: 'unit',
+      unit: name,
+      unitDisplay: 'narrow',
+    }).format(value)
+  }
+  if (days > 0) return `${unit(days, 'day')} ${unit(hours, 'hour')}`
+  if (hours > 0) return `${unit(hours, 'hour')} ${unit(minutes, 'minute')}`
+  return unit(minutes, 'minute')
+}

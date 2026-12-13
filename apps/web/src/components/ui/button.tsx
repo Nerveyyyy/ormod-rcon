@@ -5,30 +5,35 @@ import type { ComponentProps, JSX } from 'react'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium transition-[color,background-color,border-color,translate] duration-150 ease-out active:translate-y-px disabled:pointer-events-none [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/90',
-        outline:
-          'border border-border bg-transparent hover:bg-accent hover:text-accent-foreground',
-        ghost: 'hover:bg-accent hover:text-accent-foreground',
-        glow: 'rounded-[5px] border border-primary bg-primary font-bold tracking-[0.3px] text-primary-foreground shadow-[0_8px_24px_color-mix(in_srgb,var(--orange)_25%,transparent)] hover:border-primary-bright hover:bg-primary-bright',
+        ghost:
+          'border border-fg/30 bg-shade/30 text-fg hover:border-fg/60 disabled:border-line disabled:text-dim',
+        light:
+          'bg-fg font-semibold text-accent-ink hover:bg-title disabled:bg-t2/40 disabled:text-ground',
+        danger:
+          'bg-bad font-semibold text-accent-ink hover:bg-bad/90 disabled:bg-t2/40 disabled:text-ground',
+        plain:
+          'text-muted hover:bg-fg/5 hover:text-fg disabled:text-dim aria-expanded:bg-fg/5 aria-expanded:text-fg',
+        // the sign-in screens keep their own buttons
+        glow: 'rounded-[5px] border border-accent bg-accent font-semibold tracking-[0.3px] text-accent-ink shadow-[0_8px_24px_color-mix(in_srgb,var(--accent)_25%,transparent)] hover:border-accent-bright hover:bg-accent-bright disabled:opacity-50',
         subtle:
-          'rounded-[5px] border border-white/12 bg-transparent font-semibold text-foreground hover:border-primary hover:text-bright focus-visible:border-primary',
+          'rounded-[5px] border border-fg/12 bg-transparent font-semibold text-fg hover:border-accent hover:text-title focus-visible:border-accent disabled:opacity-50',
         muted:
-          'rounded-[5px] text-foreground/45 hover:bg-primary/10 hover:text-primary focus-visible:bg-primary/10 focus-visible:text-primary focus-visible:ring-0',
+          'rounded-[5px] text-fg/45 hover:bg-accent/10 hover:text-accent focus-visible:bg-accent/10 focus-visible:text-accent',
       },
       size: {
-        default: 'h-9 px-4 py-2',
-        sm: 'h-8 rounded-md px-3 text-xs',
-        md: 'h-10 px-[22px] text-[13px]',
-        lg: 'h-11 px-[22px] text-[13px]',
-        icon: 'size-8 [&_svg]:size-[18px]',
+        default: 'h-10 px-4 text-[14.5px] [&_svg]:size-[18px]',
+        sm: 'h-[34px] px-3 text-sm [&_svg]:size-4',
+        md: 'h-10 px-[22px] text-sm',
+        lg: 'h-11 px-[22px] text-sm',
+        icon: 'size-[30px] rounded-md [&_svg]:size-[18px]',
       },
     },
     defaultVariants: {
-      variant: 'default',
+      variant: 'ghost',
       size: 'default',
     },
   }

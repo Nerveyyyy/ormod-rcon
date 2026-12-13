@@ -97,9 +97,7 @@ const SetupStep = ({
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-foreground">
-        {m.account_twofactor_setup_intro()}
-      </p>
+      <p className="text-sm text-fg">{m.account_twofactor_setup_intro()}</p>
       <img
         src={qr}
         alt={m.account_twofactor_qr_alt()}
@@ -109,10 +107,10 @@ const SetupStep = ({
       />
       {secret && (
         <div className="space-y-1">
-          <div className="text-xs text-muted-foreground">
+          <div className="text-xs text-muted">
             {m.account_twofactor_key_label()}
           </div>
-          <code className="block font-mono text-sm break-all text-foreground select-all">
+          <code className="block font-mono text-sm break-all text-fg select-all">
             {secret}
           </code>
         </div>
@@ -152,17 +150,17 @@ interface BackupCodesProps {
 const BackupCodes = ({ codes, onDone }: BackupCodesProps): JSX.Element => {
   return (
     <div className="space-y-3">
-      <p className="text-sm text-foreground">
+      <p className="text-sm text-fg">
         {m.account_twofactor_backup_description()}
       </p>
-      <ul className="grid grid-cols-2 gap-1 font-mono text-sm text-foreground">
+      <ul className="grid grid-cols-2 gap-1 font-mono text-sm text-fg">
         {codes.map((code) => {
           return <li key={code}>{code}</li>
         })}
       </ul>
       <div className="flex gap-2">
         <Button
-          variant="outline"
+          variant="ghost"
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(codes.join('\n'))
@@ -226,7 +224,7 @@ export const TwoFactorSection = (): JSX.Element => {
     if (me.twoFactorEnabled) {
       return (
         <div className="space-y-3">
-          <p className="text-sm text-foreground">{m.account_twofactor_on()}</p>
+          <p className="text-sm text-fg">{m.account_twofactor_on()}</p>
           <PasswordForm
             id="twofactor-disable-password"
             label={m.common_password()}
@@ -279,12 +277,12 @@ export const TwoFactorSection = (): JSX.Element => {
   }
 
   return (
-    <section className="max-w-xl space-y-4 rounded-md border border-border bg-card p-5">
+    <section className="max-w-xl space-y-4 rounded-md border border-line bg-side p-5">
       <header className="space-y-1">
-        <h2 className="text-base font-semibold text-foreground">
+        <h2 className="text-base font-semibold text-fg">
           {m.account_twofactor_title()}
         </h2>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-muted">
           {m.account_twofactor_description()}
         </p>
       </header>

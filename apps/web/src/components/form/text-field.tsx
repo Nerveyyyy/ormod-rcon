@@ -46,12 +46,12 @@ export const TextField = ({
   const messages = (
     <>
       {message && (
-        <p id={`${id}-error`} className="text-xs text-destructive">
+        <p id={`${id}-error`} className="text-xs text-bad">
           {message}
         </p>
       )}
       {showHint && (
-        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+        <p id={`${id}-hint`} className="text-xs text-muted">
           {hint}
         </p>
       )}
@@ -82,7 +82,7 @@ export const TextField = ({
             {label}
           </label>
           <span
-            className="pointer-events-none absolute left-3 inline-flex text-foreground/40 transition-colors group-focus-within:text-primary"
+            className="pointer-events-none absolute left-3 inline-flex text-fg/40 transition-colors group-focus-within:text-accent"
             aria-hidden="true"
           >
             {icon}

@@ -18,6 +18,10 @@ vi.mock('@/lib/auth-client', async () => {
   return mockAuthClient({ getSession, signOut: vi.fn() })
 })
 
+vi.mock('@/features/servers/use-server-stream', () => {
+  return { useServerStatuses: vi.fn() }
+})
+
 import { NotFound } from '@/components/layout/not-found'
 import { Route as RootRoute } from '@/routes/__root'
 
@@ -65,7 +69,7 @@ describe('NotFound', () => {
 
     expect(await screen.findByText(TITLE)).toBeTruthy()
     expect(
-      screen.getAllByRole('link', { name: 'Servers' }).length
+      screen.getAllByRole('link', { name: 'Bans' }).length
     ).toBeGreaterThan(0)
   })
 
@@ -73,7 +77,7 @@ describe('NotFound', () => {
     renderAt('/nope', { id: 'u1', mustChangePassword: true })
 
     expect(await screen.findByText(TITLE)).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'Servers' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Bans' })).toBeNull()
   })
 
   it('is set on the real root route', () => {

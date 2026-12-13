@@ -17,14 +17,14 @@ export const NotFound = (): JSX.Element => {
   if (session.data && !session.data.user.mustChangePassword) {
     return (
       <AppLayout>
-        <div className="space-y-4">
+        <div className="space-y-4 px-5 py-10 nav:px-10">
           <div className="space-y-2">
-            <h1 className="text-2xl font-semibold text-foreground">
+            <h1 className="text-2xl font-semibold text-fg">
               {m.notfound_title()}
             </h1>
-            <p className="text-muted-foreground">{m.notfound_subtitle()}</p>
+            <p className="text-muted">{m.notfound_subtitle()}</p>
           </div>
-          <Button asChild variant="subtle" size="md">
+          <Button asChild>
             <Link to="/">{m.notfound_home()}</Link>
           </Button>
         </div>

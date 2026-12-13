@@ -44,35 +44,31 @@ export const PasskeySection = (): JSX.Element => {
   const error = addPasskey.error ?? deletePasskey.error ?? passkeys.error
 
   return (
-    <section className="max-w-xl space-y-4 rounded-md border border-border bg-card p-5">
+    <section className="max-w-xl space-y-4 rounded-md border border-line bg-side p-5">
       <header className="space-y-1">
-        <h2 className="text-base font-semibold text-foreground">
+        <h2 className="text-base font-semibold text-fg">
           {m.account_passkeys_title()}
         </h2>
-        <p className="text-sm text-muted-foreground">
-          {m.account_passkeys_description()}
-        </p>
+        <p className="text-sm text-muted">{m.account_passkeys_description()}</p>
       </header>
 
       {error && <FormError>{errorMessage(error)}</FormError>}
 
       {passkeys.data?.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          {m.account_passkeys_empty()}
-        </p>
+        <p className="text-sm text-muted">{m.account_passkeys_empty()}</p>
       )}
 
       {passkeys.data && passkeys.data.length > 0 && (
-        <ul className="divide-y divide-border border-y border-border">
+        <ul className="divide-y divide-line border-y border-line">
           {passkeys.data.map((passkey) => {
             return (
               <li key={passkey.id} className="flex items-center gap-3 py-2">
-                <IconKey size={16} className="text-muted-foreground" />
+                <IconKey size={16} className="text-muted" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm text-foreground">
+                  <div className="text-sm text-fg">
                     {passkey.name || m.account_passkeys_unnamed()}
                   </div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-xs text-muted">
                     {m.account_passkeys_created({
                       date: new Date(passkey.createdAt).toLocaleDateString(),
                     })}
@@ -81,7 +77,7 @@ export const PasskeySection = (): JSX.Element => {
                 {confirmingId === passkey.id ? (
                   <div className="flex gap-1">
                     <Button
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
                       autoFocus
                       disabled={deletePasskey.isPending}
@@ -103,7 +99,7 @@ export const PasskeySection = (): JSX.Element => {
                       {m.account_passkeys_remove_confirm()}
                     </Button>
                     <Button
-                      variant="ghost"
+                      variant="plain"
                       size="sm"
                       disabled={deletePasskey.isPending}
                       onClick={() => {
@@ -115,7 +111,7 @@ export const PasskeySection = (): JSX.Element => {
                   </div>
                 ) : (
                   <Button
-                    variant="ghost"
+                    variant="plain"
                     size="sm"
                     disabled={deletePasskey.isPending}
                     onClick={() => {
@@ -140,7 +136,7 @@ export const PasskeySection = (): JSX.Element => {
                   id="passkey-name"
                   label={m.common_name()}
                   className="flex-1"
-                  labelClassName="text-sm font-normal text-muted-foreground"
+                  labelClassName="text-sm font-normal text-muted"
                   maxLength={64}
                   placeholder={m.account_passkeys_name_placeholder()}
                 />

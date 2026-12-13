@@ -148,7 +148,7 @@ export const ServerForm = ({
               <field.CheckboxField
                 id="server-secure"
                 label={m.servers_field_secure()}
-                className="size-4 accent-primary"
+                className="size-4"
                 disabled={readOnly}
               />
             )

@@ -125,14 +125,12 @@ export const ChangePasswordForm = ({
   if (auth) return fields
 
   return (
-    <section className="max-w-xl space-y-4 rounded-md border border-border bg-card p-5">
+    <section className="max-w-xl space-y-4 rounded-md border border-line bg-side p-5">
       <header className="space-y-1">
-        <h2 className="text-base font-semibold text-foreground">
+        <h2 className="text-base font-semibold text-fg">
           {m.account_password_title()}
         </h2>
-        <p className="text-sm text-muted-foreground">
-          {m.account_password_description()}
-        </p>
+        <p className="text-sm text-muted">{m.account_password_description()}</p>
       </header>
 
       {errors}

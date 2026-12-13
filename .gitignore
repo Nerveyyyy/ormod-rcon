@@ -33,3 +33,6 @@ compose.override.yaml
 apps/web/src/paraglide/
 apps/web/project.inlang/cache/
 *.dump
+
+# TanStack router plugin temp files
+.tanstack/

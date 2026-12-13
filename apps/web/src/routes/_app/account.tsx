@@ -1,23 +1,28 @@
 import { createFileRoute } from '@tanstack/react-router'
 import type { JSX } from 'react'
+import { TitleStrip } from '@/components/ui/title-strip'
 import { EmailSection } from '@/features/account/email-section'
 import { PasskeySection } from '@/features/account/passkey-section'
 import { TwoFactorSection } from '@/features/account/two-factor-section'
 import { ChangePasswordForm } from '@/features/auth/change-password-form'
+import { CommunityCrumb } from '@/features/servers/crumbs'
 import { pageTitle } from '@/lib/page-title'
 import { m } from '@/paraglide/messages.js'
 
 const AccountPage = (): JSX.Element => {
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold text-foreground">
-        {m.common_account()}
-      </h1>
-      <EmailSection />
-      <ChangePasswordForm variant="account" />
-      <PasskeySection />
-      <TwoFactorSection />
-    </div>
+    <>
+      <TitleStrip
+        title={m.common_account()}
+        crumbs={[<CommunityCrumb key="community" />, m.common_account()]}
+      />
+      <div className="space-y-6 px-5 pt-6 pb-12 nav:px-10">
+        <EmailSection />
+        <ChangePasswordForm variant="account" />
+        <PasskeySection />
+        <TwoFactorSection />
+      </div>
+    </>
   )
 }
 

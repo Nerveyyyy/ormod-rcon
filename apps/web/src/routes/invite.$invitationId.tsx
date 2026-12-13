@@ -56,7 +56,7 @@ const InvitePage = (): JSX.Element => {
         }
         subtitle={notFound ? m.invite_invalid_subtitle() : undefined}
       >
-        <Link to="/login" className="text-sm text-primary hover:underline">
+        <Link to="/login" className="text-sm text-accent hover:underline">
           {m.invite_back()}
         </Link>
       </AuthForegroundCard>

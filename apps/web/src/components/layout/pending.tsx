@@ -5,7 +5,7 @@ export const Pending = (): JSX.Element => {
   return (
     <div
       role="status"
-      className="flex min-h-screen items-center justify-center text-sm text-muted-foreground"
+      className="flex min-h-screen items-center justify-center text-sm text-muted"
     >
       {m.common_loading()}
     </div>
