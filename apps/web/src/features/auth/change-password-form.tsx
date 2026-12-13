@@ -1,117 +1,142 @@
-import { useForm } from '@tanstack/react-form'
 import type { JSX } from 'react'
 import { useState } from 'react'
+import { toast } from 'sonner'
+import { useAppForm } from '@/components/form/use-app-form'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
 import { useChangePassword } from './queries'
 
 interface Props {
-  onComplete: () => void
+  // auth is the forced change on the sign-in card, account the settings card
+  variant: 'auth' | 'account'
+  onComplete?: () => void
 }
 
-export const ChangePasswordForm = ({ onComplete }: Props): JSX.Element => {
+export const ChangePasswordForm = ({
+  variant,
+  onComplete,
+}: Props): JSX.Element => {
+  const auth = variant === 'auth'
   const changePassword = useChangePassword()
   const [unchanged, setUnchanged] = useState(false)
 
-  const form = useForm({
+  const form = useAppForm({
     defaultValues: {
       currentPassword: '',
       newPassword: '',
     },
-    onSubmit: ({ value }): void => {
+    onSubmit: ({ value, formApi }): void => {
       setUnchanged(value.newPassword === value.currentPassword)
       if (value.newPassword === value.currentPassword) return
       changePassword.mutate(value, {
         onSuccess: (): void => {
-          onComplete()
+          if (auth) {
+            onComplete?.()
+            return
+          }
+          formApi.reset()
+          toast.success(m.auth_changepassword_success())
         },
       })
     },
   })
 
-  return (
-    <form
-      className="auth-form auth-form--stacked"
-      onSubmit={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        void form.handleSubmit()
-      }}
-    >
+  const errors = (
+    <>
       {unchanged && (
-        <FormError className="mb-3">{m.error_password_unchanged()}</FormError>
+        <FormError className={auth ? 'mb-3' : undefined}>
+          {m.error_password_unchanged()}
+        </FormError>
       )}
       {changePassword.error && (
-        <FormError className="mb-3">
+        <FormError className={auth ? 'mb-3' : undefined}>
           {errorMessage(changePassword.error)}
         </FormError>
       )}
+    </>
+  )
 
-      <form.Field name="currentPassword">
-        {(field) => {
-          return (
-            <div className="auth-form-group">
-              <Label htmlFor="current-password">
-                {m.auth_changepassword_current_label()}
-              </Label>
-              <Input
-                variant="filled"
+  const fieldVariant = auth ? 'auth' : 'dashboard'
+
+  const fields = (
+    <form.AppForm>
+      <form.Form
+        className={auth ? 'auth-form auth-form--stacked' : 'space-y-3'}
+      >
+        {auth && errors}
+
+        <form.AppField name="currentPassword">
+          {(field) => {
+            return (
+              <field.TextField
+                variant={fieldVariant}
                 id="current-password"
-                autoFocus
+                label={m.auth_changepassword_current_label()}
+                autoFocus={auth}
                 type="password"
                 autoComplete="current-password"
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                }}
+                required
               />
-            </div>
-          )
-        }}
-      </form.Field>
+            )
+          }}
+        </form.AppField>
 
-      <form.Field name="newPassword">
-        {(field) => {
-          return (
-            <div className="auth-form-group">
-              <Label htmlFor="new-password">
-                {m.auth_changepassword_new_label()}
-              </Label>
-              <Input
-                variant="filled"
+        <form.AppField
+          name="newPassword"
+          listeners={{
+            onChange: (): void => {
+              setUnchanged(false)
+            },
+          }}
+        >
+          {(field) => {
+            return (
+              <field.TextField
+                variant={fieldVariant}
                 id="new-password"
+                label={m.auth_changepassword_new_label()}
                 type="password"
                 autoComplete="new-password"
                 required
                 minLength={8}
                 maxLength={128}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                }}
               />
-            </div>
-          )
-        }}
-      </form.Field>
+            )
+          }}
+        </form.AppField>
 
-      <Button
-        type="submit"
-        variant="glow"
-        size="lg"
-        className="mt-1 w-full"
-        disabled={changePassword.isPending}
-      >
-        {changePassword.isPending
-          ? m.auth_changepassword_submitting()
-          : m.auth_changepassword_submit()}
-      </Button>
-    </form>
+        <Button
+          type="submit"
+          variant={auth ? 'glow' : undefined}
+          size={auth ? 'lg' : undefined}
+          className={auth ? 'mt-1 w-full' : undefined}
+          disabled={changePassword.isPending}
+        >
+          {changePassword.isPending
+            ? m.auth_changepassword_submitting()
+            : m.auth_changepassword_submit()}
+        </Button>
+      </form.Form>
+    </form.AppForm>
+  )
+
+  if (auth) return fields
+
+  return (
+    <section className="max-w-xl space-y-4 rounded-md border border-border bg-card p-5">
+      <header className="space-y-1">
+        <h2 className="text-base font-semibold text-foreground">
+          {m.account_password_title()}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {m.account_password_description()}
+        </p>
+      </header>
+
+      {errors}
+      {fields}
+    </section>
   )
 }

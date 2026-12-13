@@ -36,7 +36,7 @@ const NAV: NavItem[] = [
   },
 ]
 
-interface DashboardShellProps {
+interface Props {
   onSignOut: () => void
   signingOut?: boolean
   children: ReactNode
@@ -46,7 +46,7 @@ export const DashboardShell = ({
   onSignOut,
   signingOut = false,
   children,
-}: DashboardShellProps): JSX.Element => {
+}: Props): JSX.Element => {
   const [open, setOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
   const drawer = useRef<HTMLElement>(null)

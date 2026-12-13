@@ -33,7 +33,7 @@ vi.mock('@/features/auth/guards', () => {
 
 vi.mock('@/features/auth/queries', () => {
   return {
-    sessionKey: ['session'],
+    sessionQueryOptions: { queryKey: ['session'] },
     useSignOut: (): {
       isPending: boolean
       mutate: (vars: undefined, opts?: MutateOptions) => void
@@ -140,7 +140,7 @@ describe('DashboardShell', () => {
   })
 })
 
-describe('_app layout sign out', () => {
+describe('AppLayout', () => {
   const AppLayout = Route.options.component as () => React.JSX.Element
 
   beforeEach(() => {

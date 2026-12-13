@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import type { JSX } from 'react'
+import { z } from 'zod'
 import { AuthLayout } from '@/components/auth/auth-layout'
 import { requireSession } from '@/features/auth/guards'
 import { sessionQueryOptions } from '@/features/auth/queries'
@@ -11,10 +12,10 @@ import {
 import { pageTitle } from '@/lib/page-title'
 import { m } from '@/paraglide/messages.js'
 
-interface ConsentSearch {
-  client_id?: string
-  redirect_uri?: string
-}
+const consentSearch = z.object({
+  client_id: z.string().optional().catch(undefined),
+  redirect_uri: z.string().optional().catch(undefined),
+})
 
 const ConsentPage = (): JSX.Element => {
   const { client_id: clientId, redirect_uri: redirectUri } = Route.useSearch()
@@ -37,16 +38,7 @@ const ConsentPage = (): JSX.Element => {
 // better-auth sends the user here with the signed authorization query, which
 // its client plugin reads back from the address bar
 export const Route = createFileRoute('/oauth/consent')({
-  validateSearch: (search: Record<string, unknown>): ConsentSearch => {
-    return {
-      client_id:
-        typeof search.client_id === 'string' ? search.client_id : undefined,
-      redirect_uri:
-        typeof search.redirect_uri === 'string'
-          ? search.redirect_uri
-          : undefined,
-    }
-  },
+  validateSearch: consentSearch,
   beforeLoad: requireSession,
   component: ConsentPage,
   head: () => {

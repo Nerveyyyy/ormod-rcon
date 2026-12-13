@@ -1,9 +1,11 @@
 import { queryOptions, useMutation } from '@tanstack/react-query'
 import { authClient, unwrap } from '@/lib/auth-client'
 
+const OAUTH_KEY = ['oauth'] as const
+
 export const oauthClientQueryOptions = (clientId: string) => {
   return queryOptions({
-    queryKey: ['oauth-client', clientId],
+    queryKey: [...OAUTH_KEY, 'client', clientId],
     queryFn: async () => {
       return unwrap(
         await authClient.oauth2.publicClient({

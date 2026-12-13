@@ -7,18 +7,16 @@ const { getActiveMemberRole } = vi.hoisted(() => {
   return { getActiveMemberRole: vi.fn() }
 })
 
-vi.mock('@/lib/auth-client', async (importOriginal) => {
-  const original = await importOriginal<typeof import('@/lib/auth-client')>()
-  return {
-    ...original,
-    authClient: {
+vi.mock('@/lib/auth-client', async () => {
+  const { mockAuthClient } = await import('./helpers/auth-client')
+  return mockAuthClient((original) => {
+    return {
       organization: {
-        checkRolePermission:
-          original.authClient.organization.checkRolePermission,
+        checkRolePermission: original.organization.checkRolePermission,
         getActiveMemberRole,
       },
-    },
-  }
+    }
+  })
 })
 
 import { useCan } from '@/features/auth/permissions'

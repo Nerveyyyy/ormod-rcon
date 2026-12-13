@@ -1,11 +1,10 @@
-import { useForm, useStore } from '@tanstack/react-form'
+import { useStore } from '@tanstack/react-form'
 import { useQuery } from '@tanstack/react-query'
 import type { JSX } from 'react'
 import { toast } from 'sonner'
+import { useAppForm } from '@/components/form/use-app-form'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { sessionQueryOptions } from '@/features/auth/queries'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
@@ -15,7 +14,7 @@ export const EmailSection = (): JSX.Element => {
   const me = useQuery(sessionQueryOptions).data?.user
   const changeEmail = useChangeEmail()
 
-  const form = useForm({
+  const form = useAppForm({
     defaultValues: { newEmail: '', password: '' },
     onSubmit: ({ value, formApi }): void => {
       changeEmail.mutate(value, {
@@ -53,64 +52,43 @@ export const EmailSection = (): JSX.Element => {
         <FormError>{errorMessage(changeEmail.error)}</FormError>
       )}
 
-      <form
-        className="space-y-3"
-        onSubmit={(e) => {
-          e.preventDefault()
-          e.stopPropagation()
-          void form.handleSubmit()
-        }}
-      >
-        <form.Field name="newEmail">
-          {(field) => {
-            return (
-              <div className="space-y-1">
-                <Label htmlFor="new-email">{m.account_email_new_label()}</Label>
-                <Input
+      <form.AppForm>
+        <form.Form className="space-y-3">
+          <form.AppField name="newEmail">
+            {(field) => {
+              return (
+                <field.TextField
                   id="new-email"
+                  label={m.account_email_new_label()}
                   type="email"
                   autoComplete="email"
                   required
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => {
-                    field.handleChange(e.target.value)
-                  }}
                 />
-              </div>
-            )
-          }}
-        </form.Field>
+              )
+            }}
+          </form.AppField>
 
-        <form.Field name="password">
-          {(field) => {
-            return (
-              <div className="space-y-1">
-                <Label htmlFor="email-password">
-                  {m.account_email_password_label()}
-                </Label>
-                <Input
+          <form.AppField name="password">
+            {(field) => {
+              return (
+                <field.TextField
                   id="email-password"
+                  label={m.account_email_password_label()}
                   type="password"
                   autoComplete="current-password"
                   required
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => {
-                    field.handleChange(e.target.value)
-                  }}
                 />
-              </div>
-            )
-          }}
-        </form.Field>
+              )
+            }}
+          </form.AppField>
 
-        <Button type="submit" disabled={changeEmail.isPending || unchanged}>
-          {changeEmail.isPending
-            ? m.account_email_submitting()
-            : m.account_email_submit()}
-        </Button>
-      </form>
+          <Button type="submit" disabled={changeEmail.isPending || unchanged}>
+            {changeEmail.isPending
+              ? m.account_email_submitting()
+              : m.account_email_submit()}
+          </Button>
+        </form.Form>
+      </form.AppForm>
     </section>
   )
 }

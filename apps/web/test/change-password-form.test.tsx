@@ -1,31 +1,40 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { JSX, ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { changePassword, changeEmail } = vi.hoisted(() => {
-  return { changePassword: vi.fn(), changeEmail: vi.fn() }
+const { changePassword, changeEmail, success } = vi.hoisted(() => {
+  return { changePassword: vi.fn(), changeEmail: vi.fn(), success: vi.fn() }
 })
 
-vi.mock('@/lib/auth-client', async (importOriginal) => {
-  return {
-    ...(await importOriginal<typeof import('@/lib/auth-client')>()),
-    authClient: { changePassword, changeEmail },
-  }
+vi.mock('@/lib/auth-client', async () => {
+  const { mockAuthClient } = await import('./helpers/auth-client')
+  return mockAuthClient({ changePassword, changeEmail })
+})
+
+vi.mock('sonner', () => {
+  return { toast: { success } }
 })
 
 import { ChangePasswordForm } from '@/features/auth/change-password-form'
-import { sessionKey } from '@/features/auth/queries'
+import { wrap } from './helpers/wrap'
 
-const wrap = (node: ReactNode): JSX.Element => {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
-  client.setQueryData(sessionKey, {
-    user: { id: 'u1', email: 'admin@ormod.local', mustChangePassword: true },
+const session = (mustChangePassword: boolean): unknown => {
+  return {
+    user: { id: 'u1', email: 'admin@ormod.local', mustChangePassword },
     session: { id: 's1' },
+  }
+}
+
+const fill = (current: string, next: string): void => {
+  fireEvent.change(screen.getByLabelText(/current password/i), {
+    target: { value: current },
   })
-  return <QueryClientProvider client={client}>{node}</QueryClientProvider>
+  fireEvent.change(screen.getByLabelText(/^new password/i), {
+    target: { value: next },
+  })
+}
+
+const submit = (): void => {
+  fireEvent.click(screen.getByRole('button', { name: /update password/i }))
 }
 
 describe('ChangePasswordForm', () => {
@@ -33,91 +42,164 @@ describe('ChangePasswordForm', () => {
     vi.clearAllMocks()
   })
 
-  it('focuses the current password input on mount', () => {
-    render(wrap(<ChangePasswordForm onComplete={vi.fn()} />))
+  describe('auth variant', () => {
+    it('focuses the current password input on mount', () => {
+      render(
+        wrap(
+          <ChangePasswordForm variant="auth" onComplete={vi.fn()} />,
+          session(true)
+        )
+      )
 
-    expect(document.activeElement).toBe(
-      screen.getByLabelText(/current password/i)
-    )
+      expect(document.activeElement).toBe(
+        screen.getByLabelText(/current password/i)
+      )
+    })
+
+    it('submits current and new password then completes', async () => {
+      changePassword.mockResolvedValue({ data: {}, error: null })
+      const onComplete = vi.fn()
+      render(
+        wrap(
+          <ChangePasswordForm variant="auth" onComplete={onComplete} />,
+          session(true)
+        )
+      )
+
+      fill('old-pw', 'new-pw-123')
+      submit()
+
+      await waitFor(() => {
+        expect(onComplete).toHaveBeenCalledOnce()
+      })
+      expect(changePassword).toHaveBeenCalledWith({
+        currentPassword: 'old-pw',
+        newPassword: 'new-pw-123',
+        revokeOtherSessions: true,
+      })
+    })
+
+    it('has no email field and never changes the email', async () => {
+      changePassword.mockResolvedValue({ data: {}, error: null })
+      const onComplete = vi.fn()
+      render(
+        wrap(
+          <ChangePasswordForm variant="auth" onComplete={onComplete} />,
+          session(true)
+        )
+      )
+
+      expect(screen.queryByLabelText(/^email/i)).toBeNull()
+      fill('old-pw', 'new-pw-123')
+      submit()
+
+      await waitFor(() => {
+        expect(onComplete).toHaveBeenCalledOnce()
+      })
+      expect(changeEmail).not.toHaveBeenCalled()
+    })
+
+    it('refuses a new password equal to the current one', async () => {
+      render(
+        wrap(
+          <ChangePasswordForm variant="auth" onComplete={vi.fn()} />,
+          session(true)
+        )
+      )
+
+      fill('same-pw-123', 'same-pw-123')
+      submit()
+
+      expect(
+        await screen.findByText(/different from your current/i)
+      ).toBeTruthy()
+      expect(changePassword).not.toHaveBeenCalled()
+    })
+
+    it('shows an inline error when the change fails', async () => {
+      changePassword.mockResolvedValue({
+        data: null,
+        error: {
+          status: 400,
+          message: 'raw server text',
+          code: 'PASSWORD_TOO_SHORT',
+        },
+      })
+      render(
+        wrap(
+          <ChangePasswordForm variant="auth" onComplete={vi.fn()} />,
+          session(true)
+        )
+      )
+
+      fill('old-pw', 'x')
+      submit()
+
+      expect(await screen.findByText(/password is too short/i)).toBeDefined()
+    })
   })
 
-  it('submits current and new password then completes', async () => {
-    changePassword.mockResolvedValue({ data: {}, error: null })
-    const onComplete = vi.fn()
-    render(wrap(<ChangePasswordForm onComplete={onComplete} />))
+  describe('account variant', () => {
+    it('revokes other sessions, resets the form and shows the toast', async () => {
+      changePassword.mockResolvedValue({ data: {}, error: null })
+      render(wrap(<ChangePasswordForm variant="account" />, session(false)))
 
-    fireEvent.change(screen.getByLabelText(/current password/i), {
-      target: { value: 'old-pw' },
-    })
-    fireEvent.change(screen.getByLabelText(/^new password/i), {
-      target: { value: 'new-pw-123' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: /update password/i }))
+      fill('old-pw', 'new-password-1')
+      submit()
 
-    await waitFor(() => {
-      expect(onComplete).toHaveBeenCalledOnce()
+      await waitFor(() => {
+        expect(success).toHaveBeenCalledWith('Password updated')
+      })
+      expect(changePassword).toHaveBeenCalledWith({
+        currentPassword: 'old-pw',
+        newPassword: 'new-password-1',
+        revokeOtherSessions: true,
+      })
+      expect(screen.getByLabelText(/current password/i)).toHaveProperty(
+        'value',
+        ''
+      )
+      expect(screen.getByLabelText(/^new password/i)).toHaveProperty(
+        'value',
+        ''
+      )
     })
-    expect(changePassword).toHaveBeenCalledWith({
-      currentPassword: 'old-pw',
-      newPassword: 'new-pw-123',
-      revokeOtherSessions: true,
-    })
-  })
 
-  it('has no email field and never changes the email', async () => {
-    changePassword.mockResolvedValue({ data: {}, error: null })
-    const onComplete = vi.fn()
-    render(wrap(<ChangePasswordForm onComplete={onComplete} />))
+    it('refuses a new password equal to the current one', async () => {
+      render(wrap(<ChangePasswordForm variant="account" />, session(false)))
 
-    expect(screen.queryByLabelText(/^email/i)).toBeNull()
-    fireEvent.change(screen.getByLabelText(/current password/i), {
-      target: { value: 'old-pw' },
-    })
-    fireEvent.change(screen.getByLabelText(/^new password/i), {
-      target: { value: 'new-pw-123' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: /update password/i }))
+      fill('same-password', 'same-password')
+      submit()
 
-    await waitFor(() => {
-      expect(onComplete).toHaveBeenCalledOnce()
+      expect(
+        await screen.findByText(
+          'Choose a password different from your current one.'
+        )
+      ).toBeDefined()
+      expect(changePassword).not.toHaveBeenCalled()
     })
-    expect(changeEmail).not.toHaveBeenCalled()
-  })
 
-  it('refuses a new password equal to the current one', async () => {
-    render(wrap(<ChangePasswordForm onComplete={vi.fn()} />))
+    it('refuses a new password under 8 characters', () => {
+      render(wrap(<ChangePasswordForm variant="account" />, session(false)))
 
-    fireEvent.change(screen.getByLabelText(/current password/i), {
-      target: { value: 'same-pw-123' },
+      fill('old-pw', 'short')
+      submit()
+
+      expect(changePassword).not.toHaveBeenCalled()
     })
-    fireEvent.change(screen.getByLabelText(/^new password/i), {
-      target: { value: 'same-pw-123' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: /update password/i }))
 
-    expect(await screen.findByText(/different from your current/i)).toBeTruthy()
-    expect(changePassword).not.toHaveBeenCalled()
-  })
+    it('shows the incorrect password message', async () => {
+      changePassword.mockResolvedValue({
+        data: null,
+        error: { status: 400, message: 'raw', code: 'INVALID_PASSWORD' },
+      })
+      render(wrap(<ChangePasswordForm variant="account" />, session(false)))
 
-  it('shows an inline error when the change fails', async () => {
-    changePassword.mockResolvedValue({
-      data: null,
-      error: {
-        status: 400,
-        message: 'raw server text',
-        code: 'PASSWORD_TOO_SHORT',
-      },
-    })
-    render(wrap(<ChangePasswordForm onComplete={vi.fn()} />))
+      fill('bad', 'new-password-1')
+      submit()
 
-    fireEvent.change(screen.getByLabelText(/current password/i), {
-      target: { value: 'old-pw' },
+      expect(await screen.findByText('Incorrect password.')).toBeDefined()
+      expect(success).not.toHaveBeenCalled()
     })
-    fireEvent.change(screen.getByLabelText(/^new password/i), {
-      target: { value: 'x' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: /update password/i }))
-
-    expect(await screen.findByText(/password is too short/i)).toBeDefined()
   })
 })

@@ -1,10 +1,8 @@
-import { useForm } from '@tanstack/react-form'
 import type { JSX } from 'react'
 import { useState } from 'react'
+import { useAppForm } from '@/components/form/use-app-form'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
 import { useVerifyBackupCode, useVerifyTotp } from './queries'
@@ -22,7 +20,7 @@ export const TwoFactorForm = ({ onComplete, onBack }: Props): JSX.Element => {
   const error = useBackup ? verifyBackup.error : verifyTotp.error
   const pending = verifyTotp.isPending || verifyBackup.isPending
 
-  const form = useForm({
+  const form = useAppForm({
     defaultValues: { code: '', trustDevice: false },
     onSubmit: ({ value }): void => {
       const onSuccess = (): void => {
@@ -37,95 +35,76 @@ export const TwoFactorForm = ({ onComplete, onBack }: Props): JSX.Element => {
   })
 
   return (
-    <form
-      className="auth-form auth-form--stacked"
-      onSubmit={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        void form.handleSubmit()
-      }}
-    >
-      {error && <FormError className="mb-3">{errorMessage(error)}</FormError>}
+    <form.AppForm>
+      <form.Form className="auth-form auth-form--stacked">
+        {error && <FormError className="mb-3">{errorMessage(error)}</FormError>}
 
-      <form.Field name="code">
-        {(field) => {
-          return (
-            <div className="auth-form-group">
-              <Label htmlFor="totp-code">
-                {useBackup
-                  ? m.auth_twofactor_backup_label()
-                  : m.auth_twofactor_code_label()}
-              </Label>
-              <Input
-                variant="filled"
+        <form.AppField name="code">
+          {(field) => {
+            return (
+              <field.TextField
+                variant="auth"
                 id="totp-code"
+                label={
+                  useBackup
+                    ? m.auth_twofactor_backup_label()
+                    : m.auth_twofactor_code_label()
+                }
                 autoFocus
                 inputMode={useBackup ? 'text' : 'numeric'}
                 autoComplete="one-time-code"
                 placeholder={
                   useBackup ? m.auth_twofactor_backup_placeholder() : '123456'
                 }
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                }}
               />
-            </div>
-          )
-        }}
-      </form.Field>
-
-      {!useBackup && (
-        <form.Field name="trustDevice">
-          {(field) => {
-            return (
-              <Label htmlFor="trust-device">
-                <input
-                  id="trust-device"
-                  type="checkbox"
-                  checked={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => {
-                    field.handleChange(e.target.checked)
-                  }}
-                />{' '}
-                {m.auth_twofactor_trust_device()}
-              </Label>
             )
           }}
-        </form.Field>
-      )}
+        </form.AppField>
 
-      <Button
-        type="submit"
-        variant="glow"
-        size="lg"
-        className="mt-1 w-full"
-        disabled={pending}
-      >
-        {pending ? m.auth_twofactor_submitting() : m.auth_twofactor_submit()}
-      </Button>
+        {!useBackup && (
+          <form.AppField name="trustDevice">
+            {(field) => {
+              return (
+                <field.CheckboxField
+                  variant="auth"
+                  id="trust-device"
+                  label={m.auth_twofactor_trust_device()}
+                />
+              )
+            }}
+          </form.AppField>
+        )}
 
-      <Button
-        type="button"
-        variant="muted"
-        size="sm"
-        onClick={() => {
-          setUseBackup((v) => {
-            return !v
-          })
-          form.setFieldValue('code', '')
-        }}
-      >
-        {useBackup
-          ? m.auth_twofactor_use_code()
-          : m.auth_twofactor_use_backup()}
-      </Button>
+        <Button
+          type="submit"
+          variant="glow"
+          size="lg"
+          className="mt-1 w-full"
+          disabled={pending}
+        >
+          {pending ? m.auth_twofactor_submitting() : m.auth_twofactor_submit()}
+        </Button>
 
-      <Button type="button" variant="muted" size="sm" onClick={onBack}>
-        {m.auth_twofactor_back()}
-      </Button>
-    </form>
+        <Button
+          type="button"
+          variant="muted"
+          size="sm"
+          onClick={() => {
+            setUseBackup((v) => {
+              return !v
+            })
+            form.setFieldValue('code', '')
+          }}
+        >
+          {useBackup
+            ? m.auth_twofactor_use_code()
+            : m.auth_twofactor_use_backup()}
+        </Button>
+
+        <Button type="button" variant="muted" size="sm" onClick={onBack}>
+          {m.auth_twofactor_back()}
+        </Button>
+      </form.Form>
+    </form.AppForm>
   )
 }

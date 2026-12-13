@@ -1,29 +1,20 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { JSX, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { signInEmail, signInPasskey } = vi.hoisted(() => {
   return { signInEmail: vi.fn(), signInPasskey: vi.fn() }
 })
 
-vi.mock('@/lib/auth-client', async (importOriginal) => {
-  return {
-    ...(await importOriginal<typeof import('@/lib/auth-client')>()),
-    authClient: {
-      signIn: { email: signInEmail, passkey: signInPasskey },
-      twoFactor: { verifyTotp: vi.fn(), verifyBackupCode: vi.fn() },
-    },
-  }
+vi.mock('@/lib/auth-client', async () => {
+  const { mockAuthClient } = await import('./helpers/auth-client')
+  return mockAuthClient({
+    signIn: { email: signInEmail, passkey: signInPasskey },
+    twoFactor: { verifyTotp: vi.fn(), verifyBackupCode: vi.fn() },
+  })
 })
 
 import { SignInForm } from '@/features/auth/sign-in-form'
-
-const wrap = (node: ReactNode): JSX.Element => {
-  return (
-    <QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>
-  )
-}
+import { wrap } from './helpers/wrap'
 
 describe('SignInForm', () => {
   beforeEach(() => {

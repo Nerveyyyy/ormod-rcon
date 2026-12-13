@@ -20,12 +20,17 @@ import { listSearch } from '@/lib/list-search'
 import { pageTitle } from '@/lib/page-title'
 import { m } from '@/paraglide/messages.js'
 
-const SORT = [
-  'name',
-  'host',
-  'port',
-  'createdAt',
-] as const satisfies readonly ListServersQuery['sort'][]
+type ApiSort = ListServersQuery['sort']
+
+// every sort the api accepts, so a new one fails the build until it is added
+const SORTS = {
+  name: true,
+  host: true,
+  port: true,
+  createdAt: true,
+} satisfies Record<ApiSort, true>
+
+const SORT = Object.keys(SORTS) as [ApiSort, ...ApiSort[]]
 
 const { validateSearch, defaults } = listSearch({
   sort: SORT,
@@ -85,7 +90,7 @@ const ServersPage = (): JSX.Element => {
     },
     [navigate]
   )
-  const setSort = (sort: ListSort<(typeof SORT)[number]>): void => {
+  const setSort = (sort: ListSort<ApiSort>): void => {
     void navigate({
       search: (prev) => {
         return { ...prev, ...sort }

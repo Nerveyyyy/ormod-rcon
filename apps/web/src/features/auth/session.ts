@@ -2,7 +2,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { ApiError } from '@/lib/api'
 import { m } from '@/paraglide/messages.js'
-import { sessionKey } from './queries'
+import { sessionQueryOptions } from './queries'
 
 declare module '@tanstack/react-query' {
   interface Register {
@@ -37,7 +37,7 @@ export const endSession = async (
   queryClient: QueryClient,
   redirect?: string
 ): Promise<void> => {
-  queryClient.removeQueries({ queryKey: sessionKey })
+  queryClient.removeQueries({ queryKey: sessionQueryOptions.queryKey })
   await navigate({
     to: '/login',
     search: redirect ? { redirect } : {},

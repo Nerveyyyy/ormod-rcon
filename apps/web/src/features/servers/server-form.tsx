@@ -1,10 +1,8 @@
 import type { Server, UpdateServerBody } from '@ormod/api/schemas/servers'
-import { useForm } from '@tanstack/react-form'
 import type { JSX } from 'react'
+import { useAppForm } from '@/components/form/use-app-form'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
 
@@ -40,7 +38,7 @@ export const ServerForm = ({
 }: Props): JSX.Element => {
   const editing = server !== undefined
 
-  const form = useForm({
+  const form = useAppForm({
     defaultValues: {
       name: server?.name ?? '',
       host: server?.host ?? '',
@@ -60,198 +58,110 @@ export const ServerForm = ({
   })
 
   return (
-    <form
-      className="max-w-xl space-y-4"
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        void form.handleSubmit()
-      }}
-    >
-      {error !== null && error !== undefined && (
-        <FormError>{errorMessage(error)}</FormError>
-      )}
+    <form.AppForm>
+      <form.Form className="max-w-xl space-y-4" noValidate>
+        {error !== null && error !== undefined && (
+          <FormError>{errorMessage(error)}</FormError>
+        )}
 
-      <form.Field
-        name="name"
-        validators={{
-          onChange: required(100, m.servers_error_name()),
-        }}
-      >
-        {(field) => {
-          const message = field.state.meta.errors[0]
-          return (
-            <div className="space-y-1.5">
-              <Label htmlFor="server-name">{m.common_name()}</Label>
-              <Input
-                id="server-name"
-                autoFocus={!editing}
-                maxLength={100}
-                disabled={readOnly}
-                aria-invalid={message ? true : undefined}
-                aria-describedby={message ? 'server-name-error' : undefined}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                }}
-              />
-              {message && (
-                <p id="server-name-error" className="text-xs text-destructive">
-                  {message}
-                </p>
-              )}
-            </div>
-          )
-        }}
-      </form.Field>
-
-      <form.Field
-        name="host"
-        validators={{
-          onChange: required(255, m.servers_error_host()),
-        }}
-      >
-        {(field) => {
-          const message = field.state.meta.errors[0]
-          return (
-            <div className="space-y-1.5">
-              <Label htmlFor="server-host">{m.servers_field_host()}</Label>
-              <Input
-                id="server-host"
-                maxLength={255}
-                disabled={readOnly}
-                aria-invalid={message ? true : undefined}
-                aria-describedby={message ? 'server-host-error' : undefined}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                }}
-              />
-              {message && (
-                <p id="server-host-error" className="text-xs text-destructive">
-                  {message}
-                </p>
-              )}
-            </div>
-          )
-        }}
-      </form.Field>
-
-      <form.Field name="port" validators={{ onChange: validPort }}>
-        {(field) => {
-          const message = field.state.meta.errors[0]
-          return (
-            <div className="space-y-1.5">
-              <Label htmlFor="server-port">{m.servers_field_port()}</Label>
-              <Input
-                id="server-port"
-                type="number"
-                inputMode="numeric"
-                disabled={readOnly}
-                aria-invalid={message ? true : undefined}
-                aria-describedby={message ? 'server-port-error' : undefined}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                }}
-              />
-              {message && (
-                <p id="server-port-error" className="text-xs text-destructive">
-                  {message}
-                </p>
-              )}
-            </div>
-          )
-        }}
-      </form.Field>
-
-      {!readOnly && (
-        <form.Field
-          name="password"
+        <form.AppField
+          name="name"
           validators={{
-            onChange: ({ value }) => {
-              if (editing && value === '') return undefined
-              return value.length < 1 || value.length > 256
-                ? m.servers_error_password()
-                : undefined
-            },
+            onChange: required(100, m.servers_error_name()),
           }}
         >
           {(field) => {
-            const message = field.state.meta.errors[0]
-            const hint = editing && !message
-            let describedBy: string | undefined
-            if (message) describedBy = 'server-password-error'
-            else if (hint) describedBy = 'server-password-hint'
             return (
-              <div className="space-y-1.5">
-                <Label htmlFor="server-password">{m.common_password()}</Label>
-                <Input
+              <field.TextField
+                id="server-name"
+                label={m.common_name()}
+                autoFocus={!editing}
+                maxLength={100}
+                disabled={readOnly}
+              />
+            )
+          }}
+        </form.AppField>
+
+        <form.AppField
+          name="host"
+          validators={{
+            onChange: required(255, m.servers_error_host()),
+          }}
+        >
+          {(field) => {
+            return (
+              <field.TextField
+                id="server-host"
+                label={m.servers_field_host()}
+                maxLength={255}
+                disabled={readOnly}
+              />
+            )
+          }}
+        </form.AppField>
+
+        <form.AppField name="port" validators={{ onChange: validPort }}>
+          {(field) => {
+            return (
+              <field.TextField
+                id="server-port"
+                label={m.servers_field_port()}
+                type="number"
+                inputMode="numeric"
+                disabled={readOnly}
+              />
+            )
+          }}
+        </form.AppField>
+
+        {!readOnly && (
+          <form.AppField
+            name="password"
+            validators={{
+              onChange: ({ value }) => {
+                if (editing && value === '') return undefined
+                return value.length < 1 || value.length > 256
+                  ? m.servers_error_password()
+                  : undefined
+              },
+            }}
+          >
+            {(field) => {
+              return (
+                <field.TextField
                   id="server-password"
+                  label={m.common_password()}
                   type="password"
                   autoComplete="new-password"
                   maxLength={256}
-                  aria-invalid={message ? true : undefined}
-                  aria-describedby={describedBy}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => {
-                    field.handleChange(e.target.value)
-                  }}
+                  hint={editing ? m.servers_password_hint() : undefined}
                 />
-                {message && (
-                  <p
-                    id="server-password-error"
-                    className="text-xs text-destructive"
-                  >
-                    {message}
-                  </p>
-                )}
-                {hint && (
-                  <p
-                    id="server-password-hint"
-                    className="text-xs text-muted-foreground"
-                  >
-                    {m.servers_password_hint()}
-                  </p>
-                )}
-              </div>
-            )
-          }}
-        </form.Field>
-      )}
+              )
+            }}
+          </form.AppField>
+        )}
 
-      <form.Field name="secure">
-        {(field) => {
-          return (
-            <div className="flex items-center gap-2">
-              <input
+        <form.AppField name="secure">
+          {(field) => {
+            return (
+              <field.CheckboxField
                 id="server-secure"
-                type="checkbox"
+                label={m.servers_field_secure()}
                 className="size-4 accent-primary"
                 disabled={readOnly}
-                checked={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.checked)
-                }}
               />
-              <Label htmlFor="server-secure">{m.servers_field_secure()}</Label>
-            </div>
-          )
-        }}
-      </form.Field>
+            )
+          }}
+        </form.AppField>
 
-      {!readOnly && (
-        <Button type="submit" disabled={pending}>
-          {pending && (editing ? m.servers_saving() : m.servers_creating())}
-          {!pending && (editing ? m.servers_save() : m.servers_create())}
-        </Button>
-      )}
-    </form>
+        {!readOnly && (
+          <Button type="submit" disabled={pending}>
+            {pending && (editing ? m.servers_saving() : m.servers_creating())}
+            {!pending && (editing ? m.servers_save() : m.servers_create())}
+          </Button>
+        )}
+      </form.Form>
+    </form.AppForm>
   )
 }

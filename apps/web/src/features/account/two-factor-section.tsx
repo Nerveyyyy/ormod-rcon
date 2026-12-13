@@ -1,26 +1,32 @@
-import { useForm } from '@tanstack/react-form'
 import { useQuery } from '@tanstack/react-query'
 import { generate } from 'lean-qr'
 import { toSvgDataURL } from 'lean-qr/extras/svg'
 import type { JSX } from 'react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
+import { useAppForm } from '@/components/form/use-app-form'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { sessionQueryOptions } from '@/features/auth/queries'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
 import {
   useDisableTwoFactor,
   useEnableTwoFactor,
-  useVerifyTotp,
+  useVerifyTotpSetup,
 } from './queries'
 
 interface Setup {
   totpURI: string
   backupCodes: string[]
+}
+
+interface Props {
+  id: string
+  label: string
+  submitLabel: string
+  pending: boolean
+  onSubmit: (password: string) => void
 }
 
 const PasswordForm = ({
@@ -29,14 +35,8 @@ const PasswordForm = ({
   submitLabel,
   pending,
   onSubmit,
-}: {
-  id: string
-  label: string
-  submitLabel: string
-  pending: boolean
-  onSubmit: (password: string) => void
-}): JSX.Element => {
-  const form = useForm({
+}: Props): JSX.Element => {
+  const form = useAppForm({
     defaultValues: { password: '' },
     onSubmit: ({ value, formApi }): void => {
       onSubmit(value.password)
@@ -45,50 +45,40 @@ const PasswordForm = ({
   })
 
   return (
-    <form
-      className="space-y-3"
-      onSubmit={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        void form.handleSubmit()
-      }}
-    >
-      <form.Field name="password">
-        {(field) => {
-          return (
-            <div className="space-y-1">
-              <Label htmlFor={id}>{label}</Label>
-              <Input
+    <form.AppForm>
+      <form.Form className="space-y-3">
+        <form.AppField name="password">
+          {(field) => {
+            return (
+              <field.TextField
                 id={id}
+                label={label}
                 type="password"
                 autoComplete="current-password"
                 required
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                }}
               />
-            </div>
-          )
-        }}
-      </form.Field>
-      <Button type="submit" disabled={pending}>
-        {submitLabel}
-      </Button>
-    </form>
+            )
+          }}
+        </form.AppField>
+        <Button type="submit" disabled={pending}>
+          {submitLabel}
+        </Button>
+      </form.Form>
+    </form.AppForm>
   )
+}
+
+interface SetupStepProps {
+  totpURI: string
+  pending: boolean
+  onVerify: (code: string) => void
 }
 
 const SetupStep = ({
   totpURI,
   pending,
   onVerify,
-}: {
-  totpURI: string
-  pending: boolean
-  onVerify: (code: string) => void
-}): JSX.Element => {
+}: SetupStepProps): JSX.Element => {
   const qr = useMemo(() => {
     return toSvgDataURL(generate(totpURI), {
       on: 'black',
@@ -98,7 +88,7 @@ const SetupStep = ({
   }, [totpURI])
   const secret = new URL(totpURI).searchParams.get('secret')
 
-  const form = useForm({
+  const form = useAppForm({
     defaultValues: { code: '' },
     onSubmit: ({ value }): void => {
       onVerify(value.code.trim())
@@ -127,54 +117,39 @@ const SetupStep = ({
           </code>
         </div>
       )}
-      <form
-        className="space-y-3"
-        onSubmit={(e) => {
-          e.preventDefault()
-          e.stopPropagation()
-          void form.handleSubmit()
-        }}
-      >
-        <form.Field name="code">
-          {(field) => {
-            return (
-              <div className="space-y-1">
-                <Label htmlFor="twofactor-code">
-                  {m.account_twofactor_code_label()}
-                </Label>
-                <Input
+      <form.AppForm>
+        <form.Form className="space-y-3">
+          <form.AppField name="code">
+            {(field) => {
+              return (
+                <field.TextField
                   id="twofactor-code"
+                  label={m.account_twofactor_code_label()}
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   maxLength={6}
                   required
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => {
-                    field.handleChange(e.target.value)
-                  }}
                 />
-              </div>
-            )
-          }}
-        </form.Field>
-        <Button type="submit" disabled={pending}>
-          {pending
-            ? m.account_twofactor_verifying()
-            : m.account_twofactor_verify()}
-        </Button>
-      </form>
+              )
+            }}
+          </form.AppField>
+          <Button type="submit" disabled={pending}>
+            {pending
+              ? m.account_twofactor_verifying()
+              : m.account_twofactor_verify()}
+          </Button>
+        </form.Form>
+      </form.AppForm>
     </div>
   )
 }
 
-const BackupCodes = ({
-  codes,
-  onDone,
-}: {
+interface BackupCodesProps {
   codes: string[]
   onDone: () => void
-}): JSX.Element => {
+}
+
+const BackupCodes = ({ codes, onDone }: BackupCodesProps): JSX.Element => {
   return (
     <div className="space-y-3">
       <p className="text-sm text-foreground">
@@ -208,7 +183,7 @@ const BackupCodes = ({
 export const TwoFactorSection = (): JSX.Element => {
   const me = useQuery(sessionQueryOptions).data?.user
   const enable = useEnableTwoFactor()
-  const verify = useVerifyTotp()
+  const verify = useVerifyTotpSetup()
   const disable = useDisableTwoFactor()
   const [setup, setSetup] = useState<Setup | null>(null)
   const [backupCodes, setBackupCodes] = useState<string[] | null>(null)

@@ -28,7 +28,7 @@ export interface ListSort<S extends string = string> {
   order: 'asc' | 'desc'
 }
 
-interface DataTableProps<TData extends { id: string }, S extends string> {
+interface Props<TData extends { id: string }, S extends string> {
   label: string
   columns: ColumnDef<typeof listFeatures, TData>[]
   query: UseInfiniteQueryResult<InfiniteData<{ items: TData[] }>>
@@ -57,7 +57,7 @@ export const DataTable = <TData extends { id: string }, S extends string>({
   emptyMessage,
   onRowClick,
   className,
-}: DataTableProps<TData, S>): JSX.Element => {
+}: Props<TData, S>): JSX.Element => {
   const scrollRef = useRef<HTMLDivElement>(null)
   const {
     data,

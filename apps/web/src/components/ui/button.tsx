@@ -13,11 +13,11 @@ const buttonVariants = cva(
         outline:
           'border border-border bg-transparent hover:bg-accent hover:text-accent-foreground',
         ghost: 'hover:bg-accent hover:text-accent-foreground',
-        glow: 'rounded-[5px] border border-primary bg-primary font-bold tracking-[0.3px] text-primary-foreground shadow-[0_8px_24px_rgba(232,136,46,0.25)] hover:border-[var(--orange-bright)] hover:bg-[var(--orange-bright)]',
+        glow: 'rounded-[5px] border border-primary bg-primary font-bold tracking-[0.3px] text-primary-foreground shadow-[0_8px_24px_color-mix(in_srgb,var(--orange)_25%,transparent)] hover:border-primary-bright hover:bg-primary-bright',
         subtle:
-          'rounded-[5px] border border-white/12 bg-transparent font-semibold text-foreground hover:border-primary hover:text-[var(--text-bright)] focus-visible:border-primary',
+          'rounded-[5px] border border-white/12 bg-transparent font-semibold text-foreground hover:border-primary hover:text-bright focus-visible:border-primary',
         muted:
-          'rounded-[5px] text-[rgba(224,222,210,0.45)] hover:bg-primary/10 hover:text-primary focus-visible:bg-primary/10 focus-visible:text-primary focus-visible:ring-0',
+          'rounded-[5px] text-foreground/45 hover:bg-primary/10 hover:text-primary focus-visible:bg-primary/10 focus-visible:text-primary focus-visible:ring-0',
       },
       size: {
         default: 'h-9 px-4 py-2',
@@ -34,7 +34,7 @@ const buttonVariants = cva(
   }
 )
 
-interface ButtonProps
+interface Props
   extends ComponentProps<'button'>,
     VariantProps<typeof buttonVariants> {
   asChild?: boolean
@@ -46,7 +46,7 @@ export const Button = ({
   size,
   asChild = false,
   ...props
-}: ButtonProps): JSX.Element => {
+}: Props): JSX.Element => {
   const Comp = asChild ? Slot : 'button'
   return (
     <Comp

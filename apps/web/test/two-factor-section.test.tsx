@@ -1,6 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { JSX } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { enable, verifyTotp, disable, success } = vi.hoisted(() => {
@@ -12,11 +10,9 @@ const { enable, verifyTotp, disable, success } = vi.hoisted(() => {
   }
 })
 
-vi.mock('@/lib/auth-client', async (importOriginal) => {
-  return {
-    ...(await importOriginal<typeof import('@/lib/auth-client')>()),
-    authClient: { twoFactor: { enable, verifyTotp, disable } },
-  }
+vi.mock('@/lib/auth-client', async () => {
+  const { mockAuthClient } = await import('./helpers/auth-client')
+  return mockAuthClient({ twoFactor: { enable, verifyTotp, disable } })
 })
 
 vi.mock('sonner', () => {
@@ -24,7 +20,7 @@ vi.mock('sonner', () => {
 })
 
 import { TwoFactorSection } from '@/features/account/two-factor-section'
-import { sessionKey } from '@/features/auth/queries'
+import { wrap } from './helpers/wrap'
 
 const user = {
   id: 'u1',
@@ -34,18 +30,12 @@ const user = {
   twoFactorEnabled: false,
 }
 
-const wrap = (overrides: Partial<typeof user> = {}): JSX.Element => {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
-  client.setQueryData(sessionKey, {
-    user: { ...user, ...overrides },
-    session: { id: 's1' },
-  })
-  return (
-    <QueryClientProvider client={client}>
-      <TwoFactorSection />
-    </QueryClientProvider>
+const renderSection = (overrides: Partial<typeof user> = {}): void => {
+  render(
+    wrap(<TwoFactorSection />, {
+      user: { ...user, ...overrides },
+      session: { id: 's1' },
+    })
   )
 }
 
@@ -65,7 +55,7 @@ const startSetup = async (): Promise<void> => {
     },
     error: null,
   })
-  render(wrap())
+  renderSection()
   submitPassword(/^set up$/i)
   await screen.findByAltText(/qr code/i)
 }
@@ -126,7 +116,7 @@ describe('TwoFactorSection', () => {
 
   it('turns off with the password', async () => {
     disable.mockResolvedValue({ data: { status: true }, error: null })
-    render(wrap({ twoFactorEnabled: true }))
+    renderSection({ twoFactorEnabled: true })
 
     expect(screen.getByText(/is on\./i)).toBeTruthy()
     submitPassword(/^turn off$/i)
@@ -141,7 +131,7 @@ describe('TwoFactorSection', () => {
       data: null,
       error: { status: 400, message: 'raw', code: 'INVALID_PASSWORD' },
     })
-    render(wrap())
+    renderSection()
 
     submitPassword(/^set up$/i)
 

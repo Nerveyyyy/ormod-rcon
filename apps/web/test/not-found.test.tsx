@@ -13,11 +13,9 @@ const { getSession } = vi.hoisted(() => {
   return { getSession: vi.fn() }
 })
 
-vi.mock('@/lib/auth-client', async (importOriginal) => {
-  return {
-    ...(await importOriginal<typeof import('@/lib/auth-client')>()),
-    authClient: { getSession, signOut: vi.fn() },
-  }
+vi.mock('@/lib/auth-client', async () => {
+  const { mockAuthClient } = await import('./helpers/auth-client')
+  return mockAuthClient({ getSession, signOut: vi.fn() })
 })
 
 import { NotFound } from '@/components/layout/not-found'

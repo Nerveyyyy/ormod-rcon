@@ -1,17 +1,18 @@
+import type { SetupBody } from '@ormod/api/schemas/setup'
 import type { QueryClient } from '@tanstack/react-query'
 import {
   queryOptions,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query'
-import { ApiError, apiFetch } from '@/lib/api'
+import { ApiError, api } from '@/lib/api'
 import { authClient, unwrap } from '@/lib/auth-client'
 import { SessionNotSavedError } from '@/lib/errors'
 
-export const sessionKey = ['session'] as const
+const AUTH_KEY = ['auth'] as const
 
 export const sessionQueryOptions = queryOptions({
-  queryKey: sessionKey,
+  queryKey: [...AUTH_KEY, 'session'],
   queryFn: async () => {
     return unwrap(await authClient.getSession())
   },
@@ -25,7 +26,7 @@ export const sessionQueryOptions = queryOptions({
 // refetches it; force the refetch and await it so guards read fresh state
 export const refetchUser = (queryClient: QueryClient): Promise<void> => {
   return queryClient.invalidateQueries({
-    queryKey: sessionKey,
+    queryKey: sessionQueryOptions.queryKey,
     refetchType: 'all',
   })
 }
@@ -169,35 +170,19 @@ export const useSignInPasskey = () => {
   })
 }
 
-export interface SetupInput {
-  communityName: string
-  name: string
-  email: string
-  password: string
-}
-
 export const useSetup = () => {
   return useMutation({
     meta: { authFlow: true },
-    mutationFn: async (input: SetupInput): Promise<void> => {
-      const res = await apiFetch('/api/setup', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(input),
-      })
-      if (!res.ok) {
-        const body = (await res.json().catch(() => {
-          return {}
-        })) as {
-          message?: string
-          code?: string
-        }
-        throw new ApiError(
-          res.status,
-          body.message ?? 'Request failed',
-          body.code
-        )
-      }
+    mutationFn: (body: SetupBody) => {
+      return api<undefined>('/api/setup', { method: 'POST', body })
     },
   })
 }
+
+export const activeRoleQueryOptions = queryOptions({
+  queryKey: [...AUTH_KEY, 'active-role'],
+  queryFn: async () => {
+    return unwrap(await authClient.organization.getActiveMemberRole())
+  },
+  staleTime: Infinity,
+})

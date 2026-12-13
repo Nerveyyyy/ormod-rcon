@@ -43,6 +43,12 @@
   --yellow-dim: #6e6220;
   --yellow-bg: rgba(216, 196, 74, 0.1);
 
+  --bg-deep: #0b0c0a;
+  --bg-glass: #0e0f0c;
+  --shade: #0a0907;
+  --orange-light: #f2a85c;
+  --red-deep: #781e1e;
+
   --text: #e0ded2;
   --text-bright: #f2f0e4;
   --muted: #b0ae9e;
@@ -79,6 +85,12 @@
 
   --color-destructive: var(--red);
   --color-destructive-foreground: var(--text-bright);
+  --color-destructive-dim: var(--red-dim);
+  --color-destructive-deep: var(--red-deep);
+
+  --color-bright: var(--text-bright);
+  --color-primary-bright: var(--orange-bright);
+  --color-glass: var(--bg-glass);
 
   --color-border: var(--border);
   --color-input: var(--border2);

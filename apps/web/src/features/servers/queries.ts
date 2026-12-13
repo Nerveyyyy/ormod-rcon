@@ -14,12 +14,9 @@ import {
 } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 
-const serversKey = ['servers'] as const
+const SERVERS_KEY = ['servers'] as const
 
-export type ServersSearch = Pick<
-  ListServersQuery,
-  'sort' | 'order' | 'secure'
-> & {
+type ServersSearch = Pick<ListServersQuery, 'sort' | 'order' | 'secure'> & {
   q: string
 }
 
@@ -29,7 +26,7 @@ const serverPath = (id: string): string => {
 
 export const serversInfiniteQueryOptions = (search: ServersSearch) => {
   return infiniteQueryOptions({
-    queryKey: [...serversKey, 'list', search],
+    queryKey: [...SERVERS_KEY, 'list', search],
     queryFn: ({ pageParam }) => {
       return api<ServerPage>('/api/servers', {
         query: {
@@ -52,7 +49,7 @@ export const serversInfiniteQueryOptions = (search: ServersSearch) => {
 
 export const serverQueryOptions = (id: string) => {
   return queryOptions({
-    queryKey: [...serversKey, 'detail', id],
+    queryKey: [...SERVERS_KEY, 'detail', id],
     queryFn: () => {
       return api<Server>(serverPath(id))
     },
@@ -66,7 +63,7 @@ export const useCreateServer = () => {
       return api<Server>('/api/servers', { method: 'POST', body })
     },
     onSuccess: (): Promise<void> => {
-      return queryClient.invalidateQueries({ queryKey: serversKey })
+      return queryClient.invalidateQueries({ queryKey: SERVERS_KEY })
     },
   })
 }
@@ -78,7 +75,7 @@ export const useUpdateServer = (id: string) => {
       return api<Server>(serverPath(id), { method: 'PATCH', body })
     },
     onSuccess: (): Promise<void> => {
-      return queryClient.invalidateQueries({ queryKey: serversKey })
+      return queryClient.invalidateQueries({ queryKey: SERVERS_KEY })
     },
   })
 }
@@ -92,7 +89,7 @@ export const useDeleteServer = (id: string) => {
     // marks only, an active refetch would 404 on the page being left
     onSuccess: (): Promise<void> => {
       return queryClient.invalidateQueries({
-        queryKey: serversKey,
+        queryKey: SERVERS_KEY,
         refetchType: 'none',
       })
     },

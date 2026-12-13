@@ -1,12 +1,11 @@
 import { IconKey } from '@tabler/icons-react'
-import { useForm } from '@tanstack/react-form'
 import { useQuery } from '@tanstack/react-query'
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { useAppForm } from '@/components/form/use-app-form'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
-import { Input } from '@/components/ui/input'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
 import {
@@ -21,7 +20,7 @@ export const PasskeySection = (): JSX.Element => {
   const deletePasskey = useDeletePasskey()
   const [confirmingId, setConfirmingId] = useState<string>()
 
-  const form = useForm({
+  const form = useAppForm({
     defaultValues: { name: '' },
     onSubmit: ({ value, formApi }): void => {
       deletePasskey.reset()
@@ -132,44 +131,29 @@ export const PasskeySection = (): JSX.Element => {
         </ul>
       )}
 
-      <form
-        className="flex items-end gap-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          e.stopPropagation()
-          void form.handleSubmit()
-        }}
-      >
-        <form.Field name="name">
-          {(field) => {
-            return (
-              <div className="flex-1 space-y-1">
-                <label
-                  htmlFor="passkey-name"
-                  className="text-sm text-muted-foreground"
-                >
-                  {m.common_name()}
-                </label>
-                <Input
+      <form.AppForm>
+        <form.Form className="flex items-end gap-2">
+          <form.AppField name="name">
+            {(field) => {
+              return (
+                <field.TextField
                   id="passkey-name"
+                  label={m.common_name()}
+                  className="flex-1"
+                  labelClassName="text-sm font-normal text-muted-foreground"
                   maxLength={64}
                   placeholder={m.account_passkeys_name_placeholder()}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => {
-                    field.handleChange(e.target.value)
-                  }}
                 />
-              </div>
-            )
-          }}
-        </form.Field>
-        <Button type="submit" disabled={addPasskey.isPending}>
-          {addPasskey.isPending
-            ? m.account_passkeys_adding()
-            : m.account_passkeys_add()}
-        </Button>
-      </form>
+              )
+            }}
+          </form.AppField>
+          <Button type="submit" disabled={addPasskey.isPending}>
+            {addPasskey.isPending
+              ? m.account_passkeys_adding()
+              : m.account_passkeys_add()}
+          </Button>
+        </form.Form>
+      </form.AppForm>
     </section>
   )
 }

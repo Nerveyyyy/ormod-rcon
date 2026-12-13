@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { z } from 'zod'
 import { AuthForegroundCard } from '@/components/auth/auth-foreground-card'
 import { AuthLayout } from '@/components/auth/auth-layout'
 import { ChangePasswordForm } from '@/features/auth/change-password-form'
@@ -15,11 +16,19 @@ import { m } from '@/paraglide/messages.js'
 
 type Step = 'credentials' | 'changePassword'
 
-interface LoginSearch {
-  redirect?: string
-  sig?: string
-  step?: 'twoFactor'
+const isInternal = (target: string): boolean => {
+  return (
+    target.startsWith('/') &&
+    !target.startsWith('//') &&
+    new URL(target, window.location.origin).origin === window.location.origin
+  )
 }
+
+const loginSearch = z.object({
+  redirect: z.string().refine(isInternal).optional().catch(undefined),
+  sig: z.string().optional().catch(undefined),
+  step: z.literal('twoFactor').optional().catch(undefined),
+})
 
 const LoginPage = (): JSX.Element => {
   const navigate = useNavigate()
@@ -62,6 +71,7 @@ const LoginPage = (): JSX.Element => {
           subtitle={m.auth_changepassword_subtitle()}
         >
           <ChangePasswordForm
+            variant="auth"
             onComplete={() => {
               toast.success(m.auth_changepassword_success())
               finish()
@@ -122,20 +132,7 @@ const LoginPage = (): JSX.Element => {
 }
 
 export const Route = createFileRoute('/login')({
-  validateSearch: (search: Record<string, unknown>): LoginSearch => {
-    const target =
-      typeof search.redirect === 'string' ? search.redirect : undefined
-    const isInternal =
-      !!target &&
-      target.startsWith('/') &&
-      !target.startsWith('//') &&
-      new URL(target, window.location.origin).origin === window.location.origin
-    return {
-      redirect: isInternal ? target : undefined,
-      sig: typeof search.sig === 'string' ? search.sig : undefined,
-      step: search.step === 'twoFactor' ? 'twoFactor' : undefined,
-    }
-  },
+  validateSearch: loginSearch,
   beforeLoad: redirectIfSignedIn,
   component: LoginPage,
   head: () => {

@@ -57,7 +57,7 @@ const buildRouter = (scoped: boolean) => {
   })
 }
 
-describe('route error scope', () => {
+describe('RouteError', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })

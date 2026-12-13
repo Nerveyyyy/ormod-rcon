@@ -6,16 +6,14 @@ const { getSession } = vi.hoisted(() => {
   return { getSession: vi.fn() }
 })
 
-vi.mock('@/lib/auth-client', async (importOriginal) => {
-  return {
-    ...(await importOriginal<typeof import('@/lib/auth-client')>()),
-    authClient: { getSession },
-  }
+vi.mock('@/lib/auth-client', async () => {
+  const { mockAuthClient } = await import('./helpers/auth-client')
+  return mockAuthClient({ getSession })
 })
 
 import { redirectIfSignedIn, requireSession } from '@/features/auth/guards'
-import { sessionKey } from '@/features/auth/queries'
 import { ApiError } from '@/lib/api'
+import { SESSION_KEY } from './helpers/session-key'
 
 beforeEach(() => {
   getSession.mockReset()
@@ -31,7 +29,7 @@ const sessionOf = (mustChangePassword: boolean): unknown => {
 
 const seeded = (mustChangePassword: boolean): QueryClient => {
   const queryClient = makeClient()
-  queryClient.setQueryData(sessionKey, sessionOf(mustChangePassword))
+  queryClient.setQueryData(SESSION_KEY, sessionOf(mustChangePassword))
   getSession.mockResolvedValue({
     data: sessionOf(mustChangePassword),
     error: null,
@@ -85,7 +83,7 @@ describe('requireSession', () => {
   it('rechecks an invalidated session instead of trusting it', async () => {
     const queryClient = seeded(false)
     await queryClient.invalidateQueries({
-      queryKey: sessionKey,
+      queryKey: SESSION_KEY,
       refetchType: 'none',
     })
     getSession.mockResolvedValue({ data: null, error: null })
@@ -99,7 +97,7 @@ describe('requireSession', () => {
   it('lets /login stay put after an invalidated session is gone', async () => {
     const queryClient = seeded(false)
     await queryClient.invalidateQueries({
-      queryKey: sessionKey,
+      queryKey: SESSION_KEY,
       refetchType: 'none',
     })
     getSession.mockResolvedValue({ data: null, error: null })
@@ -132,9 +130,7 @@ describe('requireSession', () => {
       options: { to: '/login', search: { redirect: location.href } },
     })
   })
-})
 
-describe('requireSession setup', () => {
   it.each(['SETUP_REQUIRED', 'SETUP_EXPIRED'])(
     'redirects to /setup on %s',
     async (code) => {
@@ -152,9 +148,7 @@ describe('requireSession setup', () => {
       expect(error).toMatchObject({ options: { to: '/setup' } })
     }
   )
-})
 
-describe('requireSession errors', () => {
   it.each([
     ['a 503', unavailable],
     ['a network error', offline],
@@ -195,7 +189,7 @@ describe('redirectIfSignedIn', () => {
       redirectIfSignedIn({ context: { queryClient }, search: { sig: 'abc' } })
     ).resolves.toBeUndefined()
     expect(getSession).toHaveBeenCalledOnce()
-    expect(queryClient.getQueryData(sessionKey)).toEqual(sessionOf(true))
+    expect(queryClient.getQueryData(SESSION_KEY)).toEqual(sessionOf(true))
   })
 
   it('does nothing when there is no session', async () => {

@@ -9,7 +9,7 @@ export const FormError = ({
     <div
       role="alert"
       className={cn(
-        'w-full rounded-[4px] border border-[var(--red-dim)] bg-[rgba(120,30,30,0.35)] px-[13px] py-[9px] font-mono text-xs leading-[1.5] text-destructive',
+        'w-full rounded-[4px] border border-destructive-dim bg-destructive-deep/35 px-[13px] py-[9px] font-mono text-xs leading-[1.5] text-destructive',
         className
       )}
       {...props}

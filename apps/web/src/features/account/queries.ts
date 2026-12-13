@@ -6,10 +6,10 @@ import {
 import { refetchUser } from '@/features/auth/queries'
 import { authClient, unwrap } from '@/lib/auth-client'
 
-const passkeysKey = ['passkeys'] as const
+const ACCOUNT_KEY = ['account'] as const
 
 export const passkeysQueryOptions = queryOptions({
-  queryKey: passkeysKey,
+  queryKey: [...ACCOUNT_KEY, 'passkeys'],
   queryFn: async () => {
     return unwrap(await authClient.passkey.listUserPasskeys())
   },
@@ -24,7 +24,7 @@ export const useAddPasskey = () => {
       )
     },
     onSuccess: (): Promise<void> => {
-      return queryClient.invalidateQueries({ queryKey: passkeysKey })
+      return queryClient.invalidateQueries({ queryKey: ACCOUNT_KEY })
     },
   })
 }
@@ -36,7 +36,7 @@ export const useDeletePasskey = () => {
       return unwrap(await authClient.passkey.deletePasskey({ id }))
     },
     onSuccess: (): Promise<void> => {
-      return queryClient.invalidateQueries({ queryKey: passkeysKey })
+      return queryClient.invalidateQueries({ queryKey: ACCOUNT_KEY })
     },
   })
 }
@@ -69,7 +69,7 @@ export const useEnableTwoFactor = () => {
   })
 }
 
-export const useVerifyTotp = () => {
+export const useVerifyTotpSetup = () => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async ({ code }: { code: string }) => {

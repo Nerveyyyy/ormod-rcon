@@ -20,21 +20,18 @@ const { signInEmail, verifyTotp, signOut, changePassword, getSession } =
     }
   })
 
-vi.mock('@/lib/auth-client', async (importOriginal) => {
-  return {
-    ...(await importOriginal<typeof import('@/lib/auth-client')>()),
-    authClient: {
-      signIn: { email: signInEmail },
-      twoFactor: { verifyTotp, verifyBackupCode: vi.fn() },
-      changePassword,
-      signOut,
-      getSession,
-    },
-  }
+vi.mock('@/lib/auth-client', async () => {
+  const { mockAuthClient } = await import('./helpers/auth-client')
+  return mockAuthClient({
+    signIn: { email: signInEmail },
+    twoFactor: { verifyTotp, verifyBackupCode: vi.fn() },
+    changePassword,
+    signOut,
+    getSession,
+  })
 })
 
 import {
-  sessionKey,
   sessionQueryOptions,
   useChangePassword,
   useSignIn,
@@ -56,12 +53,12 @@ const mockSession = (value: typeof session | null): void => {
   getSession.mockResolvedValue({ data: value, error: null })
 }
 
-describe('auth mutations', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
+beforeEach(() => {
+  vi.clearAllMocks()
+})
 
-  it('useSignIn returns the 2FA challenge flag', async () => {
+describe('useSignIn', () => {
+  it('returns the 2FA challenge flag', async () => {
     signInEmail.mockResolvedValue({
       data: { twoFactorRedirect: true },
       error: null,
@@ -81,7 +78,7 @@ describe('auth mutations', () => {
     })
   })
 
-  it('useSignIn fetches the session into an empty cache without 2FA', async () => {
+  it('fetches the session into an empty cache without 2FA', async () => {
     signInEmail.mockResolvedValue({ data: {}, error: null })
     mockSession(session)
     const client = new QueryClient()
@@ -97,10 +94,10 @@ describe('auth mutations', () => {
     await waitFor(() => {
       expect(result.current.isSuccess).toBe(true)
     })
-    expect(client.getQueryData(sessionKey)).toEqual(session)
+    expect(client.getQueryData(sessionQueryOptions.queryKey)).toEqual(session)
   })
 
-  it('useSignIn fails with SessionNotSavedError when there is no session', async () => {
+  it('fails with SessionNotSavedError when there is no session', async () => {
     signInEmail.mockResolvedValue({ data: {}, error: null })
     mockSession(null)
     const client = new QueryClient()
@@ -118,7 +115,7 @@ describe('auth mutations', () => {
     })
   })
 
-  it('useSignIn succeeds when a session exists', async () => {
+  it('succeeds when a session exists', async () => {
     signInEmail.mockResolvedValue({ data: {}, error: null })
     mockSession(session)
     const client = new QueryClient()
@@ -136,25 +133,7 @@ describe('auth mutations', () => {
     })
   })
 
-  it('useVerifyTotp fails with SessionNotSavedError when there is no session', async () => {
-    verifyTotp.mockResolvedValue({ data: { token: 't' }, error: null })
-    mockSession(null)
-    const client = new QueryClient()
-    const { result } = renderHook(
-      () => {
-        return useVerifyTotp()
-      },
-      { wrapper: makeWrapper(client) }
-    )
-
-    result.current.mutate({ code: '123456', trustDevice: false })
-
-    await waitFor(() => {
-      expect(result.current.error).toBeInstanceOf(SessionNotSavedError)
-    })
-  })
-
-  it('useSignIn does not refetch the session on a 2FA challenge', async () => {
+  it('does not refetch the session on a 2FA challenge', async () => {
     signInEmail.mockResolvedValue({
       data: { twoFactorRedirect: true },
       error: null,
@@ -174,10 +153,10 @@ describe('auth mutations', () => {
       expect(result.current.isSuccess).toBe(true)
     })
     expect(getSession).not.toHaveBeenCalled()
-    expect(client.getQueryData(sessionKey)).toBeUndefined()
+    expect(client.getQueryData(sessionQueryOptions.queryKey)).toBeUndefined()
   })
 
-  it('useSignIn throws ApiError on an auth error', async () => {
+  it('throws ApiError on an auth error', async () => {
     signInEmail.mockResolvedValue({
       data: null,
       error: { status: 401, code: 'INVALID', message: 'bad creds' },
@@ -200,8 +179,28 @@ describe('auth mutations', () => {
       })
     })
   })
+})
 
-  it('useVerifyTotp fetches the session on success', async () => {
+describe('useVerifyTotp', () => {
+  it('fails with SessionNotSavedError when there is no session', async () => {
+    verifyTotp.mockResolvedValue({ data: { token: 't' }, error: null })
+    mockSession(null)
+    const client = new QueryClient()
+    const { result } = renderHook(
+      () => {
+        return useVerifyTotp()
+      },
+      { wrapper: makeWrapper(client) }
+    )
+
+    result.current.mutate({ code: '123456', trustDevice: false })
+
+    await waitFor(() => {
+      expect(result.current.error).toBeInstanceOf(SessionNotSavedError)
+    })
+  })
+
+  it('fetches the session on success', async () => {
     verifyTotp.mockResolvedValue({ data: { token: 't' }, error: null })
     mockSession(session)
     const client = new QueryClient()
@@ -217,14 +216,16 @@ describe('auth mutations', () => {
     await waitFor(() => {
       expect(result.current.isSuccess).toBe(true)
     })
-    expect(client.getQueryData(sessionKey)).toEqual(session)
+    expect(client.getQueryData(sessionQueryOptions.queryKey)).toEqual(session)
     expect(verifyTotp).toHaveBeenCalledWith({
       code: '123456',
       trustDevice: true,
     })
   })
+})
 
-  it('useSignOut treats a 401 as success', async () => {
+describe('useSignOut', () => {
+  it('treats a 401 as success', async () => {
     signOut.mockResolvedValue({
       data: null,
       error: { status: 401, message: 'no session' },
@@ -244,7 +245,7 @@ describe('auth mutations', () => {
     })
   })
 
-  it('useSignOut surfaces other errors', async () => {
+  it('surfaces other errors', async () => {
     signOut.mockResolvedValue({
       data: null,
       error: { status: 500, message: 'boom' },
@@ -263,8 +264,10 @@ describe('auth mutations', () => {
       expect(result.current.isError).toBe(true)
     })
   })
+})
 
-  it('useChangePassword revokes other sessions', async () => {
+describe('useChangePassword', () => {
+  it('revokes other sessions', async () => {
     changePassword.mockResolvedValue({ data: { token: 't' }, error: null })
     const client = new QueryClient()
     const { result } = renderHook(
@@ -289,7 +292,7 @@ describe('auth mutations', () => {
 
 describe('sessionQueryOptions', () => {
   it('keys on the session', () => {
-    expect(sessionQueryOptions.queryKey).toEqual(sessionKey)
+    expect(sessionQueryOptions.queryKey).toEqual(['auth', 'session'])
   })
 
   it('does not refetch on window focus', async () => {

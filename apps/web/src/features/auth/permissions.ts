@@ -1,18 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { queryOptions, useQuery } from '@tanstack/react-query'
-import { authClient, unwrap } from '@/lib/auth-client'
+import { useQuery } from '@tanstack/react-query'
+import { authClient } from '@/lib/auth-client'
+import { activeRoleQueryOptions } from './queries'
 
 type Permissions = Parameters<
   typeof authClient.organization.checkRolePermission
 >[0]['permissions']
-
-const activeRoleQueryOptions = queryOptions({
-  queryKey: ['active-member-role'],
-  queryFn: async () => {
-    return unwrap(await authClient.organization.getActiveMemberRole())
-  },
-  staleTime: Infinity,
-})
 
 // Hides what the role cannot do. The api still checks every request.
 export const useCan = (permissions: Permissions): boolean => {

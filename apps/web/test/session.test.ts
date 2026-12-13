@@ -1,13 +1,13 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { sessionKey } from '@/features/auth/queries'
 import {
   createSessionLostHandler,
   endSession,
   isSessionLost,
 } from '@/features/auth/session'
 import { ApiError } from '@/lib/api'
+import { SESSION_KEY } from './helpers/session-key'
 
 vi.mock('sonner', () => {
   return { toast: vi.fn() }
@@ -33,7 +33,7 @@ describe('isSessionLost', () => {
 describe('endSession', () => {
   it('removes the session, navigates, then clears queries and mutations', async () => {
     const client = new QueryClient()
-    client.setQueryData(sessionKey, { id: 'u1' })
+    client.setQueryData(SESSION_KEY, { id: 'u1' })
     client.setQueryData(['servers'], [])
     await client
       .getMutationCache()
@@ -46,7 +46,7 @@ describe('endSession', () => {
 
     const seen: Record<string, number> = {}
     const navigate = vi.fn(() => {
-      seen.session = client.getQueryCache().find({ queryKey: sessionKey })
+      seen.session = client.getQueryCache().find({ queryKey: SESSION_KEY })
         ? 1
         : 0
       seen.queries = client.getQueryCache().getAll().length

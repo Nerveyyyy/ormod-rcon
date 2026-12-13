@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 
-interface SearchInputProps {
+interface Props {
   value: string
   // keep it stable (useCallback), a new function restarts the wait
   onChange: (value: string) => void
@@ -21,7 +21,7 @@ export const SearchInput = ({
   label,
   placeholder,
   className,
-}: SearchInputProps): JSX.Element => {
+}: Props): JSX.Element => {
   const [text, setText] = useState(value)
 
   // the URL changed on its own, e.g. the back button

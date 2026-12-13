@@ -5,13 +5,12 @@ import {
   IconLock,
   IconMail,
 } from '@tabler/icons-react'
-import { useForm } from '@tanstack/react-form'
 import type { JSX } from 'react'
 import { useState } from 'react'
+import { useAppForm } from '@/components/form/use-app-form'
 import { Turnstile, turnstileSiteKey } from '@/components/turnstile'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
-import { Input } from '@/components/ui/input'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
 import { useSignIn, useSignInPasskey } from './queries'
@@ -34,7 +33,7 @@ export const SignInForm = ({
   const [captchaToken, setCaptchaToken] = useState<string | null>(null)
   const [captchaReset, setCaptchaReset] = useState(0)
 
-  const form = useForm({
+  const form = useAppForm({
     defaultValues: { email: '', password: '' },
     onSubmit: ({ value }): void => {
       signIn.mutate(
@@ -59,132 +58,103 @@ export const SignInForm = ({
   })
 
   return (
-    <form
-      className="auth-form"
-      onSubmit={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        void form.handleSubmit()
-      }}
-    >
-      {error && <FormError className="mb-3">{errorMessage(error)}</FormError>}
+    <form.AppForm>
+      <form.Form className="auth-form">
+        {error && <FormError className="mb-3">{errorMessage(error)}</FormError>}
 
-      <form.Field name="email">
-        {(field) => {
-          return (
-            <div className="group relative flex items-center">
-              <label className="sr-only" htmlFor="login-email">
-                {m.common_email()}
-              </label>
-              <span
-                className="pointer-events-none absolute left-3 inline-flex text-[rgba(224,222,210,0.4)] transition-colors group-focus-within:text-primary"
-                aria-hidden="true"
-              >
-                <IconMail size={16} stroke={1.75} />
-              </span>
-              <Input
-                variant="filled"
-                className="pl-10"
+        <form.AppField name="email">
+          {(field) => {
+            return (
+              <field.TextField
+                variant="auth"
                 id="login-email"
+                label={m.common_email()}
+                icon={<IconMail size={16} stroke={1.75} />}
+                inputClassName="pl-10"
                 type="email"
                 autoComplete="email"
                 placeholder={m.auth_signin_email_placeholder()}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                }}
               />
-            </div>
-          )
-        }}
-      </form.Field>
+            )
+          }}
+        </form.AppField>
 
-      <form.Field name="password">
-        {(field) => {
-          return (
-            <div className="group relative flex items-center">
-              <label className="sr-only" htmlFor="login-password">
-                {m.common_password()}
-              </label>
-              <span
-                className="pointer-events-none absolute left-3 inline-flex text-[rgba(224,222,210,0.4)] transition-colors group-focus-within:text-primary"
-                aria-hidden="true"
-              >
-                <IconLock size={16} stroke={1.75} />
-              </span>
-              <Input
-                variant="filled"
-                className="pr-11 pl-10"
+        <form.AppField name="password">
+          {(field) => {
+            return (
+              <field.TextField
+                variant="auth"
                 id="login-password"
+                label={m.common_password()}
+                icon={<IconLock size={16} stroke={1.75} />}
+                inputClassName="pr-11 pl-10"
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
                 placeholder={m.auth_signin_password_placeholder()}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                }}
-              />
-              <Button
-                type="button"
-                variant="muted"
-                size="icon"
-                className="absolute right-2"
-                onClick={() => {
-                  setShowPassword((v) => {
-                    return !v
-                  })
-                }}
-                aria-label={
-                  showPassword
-                    ? m.auth_signin_hide_password()
-                    : m.auth_signin_show_password()
+                trailing={
+                  <Button
+                    type="button"
+                    variant="muted"
+                    size="icon"
+                    className="absolute right-2"
+                    onClick={() => {
+                      setShowPassword((v) => {
+                        return !v
+                      })
+                    }}
+                    aria-label={
+                      showPassword
+                        ? m.auth_signin_hide_password()
+                        : m.auth_signin_show_password()
+                    }
+                    aria-pressed={showPassword}
+                  >
+                    {showPassword ? (
+                      <IconEyeOff size={18} stroke={1.75} />
+                    ) : (
+                      <IconEye size={18} stroke={1.75} />
+                    )}
+                  </Button>
                 }
-                aria-pressed={showPassword}
-              >
-                {showPassword ? (
-                  <IconEyeOff size={18} stroke={1.75} />
-                ) : (
-                  <IconEye size={18} stroke={1.75} />
-                )}
-              </Button>
-            </div>
-          )
-        }}
-      </form.Field>
+              />
+            )
+          }}
+        </form.AppField>
 
-      {siteKey && (
-        <Turnstile
-          key={captchaReset}
-          siteKey={siteKey}
-          onToken={setCaptchaToken}
-        />
-      )}
+        {siteKey && (
+          <Turnstile
+            key={captchaReset}
+            siteKey={siteKey}
+            onToken={setCaptchaToken}
+          />
+        )}
 
-      <Button
-        type="submit"
-        variant="glow"
-        size="lg"
-        className="mt-1 w-full"
-        disabled={pending || (siteKey !== undefined && !captchaToken)}
-      >
-        {signIn.isPending ? m.auth_signin_submitting() : m.auth_signin_submit()}
-      </Button>
+        <Button
+          type="submit"
+          variant="glow"
+          size="lg"
+          className="mt-1 w-full"
+          disabled={pending || (siteKey !== undefined && !captchaToken)}
+        >
+          {signIn.isPending
+            ? m.auth_signin_submitting()
+            : m.auth_signin_submit()}
+        </Button>
 
-      <Button
-        type="button"
-        variant="subtle"
-        size="md"
-        className="w-full"
-        disabled={pending}
-        onClick={() => {
-          signInPasskey.mutate(undefined, { onSuccess: onComplete })
-        }}
-      >
-        <IconKey size={16} stroke={1.75} aria-hidden="true" />
-        {m.auth_signin_passkey()}
-      </Button>
-    </form>
+        <Button
+          type="button"
+          variant="subtle"
+          size="md"
+          className="w-full"
+          disabled={pending}
+          onClick={() => {
+            signInPasskey.mutate(undefined, { onSuccess: onComplete })
+          }}
+        >
+          <IconKey size={16} stroke={1.75} aria-hidden="true" />
+          {m.auth_signin_passkey()}
+        </Button>
+      </form.Form>
+    </form.AppForm>
   )
 }

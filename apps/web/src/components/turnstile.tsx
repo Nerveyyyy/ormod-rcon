@@ -67,8 +67,9 @@ export const Turnstile = ({ siteKey, onToken }: Props): JSX.Element => {
   useEffect(() => {
     let widgetId: string | undefined
     let cancelled = false
-    void loadScript()
-      .then((api) => {
+    const mount = async (): Promise<void> => {
+      try {
+        const api = await loadScript()
         if (cancelled || !container.current) return
         widgetId = api.render(container.current, {
           sitekey: siteKey,
@@ -83,10 +84,11 @@ export const Turnstile = ({ siteKey, onToken }: Props): JSX.Element => {
             onTokenRef.current(null)
           },
         })
-      })
-      .catch(() => {
+      } catch {
         // the widget stays blank and submit stays disabled
-      })
+      }
+    }
+    void mount()
     return (): void => {
       cancelled = true
       if (widgetId) window.turnstile?.remove(widgetId)

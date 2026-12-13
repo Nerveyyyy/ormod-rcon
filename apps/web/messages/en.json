@@ -75,7 +75,6 @@
   "account_email_changed": "Email changed",
   "account_password_title": "Password",
   "account_password_description": "Changing it signs you out everywhere else.",
-  "account_password_same": "The new password must differ from the current one.",
   "account_passkeys_title": "Passkeys",
   "account_passkeys_description": "Sign in without a password, using this device or a security key.",
   "account_passkeys_empty": "No passkeys yet.",

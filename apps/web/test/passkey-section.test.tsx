@@ -10,11 +10,11 @@ const { listUserPasskeys, addPasskey, deletePasskey } = vi.hoisted(() => {
   }
 })
 
-vi.mock('@/lib/auth-client', async (importOriginal) => {
-  return {
-    ...(await importOriginal<typeof import('@/lib/auth-client')>()),
-    authClient: { passkey: { listUserPasskeys, addPasskey, deletePasskey } },
-  }
+vi.mock('@/lib/auth-client', async () => {
+  const { mockAuthClient } = await import('./helpers/auth-client')
+  return mockAuthClient({
+    passkey: { listUserPasskeys, addPasskey, deletePasskey },
+  })
 })
 
 vi.mock('sonner', () => {

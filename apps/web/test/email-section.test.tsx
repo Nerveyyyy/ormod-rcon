@@ -1,17 +1,13 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { JSX } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { changeEmail, success } = vi.hoisted(() => {
   return { changeEmail: vi.fn(), success: vi.fn() }
 })
 
-vi.mock('@/lib/auth-client', async (importOriginal) => {
-  return {
-    ...(await importOriginal<typeof import('@/lib/auth-client')>()),
-    authClient: { changeEmail },
-  }
+vi.mock('@/lib/auth-client', async () => {
+  const { mockAuthClient } = await import('./helpers/auth-client')
+  return mockAuthClient({ changeEmail })
 })
 
 vi.mock('sonner', () => {
@@ -19,21 +15,11 @@ vi.mock('sonner', () => {
 })
 
 import { EmailSection } from '@/features/account/email-section'
-import { sessionKey } from '@/features/auth/queries'
+import { wrap } from './helpers/wrap'
 
-const wrap = (): JSX.Element => {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
-  client.setQueryData(sessionKey, {
-    user: { id: 'u1', email: 'admin@ormod.local', mustChangePassword: false },
-    session: { id: 's1' },
-  })
-  return (
-    <QueryClientProvider client={client}>
-      <EmailSection />
-    </QueryClientProvider>
-  )
+const session = {
+  user: { id: 'u1', email: 'admin@ormod.local', mustChangePassword: false },
+  session: { id: 's1' },
 }
 
 const fill = (email: string, password: string): void => {
@@ -52,7 +38,7 @@ describe('EmailSection', () => {
 
   it('sends the password in the request body and resets on success', async () => {
     changeEmail.mockResolvedValue({ data: {}, error: null })
-    render(wrap())
+    render(wrap(<EmailSection />, session))
 
     fill('me@example.com', 'my-pw')
     fireEvent.click(screen.getByRole('button', { name: /change email/i }))
@@ -72,7 +58,7 @@ describe('EmailSection', () => {
       data: null,
       error: { status: 400, message: 'raw', code: 'INVALID_PASSWORD' },
     })
-    render(wrap())
+    render(wrap(<EmailSection />, session))
 
     fill('me@example.com', 'bad')
     fireEvent.click(screen.getByRole('button', { name: /change email/i }))
@@ -85,7 +71,7 @@ describe('EmailSection', () => {
       data: null,
       error: { status: 409, message: 'raw', code: 'EMAIL_IN_USE' },
     })
-    render(wrap())
+    render(wrap(<EmailSection />, session))
 
     fill('taken@example.com', 'my-pw')
     fireEvent.click(screen.getByRole('button', { name: /change email/i }))
@@ -96,7 +82,7 @@ describe('EmailSection', () => {
   })
 
   it('disables submit when the new email matches the current one', () => {
-    render(wrap())
+    render(wrap(<EmailSection />, session))
 
     const button = screen.getByRole('button', { name: /change email/i })
     expect(button).toHaveProperty('disabled', true)

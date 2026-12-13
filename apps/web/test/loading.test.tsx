@@ -1,4 +1,3 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -45,14 +44,9 @@ vi.mock('@/features/oauth/queries', () => {
 })
 
 import { OAuthConsent } from '@/features/oauth/oauth-consent'
+import { wrap } from './helpers/wrap'
 
-const wrap = (node: ReactNode): ReactNode => {
-  return (
-    <QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>
-  )
-}
-
-describe('loading states', () => {
+describe('OAuthConsent', () => {
   it('shows a loading card while the OAuth client is loading', () => {
     render(wrap(<OAuthConsent clientId="c" user="u@example.com" />))
 

@@ -17,7 +17,11 @@ import { errorMessage } from '@/lib/errors'
 import { pageTitle } from '@/lib/page-title'
 import { m } from '@/paraglide/messages.js'
 
-const DeleteServer = ({ id }: { id: string }): JSX.Element => {
+interface Props {
+  id: string
+}
+
+const DeleteServer = ({ id }: Props): JSX.Element => {
   const navigate = useNavigate()
   const remove = useDeleteServer(id)
   const [confirming, setConfirming] = useState(false)

@@ -7,11 +7,11 @@ import { useSignOut } from '@/features/auth/queries'
 import { endSession } from '@/features/auth/session'
 import { errorMessage } from '@/lib/errors'
 
-export const AppLayout = ({
-  children,
-}: {
+interface Props {
   children: ReactNode
-}): JSX.Element => {
+}
+
+export const AppLayout = ({ children }: Props): JSX.Element => {
   const signOut = useSignOut()
   const navigate = useNavigate()
   const queryClient = useQueryClient()

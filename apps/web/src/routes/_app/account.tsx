@@ -2,8 +2,8 @@ import { createFileRoute } from '@tanstack/react-router'
 import type { JSX } from 'react'
 import { EmailSection } from '@/features/account/email-section'
 import { PasskeySection } from '@/features/account/passkey-section'
-import { PasswordSection } from '@/features/account/password-section'
 import { TwoFactorSection } from '@/features/account/two-factor-section'
+import { ChangePasswordForm } from '@/features/auth/change-password-form'
 import { pageTitle } from '@/lib/page-title'
 import { m } from '@/paraglide/messages.js'
 
@@ -14,7 +14,7 @@ const AccountPage = (): JSX.Element => {
         {m.common_account()}
       </h1>
       <EmailSection />
-      <PasswordSection />
+      <ChangePasswordForm variant="account" />
       <PasskeySection />
       <TwoFactorSection />
     </div>

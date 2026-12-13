@@ -14,6 +14,8 @@ const wrongAddress = (): string => {
 }
 
 const API_MESSAGES = {
+  NOT_SIGNED_IN: m.error_session_expired,
+  PERMISSION_DENIED: m.error_forbidden,
   PASSWORD_CHANGE_REQUIRED: m.error_password_change_required,
   ORIGIN_NOT_ALLOWED: wrongAddress,
   SETUP_REQUIRED: m.error_generic,

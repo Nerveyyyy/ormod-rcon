@@ -1,10 +1,8 @@
-import { useForm } from '@tanstack/react-form'
 import type { JSX } from 'react'
 import { useState } from 'react'
+import { useAppForm } from '@/components/form/use-app-form'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { ApiError } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
@@ -19,7 +17,7 @@ export const SetupForm = ({ onComplete, onClosed }: Props): JSX.Element => {
   const setup = useSetup()
   const [mismatch, setMismatch] = useState(false)
 
-  const form = useForm({
+  const form = useAppForm({
     defaultValues: {
       communityName: '',
       name: '',
@@ -41,142 +39,102 @@ export const SetupForm = ({ onComplete, onClosed }: Props): JSX.Element => {
   })
 
   return (
-    <form
-      className="auth-form auth-form--stacked"
-      onSubmit={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        void form.handleSubmit()
-      }}
-    >
-      {mismatch && <FormError className="mb-3">{m.setup_mismatch()}</FormError>}
-      {setup.error && (
-        <FormError className="mb-3">{errorMessage(setup.error)}</FormError>
-      )}
+    <form.AppForm>
+      <form.Form className="auth-form auth-form--stacked">
+        {mismatch && (
+          <FormError className="mb-3">{m.setup_mismatch()}</FormError>
+        )}
+        {setup.error && (
+          <FormError className="mb-3">{errorMessage(setup.error)}</FormError>
+        )}
 
-      <form.Field name="communityName">
-        {(field) => {
-          return (
-            <div className="auth-form-group">
-              <Label htmlFor="setup-community">
-                {m.setup_community_label()}
-              </Label>
-              <Input
-                variant="filled"
+        <form.AppField name="communityName">
+          {(field) => {
+            return (
+              <field.TextField
+                variant="auth"
                 id="setup-community"
+                label={m.setup_community_label()}
                 autoFocus
                 required
                 maxLength={100}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                }}
               />
-            </div>
-          )
-        }}
-      </form.Field>
+            )
+          }}
+        </form.AppField>
 
-      <form.Field name="name">
-        {(field) => {
-          return (
-            <div className="auth-form-group">
-              <Label htmlFor="setup-name">{m.setup_name_label()}</Label>
-              <Input
-                variant="filled"
+        <form.AppField name="name">
+          {(field) => {
+            return (
+              <field.TextField
+                variant="auth"
                 id="setup-name"
+                label={m.setup_name_label()}
                 autoComplete="name"
                 required
                 maxLength={100}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                }}
               />
-            </div>
-          )
-        }}
-      </form.Field>
+            )
+          }}
+        </form.AppField>
 
-      <form.Field name="email">
-        {(field) => {
-          return (
-            <div className="auth-form-group">
-              <Label htmlFor="setup-email">{m.common_email()}</Label>
-              <Input
-                variant="filled"
+        <form.AppField name="email">
+          {(field) => {
+            return (
+              <field.TextField
+                variant="auth"
                 id="setup-email"
+                label={m.common_email()}
                 type="email"
                 autoComplete="email"
                 required
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                }}
               />
-            </div>
-          )
-        }}
-      </form.Field>
+            )
+          }}
+        </form.AppField>
 
-      <form.Field name="password">
-        {(field) => {
-          return (
-            <div className="auth-form-group">
-              <Label htmlFor="setup-password">{m.common_password()}</Label>
-              <Input
-                variant="filled"
+        <form.AppField name="password">
+          {(field) => {
+            return (
+              <field.TextField
+                variant="auth"
                 id="setup-password"
+                label={m.common_password()}
                 type="password"
                 autoComplete="new-password"
                 required
                 minLength={8}
                 maxLength={128}
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                }}
               />
-            </div>
-          )
-        }}
-      </form.Field>
+            )
+          }}
+        </form.AppField>
 
-      <form.Field name="confirm">
-        {(field) => {
-          return (
-            <div className="auth-form-group">
-              <Label htmlFor="setup-confirm">{m.setup_confirm_label()}</Label>
-              <Input
-                variant="filled"
+        <form.AppField name="confirm">
+          {(field) => {
+            return (
+              <field.TextField
+                variant="auth"
                 id="setup-confirm"
+                label={m.setup_confirm_label()}
                 type="password"
                 autoComplete="new-password"
                 required
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value)
-                }}
               />
-            </div>
-          )
-        }}
-      </form.Field>
+            )
+          }}
+        </form.AppField>
 
-      <Button
-        type="submit"
-        variant="glow"
-        size="lg"
-        className="mt-1 w-full"
-        disabled={setup.isPending}
-      >
-        {setup.isPending ? m.setup_submitting() : m.setup_submit()}
-      </Button>
-    </form>
+        <Button
+          type="submit"
+          variant="glow"
+          size="lg"
+          className="mt-1 w-full"
+          disabled={setup.isPending}
+        >
+          {setup.isPending ? m.setup_submitting() : m.setup_submit()}
+        </Button>
+      </form.Form>
+    </form.AppForm>
   )
 }
