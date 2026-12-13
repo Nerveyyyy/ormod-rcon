@@ -1,13 +1,22 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { inviteMember } = vi.hoisted(() => {
-  return { inviteMember: vi.fn() }
+const { inviteMember, getActiveMemberRole } = vi.hoisted(() => {
+  return { inviteMember: vi.fn(), getActiveMemberRole: vi.fn() }
 })
 
 vi.mock('@/lib/auth-client', async () => {
   const { mockAuthClient } = await import('./helpers/auth-client')
-  return mockAuthClient({ organization: { inviteMember } })
+  return mockAuthClient((original) => {
+    return {
+      organization: {
+        checkRolePermission: original.organization.checkRolePermission,
+        getActiveMemberRole,
+        inviteMember,
+      },
+    }
+  })
 })
 
 vi.mock('sonner', () => {
@@ -20,11 +29,45 @@ import { wrap } from './helpers/wrap'
 describe('InviteForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    getActiveMemberRole.mockResolvedValue({
+      data: { role: 'owner' },
+      error: null,
+    })
+  })
+
+  const roleOptions = (): string[] => {
+    const select = screen.getByLabelText('Role') as HTMLSelectElement
+    return Array.from(select.options).map((option) => {
+      return option.value
+    })
+  }
+
+  it('offers the admin role to an owner', async () => {
+    render(wrap(<InviteForm />))
+    await waitFor(() => {
+      expect(roleOptions()).toEqual(['member', 'admin'])
+    })
+  })
+
+  it('does not offer the admin role to an admin', async () => {
+    getActiveMemberRole.mockResolvedValue({
+      data: { role: 'admin' },
+      error: null,
+    })
+    render(wrap(<InviteForm />))
+    await waitFor(() => {
+      expect(getActiveMemberRole).toHaveBeenCalled()
+    })
+    await sleep(50)
+    expect(roleOptions()).toEqual(['member'])
   })
 
   it('invites with the email and role and shows the link', async () => {
     inviteMember.mockResolvedValue({ data: { id: 'inv1' }, error: null })
     render(wrap(<InviteForm />))
+    await waitFor(() => {
+      expect(roleOptions()).toContain('admin')
+    })
 
     fireEvent.change(screen.getByLabelText('Email'), {
       target: { value: 'new@b.co' },

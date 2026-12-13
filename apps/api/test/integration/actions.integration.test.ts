@@ -236,6 +236,9 @@ describe('/api/servers/:serverId', () => {
     made.stub.handlers.set('getplayers', () => {
       return { players: [] }
     })
+    made.stub.handlers.set('getadmins', () => {
+      return { admins: [] }
+    })
     made.stub.becomeReady()
     await vi.waitFor(() => {
       expect(app.rcon.status(made.id).state).toBe('online')
@@ -421,6 +424,54 @@ describe('/api/servers/:serverId', () => {
         body
       )
       expect(ok.statusCode).toBe(204)
+    })
+
+    it('lets only the owner remove a server level admin', async () => {
+      const { id, stub } = await online()
+      stub.handlers.set('getadmins', () => {
+        return {
+          admins: [
+            { steamId: STEAM, permission: 'server' },
+            { steamId: OTHER_STEAM, permission: 'operator' },
+          ],
+        }
+      })
+      const removed = (steamId: string) => {
+        return stub.sent.filter((c) => {
+          return (
+            c.cmd === 'removepermissions' &&
+            (c.data as { steamId?: string } | undefined)?.steamId === steamId
+          )
+        })
+      }
+
+      const denied = await call(
+        app,
+        admin,
+        'DELETE',
+        `/api/servers/${id}/admins/${STEAM}`
+      )
+      expect(denied.statusCode).toBe(403)
+      expect(denied.json().code).toBe('PERMISSION_DENIED')
+      expect(removed(STEAM)).toHaveLength(0)
+
+      const lower = await call(
+        app,
+        admin,
+        'DELETE',
+        `/api/servers/${id}/admins/${OTHER_STEAM}`
+      )
+      expect(lower.statusCode).toBe(204)
+      expect(removed(OTHER_STEAM)).toHaveLength(1)
+
+      const ok = await call(
+        app,
+        owner,
+        'DELETE',
+        `/api/servers/${id}/admins/${STEAM}`
+      )
+      expect(ok.statusCode).toBe(204)
+      expect(removed(STEAM)).toHaveLength(1)
     })
 
     it('keeps a member from every action', async () => {

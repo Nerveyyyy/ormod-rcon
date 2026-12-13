@@ -202,6 +202,21 @@ export default fp(
               reason: reason ?? null,
               serverIds: [serverId],
             })
+          } else if (job.action === 'remove_admin') {
+            // the level is only known now, and removing a server level is the
+            // owner's call, which a schedule cannot show
+            const { admins } = await client.admins.list()
+            const level = admins.find((entry) => {
+              return entry.steamId === job.params.steamId
+            })?.permission
+            if (level === 'server') {
+              log.info(
+                { scheduleId: row.id, serverId },
+                'scheduled run skipped a server level admin'
+              )
+              return
+            }
+            await run(client, job)
           } else {
             await run(client, job)
           }

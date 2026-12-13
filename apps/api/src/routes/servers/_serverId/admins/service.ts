@@ -27,6 +27,17 @@ export const removeAdmin: Handler<typeof removeAdminSchema> = async (
   request,
   reply
 ) => {
-  await request.rcon.admins.remove(request.params.steamId)
+  const { steamId } = request.params
+  const { admins } = await request.rcon.admins.list()
+  const current = admins.find((entry) => {
+    return entry.steamId === steamId
+  })
+  if (
+    current?.permission === 'server' &&
+    !hasRole(request.member.role, 'owner')
+  ) {
+    throw new PermissionDenied()
+  }
+  await request.rcon.admins.remove(steamId)
   return reply.code(204).send()
 }

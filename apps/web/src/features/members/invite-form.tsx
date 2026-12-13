@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useAppForm } from '@/components/form/use-app-form'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
+import { useCan } from '@/features/auth/permissions'
 import { serverOptionsQueryOptions } from '@/features/servers/queries'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
@@ -35,6 +36,7 @@ const SERVER_ROLE_OPTIONS = SERVER_ROLES.map((role) => {
 
 export const InviteForm = (): JSX.Element => {
   const invite = useInviteMember()
+  const canGrantAdmin = useCan({ community: ['update'] })
   const servers = useQuery(serverOptionsQueryOptions)
   const [createdId, setCreatedId] = useState<string>()
 
@@ -114,7 +116,9 @@ export const InviteForm = (): JSX.Element => {
                     labelClassName="text-sm font-normal text-muted-foreground"
                   >
                     <option value="member">{m.members_role_member()}</option>
-                    <option value="admin">{m.members_role_admin()}</option>
+                    {canGrantAdmin && (
+                      <option value="admin">{m.members_role_admin()}</option>
+                    )}
                   </field.SelectField>
                 )
               }}
