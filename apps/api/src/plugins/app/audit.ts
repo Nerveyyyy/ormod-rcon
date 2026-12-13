@@ -1,5 +1,5 @@
-import { auditLog } from '@ormod/database'
 import fp from 'fastify-plugin'
+import { recordAudit } from '../../lib/audit.js'
 import { mcpCaller } from '../../lib/mcp-caller.js'
 
 declare module 'fastify' {
@@ -12,28 +12,6 @@ declare module 'fastify' {
   interface FastifyRequest {
     auditPayload: unknown
   }
-}
-
-const SECRET_FIELDS = new Set([
-  'password',
-  'url',
-  'token',
-  'secret',
-  'apikey',
-  'key',
-])
-
-export const redact = (value: unknown): unknown => {
-  if (Array.isArray(value)) return value.map(redact)
-  if (value === null || typeof value !== 'object') return value
-  return Object.fromEntries(
-    Object.entries(value).map(([key, field]) => {
-      return [
-        key,
-        SECRET_FIELDS.has(key.toLowerCase()) ? '[redacted]' : redact(field),
-      ]
-    })
-  )
 }
 
 const asRecord = (value: unknown): Record<string, unknown> => {
@@ -70,31 +48,20 @@ export default fp(
       const serverId = (params.serverId as string | undefined) ?? null
 
       try {
-        const [row] = await fastify.db
-          .insert(auditLog)
-          .values({
-            organizationId,
-            actorType: viaMcp ? 'mcp' : 'user',
-            actorId: user.id,
-            actorLabel: user.name || user.email,
-            channel: viaMcp ? 'mcp' : 'web',
-            serverId,
-            action: config.action,
-            target: read(config.target),
-            targetLabel: read(config.label),
-            details: redact({ ...params, ...body }),
-            ip: request.ip,
-            userAgent: request.headers['user-agent'] ?? null,
-          })
-          .returning()
-        if (serverId) {
-          fastify.live.emit('record', {
-            topic: 'panel_audit',
-            serverId,
-            organizationId,
-            data: row!,
-          })
-        }
+        await recordAudit(fastify.db, fastify.live, {
+          organizationId,
+          actorType: viaMcp ? 'mcp' : 'user',
+          actorId: user.id,
+          actorLabel: user.name || user.email,
+          channel: viaMcp ? 'mcp' : 'web',
+          serverId,
+          action: config.action,
+          target: read(config.target),
+          targetLabel: read(config.label),
+          details: { ...params, ...body },
+          ip: request.ip,
+          userAgent: request.headers['user-agent'] ?? null,
+        })
       } catch (err) {
         request.log.error(
           { err, action: config.action },

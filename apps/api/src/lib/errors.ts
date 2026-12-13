@@ -79,6 +79,16 @@ export const WebhookTestFailed = createError(
   'discord did not accept the test message',
   502
 )
+export const ScheduleNotFound = createError(
+  'SCHEDULE_NOT_FOUND',
+  'schedule not found',
+  404
+)
+export const InvalidCron = createError(
+  'INVALID_CRON',
+  'not a valid cron pattern or time zone',
+  400
+)
 
 // every error above, so the web cannot miss a message for one
 export type ErrorCode = InstanceType<

@@ -7,6 +7,7 @@ CREATE TYPE "public"."ban_type" AS ENUM('player', 'ip');--> statement-breakpoint
 CREATE TYPE "public"."actor_type" AS ENUM('user', 'schedule', 'mcp', 'system');--> statement-breakpoint
 CREATE TYPE "public"."audit_channel" AS ENUM('web', 'mcp');--> statement-breakpoint
 CREATE TYPE "public"."game_audit_kind" AS ENUM('kick', 'ban', 'unban', 'permission_change', 'command_executed', 'setting_change', 'restart');--> statement-breakpoint
+CREATE TYPE "public"."schedule_action" AS ENUM('announce', 'set_time', 'set_weather', 'respawn_loot', 'update_settings', 'shutdown', 'message_player', 'kick_player', 'teleport_player', 'add_to_whitelist', 'remove_from_whitelist', 'set_admin', 'remove_admin');--> statement-breakpoint
 CREATE TYPE "public"."webhook_kind" AS ENUM('chat', 'death', 'anticheat', 'anticheat_burst', 'flagged_join', 'moderation', 'server_online', 'server_offline', 'restart', 'performance');--> statement-breakpoint
 CREATE TABLE "account" (
 	"id" text PRIMARY KEY NOT NULL,
@@ -454,10 +455,12 @@ CREATE TABLE "schedule" (
 	"organization_id" text NOT NULL,
 	"name" text NOT NULL,
 	"enabled" boolean DEFAULT true NOT NULL,
-	"action" text NOT NULL,
+	"action" "schedule_action" NOT NULL,
 	"params" jsonb NOT NULL,
+	"server_ids" text[] DEFAULT '{}' NOT NULL,
 	"pattern" text,
 	"every_ms" integer,
+	"run_at" timestamp (3),
 	"tz" text,
 	"created_by_user_id" text,
 	"created_at" timestamp (3) DEFAULT now() NOT NULL,

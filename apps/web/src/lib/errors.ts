@@ -31,6 +31,8 @@ const API_MESSAGES = {
   PLAYER_ALREADY_BANNED: m.error_player_already_banned,
   WEBHOOK_NOT_FOUND: m.error_webhook_not_found,
   WEBHOOK_TEST_FAILED: m.error_webhook_test_failed,
+  SCHEDULE_NOT_FOUND: m.error_schedule_not_found,
+  INVALID_CRON: m.error_invalid_cron,
 } satisfies Record<ErrorCode, () => string>
 
 const insecureContext = (): string => {

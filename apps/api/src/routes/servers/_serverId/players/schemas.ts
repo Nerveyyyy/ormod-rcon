@@ -6,12 +6,12 @@ import type {
   Vector3,
 } from 'ormod-rcon'
 import { z } from 'zod'
-import { NoContent, SteamId } from '../../../../lib/schemas.js'
+import { NoContent, PgText, SteamId } from '../../../../lib/schemas.js'
 import { PlayerParams } from '../../schemas.js'
 
-export const KickBody = z.object({ reason: z.string().max(200).optional() })
+export const KickBody = z.object({ reason: PgText.max(200).optional() })
 
-export const MessageBody = z.object({ message: z.string().min(1).max(500) })
+export const MessageBody = z.object({ message: PgText.min(1).max(500) })
 
 const Position = z.object({
   x: z.number(),

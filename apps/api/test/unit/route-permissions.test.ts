@@ -1,5 +1,6 @@
 import type { FastifyInstance, RouteOptions } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { ACTION_PERMISSIONS } from '../../src/routes/schedules/service.js'
 import { buildApi } from '../helpers/build-api.js'
 
 vi.mock('@ormod/auth', async (importOriginal) => {
@@ -74,6 +75,11 @@ const TABLE: Record<string, string[]> = {
   'PATCH /api/webhooks/:webhookId': ['owner', 'admin'],
   'DELETE /api/webhooks/:webhookId': ['owner', 'admin'],
   'POST /api/webhooks/:webhookId/test': ['owner', 'admin'],
+  'GET /api/schedules': ['owner', 'admin', 'member'],
+  'GET /api/schedules/:scheduleId': ['owner', 'admin', 'member'],
+  'POST /api/schedules': ['owner', 'admin'],
+  'PATCH /api/schedules/:scheduleId': ['owner', 'admin'],
+  'DELETE /api/schedules/:scheduleId': ['owner', 'admin'],
 }
 
 const routes = new Map<string, RouteOptions>()
@@ -131,4 +137,27 @@ describe('route permissions', () => {
       }
     })
   }
+  it('asks a schedule action for what its route asks', () => {
+    const SERVER = 'POST /api/servers/:serverId'
+    const routeOf: Record<keyof typeof ACTION_PERMISSIONS, string> = {
+      announce: `${SERVER}/announcements`,
+      set_time: `${SERVER}/time`,
+      set_weather: `${SERVER}/weather`,
+      update_settings: 'PUT /api/servers/:serverId/settings',
+      respawn_loot: `${SERVER}/loot-respawn`,
+      shutdown: `${SERVER}/shutdown`,
+      message_player: `${SERVER}/players/:steamId/message`,
+      kick_player: `${SERVER}/players/:steamId/kick`,
+      teleport_player: `${SERVER}/players/:steamId/teleport`,
+      add_to_whitelist: `${SERVER}/whitelist`,
+      remove_from_whitelist: 'DELETE /api/servers/:serverId/whitelist/:steamId',
+      set_admin: `${SERVER}/admins`,
+      remove_admin: 'DELETE /api/servers/:serverId/admins/:steamId',
+    }
+    for (const [action, key] of Object.entries(routeOf)) {
+      expect(routes.get(key)?.config?.permissions, action).toEqual(
+        ACTION_PERMISSIONS[action as keyof typeof routeOf]
+      )
+    }
+  })
 })

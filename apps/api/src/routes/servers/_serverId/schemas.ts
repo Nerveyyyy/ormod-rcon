@@ -7,7 +7,7 @@ import { ServerParams } from '../schemas.js'
 export const AnnounceBody = z.object({ message: PgText.min(1).max(500) })
 
 // both reach the audit details, so their strings are PgText
-const SettingValue = z.union([PgText, z.number(), z.boolean()])
+export const SettingValue = z.union([PgText, z.number(), z.boolean()])
 
 export const ServerSettingsBody = z
   .record(PgText.min(1).max(100), SettingValue)

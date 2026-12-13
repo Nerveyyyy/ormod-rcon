@@ -163,6 +163,8 @@
   "error_player_already_banned": "That player is already banned on those servers.",
   "error_webhook_not_found": "That webhook no longer exists.",
   "error_webhook_test_failed": "Discord did not accept the test message.",
+  "error_schedule_not_found": "That schedule no longer exists.",
+  "error_invalid_cron": "That is not a valid cron pattern or time zone.",
   "table_loading_more": "Loading more...",
   "common_yes": "Yes",
   "common_no": "No",

@@ -1,5 +1,5 @@
 {
-  "id": "64be6a0b-8f8a-48bf-9d62-d68ae3b68f51",
+  "id": "47ab04b0-74f1-4c85-8a22-6e10d2c0e423",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -3902,7 +3902,8 @@
         },
         "action": {
           "name": "action",
-          "type": "text",
+          "type": "schedule_action",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         },
@@ -3911,6 +3912,13 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "server_ids": {
+          "name": "server_ids",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
         },
         "pattern": {
           "name": "pattern",
@@ -3921,6 +3929,12 @@
         "every_ms": {
           "name": "every_ms",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "run_at": {
+          "name": "run_at",
+          "type": "timestamp (3)",
           "primaryKey": false,
           "notNull": false
         },
@@ -4210,6 +4224,25 @@
         "command_executed",
         "setting_change",
         "restart"
+      ]
+    },
+    "public.schedule_action": {
+      "name": "schedule_action",
+      "schema": "public",
+      "values": [
+        "announce",
+        "set_time",
+        "set_weather",
+        "respawn_loot",
+        "update_settings",
+        "shutdown",
+        "message_player",
+        "kick_player",
+        "teleport_player",
+        "add_to_whitelist",
+        "remove_from_whitelist",
+        "set_admin",
+        "remove_admin"
       ]
     },
     "public.webhook_kind": {
