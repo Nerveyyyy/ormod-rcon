@@ -28,6 +28,7 @@ const API_MESSAGES = {
   GAME_COMMAND_FAILED: m.error_game_command_failed,
   BAN_NOT_FOUND: m.error_ban_not_found,
   BAN_ALREADY_LIFTED: m.error_ban_already_lifted,
+  PLAYER_ALREADY_BANNED: m.error_player_already_banned,
 } satisfies Record<ErrorCode, () => string>
 
 const insecureContext = (): string => {
