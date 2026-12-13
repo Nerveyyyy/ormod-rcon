@@ -1,11 +1,11 @@
-import {
-  type CombatLog,
-  type Inventory,
-  type PartyList,
-  type PlayerData,
-  STEAM_ID,
-  type Vector3,
+import type {
+  CombatLog,
+  Inventory,
+  PartyList,
+  PlayerData,
+  Vector3,
 } from 'ormod-rcon'
+import { STEAM_ID } from 'ormod-rcon'
 import { z } from 'zod'
 import { ServerParams } from '../../schemas.js'
 

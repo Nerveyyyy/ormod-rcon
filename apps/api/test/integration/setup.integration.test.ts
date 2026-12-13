@@ -84,7 +84,11 @@ describe('first-boot setup', () => {
   it('creates one owner when two setups race', async () => {
     app = await bootEmpty()
     const results = await Promise.all([postSetup(app), postSetup(app)])
-    expect(results.filter((res) => res.statusCode === 204)).toHaveLength(1)
+    expect(
+      results.filter((res) => {
+        return res.statusCode === 204
+      })
+    ).toHaveLength(1)
 
     const members = await app.db.select({ role: member.role }).from(member)
     expect(members).toEqual([{ role: 'owner' }])
@@ -119,7 +123,11 @@ describe('first-boot setup', () => {
     vi.spyOn(app.db, 'select').mockImplementationOnce((() => {
       return {
         from: () => {
-          return { limit: async () => [] }
+          return {
+            limit: async () => {
+              return []
+            },
+          }
         },
       }
     }) as never)

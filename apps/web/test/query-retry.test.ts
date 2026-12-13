@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/lib/api'
 import { shouldRetry } from '@/lib/query-retry'
 

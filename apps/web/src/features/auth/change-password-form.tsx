@@ -1,11 +1,12 @@
-import { useState, type JSX } from 'react'
 import { useForm } from '@tanstack/react-form'
-import { m } from '@/paraglide/messages.js'
-import { errorMessage } from '@/lib/errors'
+import type { JSX } from 'react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { errorMessage } from '@/lib/errors'
+import { m } from '@/paraglide/messages.js'
 import { useChangePassword } from './queries'
 
 interface Props {

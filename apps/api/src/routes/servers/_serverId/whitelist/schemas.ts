@@ -1,4 +1,5 @@
-import { STEAM_ID, type Whitelist } from 'ormod-rcon'
+import type { Whitelist } from 'ormod-rcon'
+import { STEAM_ID } from 'ormod-rcon'
 import { z } from 'zod'
 import { ServerParams } from '../../schemas.js'
 

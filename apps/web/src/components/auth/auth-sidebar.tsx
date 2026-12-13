@@ -1,6 +1,6 @@
 import type { JSX } from 'react'
-import { m } from '@/paraglide/messages.js'
 import { Brand } from '@/components/layout/brand'
+import { m } from '@/paraglide/messages.js'
 
 export const AuthSidebar = (): JSX.Element => {
   return (

@@ -1,10 +1,11 @@
 import { Writable } from 'node:stream'
 import rateLimit from '@fastify/rate-limit'
-import Fastify, { type FastifyBaseLogger, type FastifyRequest } from 'fastify'
+import type { FastifyBaseLogger, FastifyRequest } from 'fastify'
+import Fastify from 'fastify'
 import { pino } from 'pino'
 import { describe, expect, it } from 'vitest'
-import { clientIpHook, parseTrustedProxies } from '../../src/lib/server.js'
 import { RequestLogController } from '../../src/lib/logger.js'
+import { clientIpHook, parseTrustedProxies } from '../../src/lib/server.js'
 import { rateLimitOptions } from '../../src/plugins/external/rate-limit.js'
 
 const seen = async (
@@ -46,7 +47,9 @@ const seen = async (
 
   const res = await app.inject({ url: '/ip', remoteAddress, headers })
   await app.close()
-  const logged = lines.find((line) => line.msg === 'request completed')
+  const logged = lines.find((line) => {
+    return line.msg === 'request completed'
+  })
   return { ...res.json(), key: keys[0], logged: logged?.ip }
 }
 

@@ -9,7 +9,9 @@ vi.mock('@ormod/auth', async (importOriginal) => {
   const { fakeAuth } = await import('../helpers/fake-auth.js')
   return {
     ...actual,
-    createAuth: () => fakeAuth(),
+    createAuth: () => {
+      return fakeAuth()
+    },
     findMembership: async () => {
       return { organizationId: 'org', role: 'owner' }
     },
@@ -21,11 +23,15 @@ let app: FastifyInstance
 beforeAll(async () => {
   app = await buildApi({
     extra: (a) => {
-      a.get('/api/plain', async () => ({ ok: true }))
+      a.get('/api/plain', async () => {
+        return { ok: true }
+      })
       a.get(
         '/api/pending',
         { config: { allowPasswordChange: true } },
-        async () => ({ ok: true })
+        async () => {
+          return { ok: true }
+        }
       )
     },
   })

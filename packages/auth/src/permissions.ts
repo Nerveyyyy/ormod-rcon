@@ -1,8 +1,5 @@
-import {
-  createAccessControl,
-  type Role,
-  type RoleAuthorizeRequest,
-} from 'better-auth/plugins/access'
+import type { Role, RoleAuthorizeRequest } from 'better-auth/plugins/access'
+import { createAccessControl } from 'better-auth/plugins/access'
 import {
   adminAc,
   defaultStatements,

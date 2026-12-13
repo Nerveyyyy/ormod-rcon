@@ -1,8 +1,5 @@
-import {
-  createEncrypter,
-  loadMasterKeyFromEnv,
-  type SecretEncrypter,
-} from '@ormod/database'
+import type { SecretEncrypter } from '@ormod/database'
+import { createEncrypter, loadMasterKeyFromEnv } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import fp from 'fastify-plugin'
 

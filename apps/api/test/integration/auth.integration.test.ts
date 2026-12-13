@@ -1,5 +1,5 @@
-import type { FastifyInstance } from 'fastify'
 import { eq, user } from '@ormod/database'
+import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   cookieOf,

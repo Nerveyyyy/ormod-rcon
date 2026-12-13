@@ -1,7 +1,7 @@
 import { randomUUIDv7 } from 'node:crypto'
 import {
-  anticheatAlert,
   and,
+  anticheatAlert,
   chatMessage,
   eq,
   gameAudit,
@@ -16,7 +16,8 @@ import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { LiveRecord } from '../../src/rcon/live.js'
 import { bootApp, setAppEnv, startContainers } from '../helpers/integration.js'
-import { type StubRcon, stubFactory } from '../helpers/stub-rcon.js'
+import type { StubRcon } from '../helpers/stub-rcon.js'
+import { stubFactory } from '../helpers/stub-rcon.js'
 
 const STEAM = '76561198000000001'
 const OTHER = '76561198000000002'
@@ -67,8 +68,12 @@ describe('rcon ingest', () => {
       .returning()
     await app.rcon.create({ ...row!, enabled: true })
     const stub = stubs.latest(`ingest${counter}.example.com`)!
-    stub.handlers.set('serverinfo', () => INFO)
-    stub.handlers.set('getplayers', () => ({ players: [] }))
+    stub.handlers.set('serverinfo', () => {
+      return INFO
+    })
+    stub.handlers.set('getplayers', () => {
+      return { players: [] }
+    })
     return { id, stub }
   }
   const sessions = (serverId: string) => {
@@ -85,7 +90,9 @@ describe('rcon ingest', () => {
       .where(eq(gameAudit.serverId, serverId))
   }
   const recordsOf = (serverId: string, topic: LiveRecord['topic']) => {
-    return records.filter((r) => r.serverId === serverId && r.topic === topic)
+    return records.filter((r) => {
+      return r.serverId === serverId && r.topic === topic
+    })
   }
   const join = (stub: StubRcon, id: string, steamId = STEAM) => {
     stub.gameEvent(
@@ -96,7 +103,9 @@ describe('rcon ingest', () => {
   const settle = async (stub: StubRcon) => {
     // events run in order, so a later reply means the earlier ones are written
     stub.gameEvent({ name: 'server.shutdown' }, randomUUIDv7())
-    await new Promise((resolve) => setTimeout(resolve, 150))
+    await new Promise((resolve) => {
+      return setTimeout(resolve, 150)
+    })
   }
 
   beforeAll(async () => {
@@ -107,7 +116,9 @@ describe('rcon ingest', () => {
     })
     redis = createRedisClient(containers.redisUrl)
     app = await bootApp({ createRcon: stubs.createRcon, infoIntervalMs: 40 })
-    app.live.on('record', (record) => records.push(record))
+    app.live.on('record', (record) => {
+      return records.push(record)
+    })
     organizationId = randomUUIDv7()
     await app.db.insert(organization).values({
       id: organizationId,
@@ -227,7 +238,9 @@ describe('rcon ingest', () => {
     await settle(stub)
 
     const byEvent = Object.fromEntries(
-      (await audits(id)).map((row) => [row.eventId, row])
+      (await audits(id)).map((row) => {
+        return [row.eventId, row]
+      })
     )
     expect(byEvent.a1).toMatchObject({
       kind: 'kick',
@@ -329,24 +342,28 @@ describe('rcon ingest', () => {
     const { id, stub } = await makeServer()
     join(stub, 'join-gone', OTHER)
     await settle(stub)
-    stub.handlers.set('getplayers', () => ({
-      players: [
-        {
-          steamId: STEAM,
-          displayName: 'Alex',
-          ip: '5.6.7.8',
-          location: LOCATION,
-          ready: true,
-        },
-      ],
-    }))
+    stub.handlers.set('getplayers', () => {
+      return {
+        players: [
+          {
+            steamId: STEAM,
+            displayName: 'Alex',
+            ip: '5.6.7.8',
+            location: LOCATION,
+            ready: true,
+          },
+        ],
+      }
+    })
     stub.becomeReady()
     await vi.waitFor(async () => {
       expect(await sessions(id)).toHaveLength(2)
     })
 
     const bySteam = Object.fromEntries(
-      (await sessions(id)).map((row) => [row.steamId, row])
+      (await sessions(id)).map((row) => {
+        return [row.steamId, row]
+      })
     )
     expect(bySteam[STEAM]).toMatchObject({
       eventId: null,
@@ -361,10 +378,16 @@ describe('rcon ingest', () => {
   it('writes a restart row when uptime drops, not on the first tick', async () => {
     const { id, stub } = await makeServer()
     let uptimeMs = 100_000
-    stub.handlers.set('serverinfo', () => ({ ...INFO, uptimeMs }))
+    stub.handlers.set('serverinfo', () => {
+      return { ...INFO, uptimeMs }
+    })
     stub.becomeReady()
     await vi.waitFor(() => {
-      expect(stub.sent.filter((c) => c.cmd === 'serverinfo').length).toBe(2)
+      expect(
+        stub.sent.filter((c) => {
+          return c.cmd === 'serverinfo'
+        }).length
+      ).toBe(2)
     })
     expect(await audits(id)).toHaveLength(0)
 
@@ -372,7 +395,9 @@ describe('rcon ingest', () => {
     await vi.waitFor(async () => {
       expect(await audits(id)).toHaveLength(1)
     })
-    await new Promise((resolve) => setTimeout(resolve, 150))
+    await new Promise((resolve) => {
+      return setTimeout(resolve, 150)
+    })
     const rows = await audits(id)
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ kind: 'restart', eventId: null })
@@ -417,7 +442,9 @@ describe('rcon ingest', () => {
     )
     await settle(stub)
     expect(
-      warn.mock.calls.some(([, message]) => message === 'unknown rcon event')
+      warn.mock.calls.some(([, message]) => {
+        return message === 'unknown rcon event'
+      })
     ).toBe(false)
     expect(await redis.client.exists(`ts:${id}:frames`)).toBe(1)
     warn.mockRestore()

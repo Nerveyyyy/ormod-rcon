@@ -24,7 +24,8 @@ import {
   signIn as signInAs,
   startApp,
 } from '../helpers/integration.js'
-import { type StubRcon, stubFactory } from '../helpers/stub-rcon.js'
+import type { StubRcon } from '../helpers/stub-rcon.js'
+import { stubFactory } from '../helpers/stub-rcon.js'
 
 const PASSWORD = 'bans-test-password'
 
@@ -88,8 +89,12 @@ describe('panel ban list', () => {
     expect(res.statusCode).toBe(201)
     const { id, host } = res.json() as { id: string; host: string }
     const stub = stubs.latest(host)!
-    stub.handlers.set('getplayers', () => ({ players: [] }))
-    stub.handlers.set('getbans', () => ({ bans: options.bans ?? [] }))
+    stub.handlers.set('getplayers', () => {
+      return { players: [] }
+    })
+    stub.handlers.set('getbans', () => {
+      return { bans: options.bans ?? [] }
+    })
     if (options.online ?? true) await goOnline(id, stub)
     return { id, stub }
   }
@@ -98,7 +103,11 @@ describe('panel ban list', () => {
     stub.becomeReady()
     await vi.waitFor(() => {
       expect(app.rcon.status(id).state).toBe('online')
-      expect(stub.sent.some((c) => c.cmd === 'getbans')).toBe(true)
+      expect(
+        stub.sent.some((c) => {
+          return c.cmd === 'getbans'
+        })
+      ).toBe(true)
     })
   }
 
@@ -126,8 +135,12 @@ describe('panel ban list', () => {
       .returning()
     app.rcon.add(row!)
     const stub = stubs.latest(row!.host)!
-    stub.handlers.set('getplayers', () => ({ players: [] }))
-    stub.handlers.set('getbans', () => ({ bans: [] }))
+    stub.handlers.set('getplayers', () => {
+      return { players: [] }
+    })
+    stub.handlers.set('getbans', () => {
+      return { bans: [] }
+    })
     await goOnline(id, stub)
     return stub
   }
@@ -149,7 +162,11 @@ describe('panel ban list', () => {
       .select()
       .from(banServer)
       .where(eq(banServer.banId, banId))
-    return rows.map((row) => row.serverId).sort()
+    return rows
+      .map((row) => {
+        return row.serverId
+      })
+      .sort()
   }
 
   const placeBan = async (body: object) => {
@@ -372,17 +389,21 @@ describe('panel ban list', () => {
       await placeBan({ steamId: missing, reason: 'new', scope: 'all' })
       await placeBan({ steamId: known, reason: 'known', scope: 'all' })
 
-      first.stub.handlers.set('getbans', () => ({
-        bans: [
-          { steamId: lifted, reason: 'old' },
-          { steamId: known, reason: 'known' },
-          { steamId: unknown, reason: 'in game' },
-          { steamId: shared, reason: 'in game' },
-        ],
-      }))
-      second.stub.handlers.set('getbans', () => ({
-        bans: [{ steamId: shared, reason: 'in game' }],
-      }))
+      first.stub.handlers.set('getbans', () => {
+        return {
+          bans: [
+            { steamId: lifted, reason: 'old' },
+            { steamId: known, reason: 'known' },
+            { steamId: unknown, reason: 'in game' },
+            { steamId: shared, reason: 'in game' },
+          ],
+        }
+      })
+      second.stub.handlers.set('getbans', () => {
+        return {
+          bans: [{ steamId: shared, reason: 'in game' }],
+        }
+      })
       await goOnline(first.id, first.stub)
       await goOnline(second.id, second.stub)
 
@@ -480,7 +501,9 @@ describe('panel ban list', () => {
         { name: 'player.join', steamId, displayName: 'Alex', ip: '1.2.3.4' },
         randomUUIDv7()
       )
-      await new Promise((resolve) => setTimeout(resolve, 150))
+      await new Promise((resolve) => {
+        return setTimeout(resolve, 150)
+      })
       expect(sentTo(other.stub, 'ban', steamId)).toHaveLength(0)
     })
 
@@ -489,7 +512,9 @@ describe('panel ban list', () => {
       const { stub } = await makeServer()
       await placeBan({ steamId, reason: 'griefing', scope: 'all' })
       gameBan(stub, steamId, 'griefing')
-      await new Promise((resolve) => setTimeout(resolve, 150))
+      await new Promise((resolve) => {
+        return setTimeout(resolve, 150)
+      })
       expect(await bansOf(steamId)).toHaveLength(1)
     })
 
@@ -553,7 +578,9 @@ describe('panel ban list', () => {
         { name: 'player.unban', steamId, reason: 'unbanned' },
         randomUUIDv7()
       )
-      await new Promise((resolve) => setTimeout(resolve, 150))
+      await new Promise((resolve) => {
+        return setTimeout(resolve, 150)
+      })
       expect((await bansOf(steamId))[0]!.liftedAt).toBeNull()
     })
   })
@@ -582,7 +609,9 @@ describe('panel ban list', () => {
         const res = await go(member, 'GET', query)
         expect(res.statusCode).toBe(200)
         return (res.json() as { items: { steamId: string }[] }).items.map(
-          (item) => item.steamId
+          (item) => {
+            return item.steamId
+          }
         )
       }
       expect((await list('')).sort()).toEqual([one, two, three].sort())
@@ -641,7 +670,9 @@ describe('panel ban list', () => {
       expect(lift.statusCode).toBe(404)
       const list = await go(admin, 'GET', '')
       expect(
-        (list.json() as { items: { id: string }[] }).items.map((i) => i.id)
+        (list.json() as { items: { id: string }[] }).items.map((i) => {
+          return i.id
+        })
       ).not.toContain(theirs!.id)
     })
   })
@@ -664,7 +695,9 @@ describe('panel ban list', () => {
       const lift403 = await go(member, 'POST', `/${created.id}/lift`)
       expect(lift403.statusCode).toBe(403)
       expect(
-        stub.sent.filter((c) => c.cmd === 'ban' || c.cmd === 'unban')
+        stub.sent.filter((c) => {
+          return c.cmd === 'ban' || c.cmd === 'unban'
+        })
       ).toEqual([])
       expect((await bansOf(steamId))[0]!.liftedAt).toBeNull()
     })

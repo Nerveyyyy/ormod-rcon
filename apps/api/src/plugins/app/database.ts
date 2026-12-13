@@ -1,9 +1,5 @@
-import {
-  createDatabase,
-  type CreateDbOptions,
-  type DbClient,
-  runMigrations,
-} from '@ormod/database'
+import type { CreateDbOptions, DbClient } from '@ormod/database'
+import { createDatabase, runMigrations } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import fp from 'fastify-plugin'
 

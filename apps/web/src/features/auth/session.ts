@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { m } from '@/paraglide/messages.js'
 import { ApiError } from '@/lib/api'
+import { m } from '@/paraglide/messages.js'
 import { sessionKey } from './queries'
 
 declare module '@tanstack/react-query' {

@@ -1,16 +1,12 @@
-import {
-  defaultClientConditions,
-  defineConfig,
-  loadEnv,
-  type Plugin,
-} from 'vite'
-import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
-import { paraglideVitePlugin } from '@inlang/paraglide-js'
-import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { paraglideVitePlugin } from '@inlang/paraglide-js'
+import tailwindcss from '@tailwindcss/vite'
+import { tanstackRouter } from '@tanstack/router-plugin/vite'
+import react from '@vitejs/plugin-react'
+import type { Plugin } from 'vite'
+import { defaultClientConditions, defineConfig, loadEnv } from 'vite'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 

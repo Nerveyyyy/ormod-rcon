@@ -1,5 +1,6 @@
 import { once } from 'node:events'
-import { createRedisClient, type Redis } from '@ormod/redis'
+import type { Redis } from '@ormod/redis'
+import { createRedisClient } from '@ormod/redis'
 import type { FastifyPluginAsync } from 'fastify'
 import fp from 'fastify-plugin'
 

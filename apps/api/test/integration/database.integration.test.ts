@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { beforeAll, describe, expect, it } from 'vitest'
 import { createDatabase, runMigrations } from '@ormod/database'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { createTestDatabase } from '../helpers/integration.js'
 
 const journalPath = fileURLToPath(

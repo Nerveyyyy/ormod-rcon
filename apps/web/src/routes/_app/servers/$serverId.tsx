@@ -1,11 +1,8 @@
-import { useState, type JSX } from 'react'
-import { createFileRoute, notFound, useNavigate } from '@tanstack/react-router'
 import { useSuspenseQuery } from '@tanstack/react-query'
+import { createFileRoute, notFound, useNavigate } from '@tanstack/react-router'
+import type { JSX } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
-import { m } from '@/paraglide/messages.js'
-import { ApiError } from '@/lib/api'
-import { errorMessage } from '@/lib/errors'
-import { pageTitle } from '@/lib/page-title'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
 import { useCan } from '@/features/auth/permissions'
@@ -15,6 +12,10 @@ import {
   useUpdateServer,
 } from '@/features/servers/queries'
 import { ServerForm } from '@/features/servers/server-form'
+import { ApiError } from '@/lib/api'
+import { errorMessage } from '@/lib/errors'
+import { pageTitle } from '@/lib/page-title'
+import { m } from '@/paraglide/messages.js'
 
 const DeleteServer = ({ id }: { id: string }): JSX.Element => {
   const navigate = useNavigate()

@@ -1,13 +1,14 @@
-import { useState, type JSX } from 'react'
 import { useForm } from '@tanstack/react-form'
+import type { JSX } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
-import { m } from '@/paraglide/messages.js'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { errorMessage } from '@/lib/errors'
 import { useChangePassword } from '@/features/auth/queries'
+import { errorMessage } from '@/lib/errors'
+import { m } from '@/paraglide/messages.js'
 
 export const PasswordSection = (): JSX.Element => {
   const changePassword = useChangePassword()

@@ -1,4 +1,5 @@
-import { type Auth, type CreateAuthOptions, createAuth } from '@ormod/auth'
+import type { Auth, CreateAuthOptions } from '@ormod/auth'
+import { createAuth } from '@ormod/auth'
 import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify'
 import fp from 'fastify-plugin'
 import { withoutParams } from '../../lib/logger.js'

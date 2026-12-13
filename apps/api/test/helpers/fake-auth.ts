@@ -26,7 +26,13 @@ export const fakeAuth = () => {
         return { headers }
       },
     },
-    $context: Promise.resolve({ secondaryStorage: { get: async () => null } }),
+    $context: Promise.resolve({
+      secondaryStorage: {
+        get: async () => {
+          return null
+        },
+      },
+    }),
     handler: async (request: Request) => {
       forwarded.push(new URL(request.url).pathname)
       return new Response('{}', { status: 200 })

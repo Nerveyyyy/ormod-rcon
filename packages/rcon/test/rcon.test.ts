@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Rcon, RconError, type RconInfo } from '../src/index.js'
-import { PASSWORD, startServer, type TestServer } from './server.js'
+import type { RconInfo } from '../src/index.js'
+import { Rcon, RconError } from '../src/index.js'
+import type { TestServer } from './server.js'
+import { PASSWORD, startServer } from './server.js'
 
 const once = <T>(rcon: Rcon, name: string) => {
   return new Promise<T>((resolve) => {
@@ -8,7 +10,11 @@ const once = <T>(rcon: Rcon, name: string) => {
   })
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const sleep = (ms: number) => {
+  return new Promise((resolve) => {
+    return setTimeout(resolve, ms)
+  })
+}
 
 // long enough for a loopback connect that needs a SYN retry on Windows
 const TIMEOUT_MS = 2_000
@@ -154,13 +160,21 @@ describe('commands', () => {
 
   it('routes 100 concurrent results to their own callers', async () => {
     const { rcon } = await setup({
-      onCommand: (_cmd, data) => ({ data }),
+      onCommand: (_cmd, data) => {
+        return { data }
+      },
     })
     await connect(rcon)
     const results = await Promise.all(
-      Array.from({ length: 100 }, (_, n) => rcon.send('echo', { n }))
+      Array.from({ length: 100 }, (_, n) => {
+        return rcon.send('echo', { n })
+      })
     )
-    expect(results).toEqual(Array.from({ length: 100 }, (_, n) => ({ n })))
+    expect(results).toEqual(
+      Array.from({ length: 100 }, (_, n) => {
+        return { n }
+      })
+    )
   })
 
   it('maps helpers to commands', async () => {
@@ -174,18 +188,26 @@ describe('commands', () => {
 
   it('rejects with RconError carrying the server code', async () => {
     const { rcon } = await setup({
-      onCommand: () => ({
-        error: { code: 'PLAYER_NOT_ONLINE', message: 'nope' },
-      }),
+      onCommand: () => {
+        return {
+          error: { code: 'PLAYER_NOT_ONLINE', message: 'nope' },
+        }
+      },
     })
     await connect(rcon)
-    const error = await rcon.send('kick').catch((e) => e)
+    const error = await rcon.send('kick').catch((e) => {
+      return e
+    })
     expect(error).toBeInstanceOf(RconError)
     expect(error).toMatchObject({ code: 'PLAYER_NOT_ONLINE', message: 'nope' })
   })
 
   it('rejects TIMEOUT when the server never answers', async () => {
-    const { rcon } = await setup({ onCommand: () => 'silent' })
+    const { rcon } = await setup({
+      onCommand: () => {
+        return 'silent'
+      },
+    })
     fakeTimers()
     await connect(rcon)
     const result = expect(rcon.send('slow')).rejects.toMatchObject({
@@ -196,7 +218,11 @@ describe('commands', () => {
   })
 
   it('rejects pending commands with DISCONNECTED when the server drops', async () => {
-    const { rcon, server } = await setup({ onCommand: () => 'silent' })
+    const { rcon, server } = await setup({
+      onCommand: () => {
+        return 'silent'
+      },
+    })
     await connect(rcon)
     const pending = rcon.send('slow')
     await sleep(20)
@@ -213,10 +239,16 @@ describe('events', () => {
     await connect(rcon)
     const typed: unknown[] = []
     const generic: unknown[] = []
-    rcon.on('player.join', (...a) => typed.push(...a))
-    rcon.on('event', (...a) => generic.push(...a))
+    rcon.on('player.join', (...a) => {
+      return typed.push(...a)
+    })
+    rcon.on('event', (...a) => {
+      return generic.push(...a)
+    })
     server.emit({ name: 'player.join', steamId: '1', displayName: 'A', ip: '' })
-    await vi.waitFor(() => expect(generic).toHaveLength(3))
+    await vi.waitFor(() => {
+      return expect(generic).toHaveLength(3)
+    })
     const event = {
       name: 'player.join',
       steamId: '1',
@@ -239,7 +271,9 @@ describe('events', () => {
     rcon.on('ready', lifecycle)
     rcon.on('disconnect', lifecycle)
     const names: string[] = []
-    rcon.on('event', (event) => names.push(event.name))
+    rcon.on('event', (event) => {
+      return names.push(event.name)
+    })
     for (const name of ['error', 'ready', 'disconnect']) {
       server.emit({ name })
     }
@@ -253,7 +287,9 @@ describe('messages', () => {
   it('emits every parsed server message on message', async () => {
     const { rcon, server } = await setup()
     const types: string[] = []
-    rcon.on('message', (message) => types.push(message.type))
+    rcon.on('message', (message) => {
+      return types.push(message.type)
+    })
     await connect(rcon)
     await rcon.send('getplayers')
     server.emit({ name: 'server.save' })
@@ -276,7 +312,9 @@ describe('malformed server messages', () => {
     })
     await connect(rcon)
     const pending = rcon.send('kick')
-    await vi.waitFor(() => expect(answered).toBe(1))
+    await vi.waitFor(() => {
+      return expect(answered).toBe(1)
+    })
     const event = once(rcon, 'event')
     server.emit({ name: 'server.save' })
     await event
@@ -297,7 +335,9 @@ describe('malformed server messages', () => {
     const { rcon, server } = await setup()
     await connect(rcon)
     const names: string[] = []
-    rcon.on('event', (event) => names.push(event.name))
+    rcon.on('event', (event) => {
+      return names.push(event.name)
+    })
     for (const socket of server.sockets) {
       socket.send(
         JSON.stringify({ type: 'event', id: 'a', timestamp: 't', event: null })
@@ -314,7 +354,9 @@ describe('malformed server messages', () => {
     const { rcon, server } = await setup()
     await connect(rcon)
     const names: string[] = []
-    rcon.on('event', (event) => names.push(event.name))
+    rcon.on('event', (event) => {
+      return names.push(event.name)
+    })
     const event = { name: 'bad' }
     for (const socket of server.sockets) {
       socket.send(JSON.stringify({ type: 'event', timestamp: 't', event }))
@@ -323,7 +365,9 @@ describe('malformed server messages', () => {
       )
     }
     server.emit({ name: 'server.save' })
-    await vi.waitFor(() => expect(names).toEqual(['server.save']))
+    await vi.waitFor(() => {
+      return expect(names).toEqual(['server.save'])
+    })
     expect(rcon.ready).toBe(true)
   })
 })
@@ -356,9 +400,9 @@ describe('sendRaw length', () => {
   it('throws INVALID_ARGS for a message over the limit', async () => {
     const { rcon } = await setup({}, { maxMessageLength: 100 })
     await connect(rcon)
-    expect(() => rcon.sendRaw({ pad: 'x'.repeat(200) })).toThrow(
-      expect.objectContaining({ code: 'INVALID_ARGS' })
-    )
+    expect(() => {
+      return rcon.sendRaw({ pad: 'x'.repeat(200) })
+    }).toThrow(expect.objectContaining({ code: 'INVALID_ARGS' }))
   })
 })
 
@@ -369,10 +413,14 @@ describe('inbound safety', () => {
       const { rcon, server } = await setup({}, { maxInboundLength: 500 })
       await connect(rcon)
       const names: string[] = []
-      rcon.on('event', (event) => names.push(event.name))
+      rcon.on('event', (event) => {
+        return names.push(event.name)
+      })
       server.emit({ name: 'big', pad: 'x'.repeat(1_000) })
       server.emit({ name: 'server.save' })
-      await vi.waitFor(() => expect(names).toEqual(['server.save']))
+      await vi.waitFor(() => {
+        return expect(names).toEqual(['server.save'])
+      })
       expect(warn).toHaveBeenCalled()
       expect(rcon.ready).toBe(true)
     } finally {
@@ -382,7 +430,9 @@ describe('inbound safety', () => {
 
   it('maps an unknown error code to UNKNOWN_ERROR', async () => {
     const { rcon } = await setup({
-      onCommand: () => ({ error: { code: 'FUTURE_CODE', message: 'nope' } }),
+      onCommand: () => {
+        return { error: { code: 'FUTURE_CODE', message: 'nope' } }
+      },
     })
     await connect(rcon)
     await expect(rcon.send('kick')).rejects.toMatchObject({
@@ -395,12 +445,16 @@ describe('inbound safety', () => {
     const { rcon, server } = await setup()
     await connect(rcon)
     const names: string[] = []
-    rcon.on('event', (event) => names.push(event.name))
+    rcon.on('event', (event) => {
+      return names.push(event.name)
+    })
     for (const socket of server.sockets) {
       socket.send(JSON.stringify({ type: 'result', success: true, data: {} }))
     }
     server.emit({ name: 'server.save' })
-    await vi.waitFor(() => expect(names).toEqual(['server.save']))
+    await vi.waitFor(() => {
+      return expect(names).toEqual(['server.save'])
+    })
     expect(rcon.ready).toBe(true)
   })
 
@@ -408,12 +462,16 @@ describe('inbound safety', () => {
     const { rcon, server } = await setup()
     await connect(rcon)
     const events: unknown[] = []
-    rcon.on('event', (event) => events.push(event))
+    rcon.on('event', (event) => {
+      return events.push(event)
+    })
     for (const socket of server.sockets) {
       socket.send(JSON.stringify({ type: 'future', value: 1 }))
     }
     server.emit({ name: 'player.future', extra: { deep: [1] } })
-    await vi.waitFor(() => expect(events).toHaveLength(1))
+    await vi.waitFor(() => {
+      return expect(events).toHaveLength(1)
+    })
     expect(events[0]).toEqual({ name: 'player.future', extra: { deep: [1] } })
     expect(rcon.ready).toBe(true)
   })
@@ -442,14 +500,18 @@ describe('maxPendingCommands', () => {
     await expect(rcon.send('c')).rejects.toMatchObject({
       code: 'SERVER_BUSY',
     })
-    await vi.waitFor(() => expect(received).toEqual(['a', 'b']))
+    await vi.waitFor(() => {
+      return expect(received).toEqual(['a', 'b'])
+    })
     await vi.advanceTimersByTimeAsync(TIMEOUT_MS)
     await first
     await second
     const again = expect(rcon.send('d')).rejects.toMatchObject({
       code: 'TIMEOUT',
     })
-    await vi.waitFor(() => expect(received).toEqual(['a', 'b', 'd']))
+    await vi.waitFor(() => {
+      return expect(received).toEqual(['a', 'b', 'd'])
+    })
     await vi.advanceTimersByTimeAsync(TIMEOUT_MS)
     await again
   })
@@ -471,9 +533,14 @@ describe('options', () => {
     await connect(rcon)
     const ready = once(rcon, 'ready')
     server.dropAll()
-    await vi.waitFor(() => expect(server.connections).toBe(2), {
-      timeout: 500,
-    })
+    await vi.waitFor(
+      () => {
+        return expect(server.connections).toBe(2)
+      },
+      {
+        timeout: 500,
+      }
+    )
     await ready
   })
 })
@@ -523,10 +590,16 @@ describe('listener isolation', () => {
       rcon.on('server.save', () => {
         throw new Error('boom')
       })
-      rcon.on('server.save', () => seen.push('typed'))
-      rcon.on('event', () => seen.push('event'))
+      rcon.on('server.save', () => {
+        return seen.push('typed')
+      })
+      rcon.on('event', () => {
+        return seen.push('event')
+      })
       server.emit({ name: 'server.save' })
-      await vi.waitFor(() => expect(seen).toEqual(['event', 'typed']))
+      await vi.waitFor(() => {
+        return expect(seen).toEqual(['event', 'typed'])
+      })
       expect(g.warn).toHaveBeenCalled()
       expect(g.uncaught).not.toHaveBeenCalled()
     } finally {
@@ -562,7 +635,9 @@ describe('listener isolation', () => {
         throw new Error('boom')
       })
       server.emit({ name: 'server.save' })
-      await vi.waitFor(() => expect(g.warn).toHaveBeenCalled())
+      await vi.waitFor(() => {
+        return expect(g.warn).toHaveBeenCalled()
+      })
       await sleep(20)
       expect(g.unhandled).not.toHaveBeenCalled()
     } finally {
@@ -588,13 +663,15 @@ describe('listener isolation', () => {
 describe('sendRaw', () => {
   it('writes the object as given and throws when not connected', async () => {
     const { rcon, server } = await setup()
-    expect(() => rcon.sendRaw({ type: 'x' })).toThrow(
-      expect.objectContaining({ code: 'NOT_CONNECTED' })
-    )
+    expect(() => {
+      return rcon.sendRaw({ type: 'x' })
+    }).toThrow(expect.objectContaining({ code: 'NOT_CONNECTED' }))
     await connect(rcon)
     const [socket] = server.sockets
     const received = new Promise<string>((resolve) => {
-      socket?.once('message', (raw) => resolve(raw.toString()))
+      socket?.once('message', (raw) => {
+        return resolve(raw.toString())
+      })
     })
     rcon.sendRaw({ type: 'something', value: 1 })
     expect(await received).toBe('{"type":"something","value":1}')

@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { sessionKey } from '@/features/auth/queries'
 import {
   createSessionLostHandler,
@@ -37,7 +37,11 @@ describe('endSession', () => {
     client.setQueryData(['servers'], [])
     await client
       .getMutationCache()
-      .build(client, { mutationFn: () => Promise.resolve() })
+      .build(client, {
+        mutationFn: () => {
+          return Promise.resolve()
+        },
+      })
       .execute({ password: 'secret' })
 
     const seen: Record<string, number> = {}

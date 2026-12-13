@@ -1,23 +1,22 @@
-import { useEffect, useMemo, useRef, type JSX, type ReactNode } from 'react'
+import { IconArrowDown, IconArrowUp } from '@tabler/icons-react'
+import type {
+  InfiniteData,
+  UseInfiniteQueryResult,
+} from '@tanstack/react-query'
+import type { ColumnDef, SortingState, Updater } from '@tanstack/react-table'
 import {
   columnSizingFeature,
   rowSortingFeature,
   tableFeatures,
   useTable,
-  type ColumnDef,
-  type SortingState,
-  type Updater,
 } from '@tanstack/react-table'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import type {
-  InfiniteData,
-  UseInfiniteQueryResult,
-} from '@tanstack/react-query'
-import { IconArrowDown, IconArrowUp } from '@tabler/icons-react'
-import { m } from '@/paraglide/messages.js'
+import type { JSX, ReactNode } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
+import { Button } from '@/components/ui/button'
 import { errorMessage } from '@/lib/errors'
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
+import { m } from '@/paraglide/messages.js'
 
 export const listFeatures = tableFeatures({
   rowSortingFeature,
@@ -69,7 +68,11 @@ export const DataTable = <TData extends { id: string }, S extends string>({
     fetchNextPage,
   } = query
   const items = useMemo(() => {
-    return data?.pages.flatMap((page) => page.items) ?? []
+    return (
+      data?.pages.flatMap((page) => {
+        return page.items
+      }) ?? []
+    )
   }, [data])
 
   const sorting: SortingState = [{ id: sort.sort, desc: sort.order === 'desc' }]
@@ -77,7 +80,9 @@ export const DataTable = <TData extends { id: string }, S extends string>({
     features: listFeatures,
     columns,
     data: items,
-    getRowId: (row) => row.id,
+    getRowId: (row) => {
+      return row.id
+    },
     manualSorting: true,
     enableMultiSort: false,
     enableSortingRemoval: false,
@@ -95,8 +100,12 @@ export const DataTable = <TData extends { id: string }, S extends string>({
 
   const virtualizer = useVirtualizer({
     count: hasNextPage ? rows.length + 1 : rows.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
+    getScrollElement: () => {
+      return scrollRef.current
+    },
+    estimateSize: () => {
+      return ROW_HEIGHT
+    },
     overscan: 10,
   })
   const virtualItems = virtualizer.getVirtualItems()

@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router'
 import type { JSX } from 'react'
-import { RouteError } from '@/components/layout/route-error'
 import { AppLayout } from '@/components/layout/app-layout'
+import { RouteError } from '@/components/layout/route-error'
 import { requireSession } from '@/features/auth/guards'
 
 const AppRoute = (): JSX.Element => {

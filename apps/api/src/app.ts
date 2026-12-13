@@ -1,11 +1,11 @@
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import autoload from '@fastify/autoload'
+import type { ZodTypeProvider } from '@fastify/type-provider-zod'
 import {
   serializerCompiler,
   validatorCompiler,
 } from '@fastify/type-provider-zod'
-import type { ZodTypeProvider } from '@fastify/type-provider-zod'
 import type {
   ContextConfigDefault,
   FastifyPluginAsync,

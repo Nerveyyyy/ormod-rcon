@@ -1,6 +1,6 @@
 import type { FastifySchema } from 'fastify'
-import type { LiveEvents } from '../../../rcon/live.js'
 import type { Handler } from '../../../app.js'
+import type { LiveEvents } from '../../../rcon/live.js'
 
 export const streamStatuses: Handler<FastifySchema> = async (
   request,

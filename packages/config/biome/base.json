@@ -10,7 +10,7 @@
     "enabled": true,
     "actions": {
       "source": {
-        "organizeImports": "off"
+        "organizeImports": "on"
       }
     }
   },
@@ -19,7 +19,15 @@
     "rules": {
       "preset": "recommended",
       "style": {
-        "noNonNullAssertion": "off"
+        "noNonNullAssertion": "off",
+        "useConsistentArrowReturn": {
+          "level": "error",
+          "options": { "style": "always" }
+        },
+        "useImportType": {
+          "level": "error",
+          "options": { "style": "separatedType" }
+        }
       }
     }
   },

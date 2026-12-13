@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { renderHook, waitFor } from '@testing-library/react'
 import type { JSX, ReactNode } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { getActiveMemberRole } = vi.hoisted(() => {
   return { getActiveMemberRole: vi.fn() }
@@ -45,7 +45,9 @@ const actions = async (role: string): Promise<Record<string, boolean>> => {
     },
     { wrapper: makeWrapper() }
   )
-  await waitFor(() => expect(result.current.read).toBe(true))
+  await waitFor(() => {
+    return expect(result.current.read).toBe(true)
+  })
   return result.current
 }
 
@@ -83,9 +85,14 @@ describe('useCan', () => {
 
   it('denies everything until the role loads', () => {
     getActiveMemberRole.mockReturnValue(new Promise(() => {}))
-    const { result } = renderHook(() => useCan({ server: ['read'] }), {
-      wrapper: makeWrapper(),
-    })
+    const { result } = renderHook(
+      () => {
+        return useCan({ server: ['read'] })
+      },
+      {
+        wrapper: makeWrapper(),
+      }
+    )
     expect(result.current).toBe(false)
   })
 })

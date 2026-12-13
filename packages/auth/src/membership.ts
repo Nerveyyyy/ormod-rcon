@@ -1,4 +1,5 @@
-import { and, asc, type DbClient, eq, member } from '@ormod/database'
+import type { DbClient } from '@ormod/database'
+import { and, asc, eq, member } from '@ormod/database'
 
 export interface Membership {
   organizationId: string

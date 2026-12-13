@@ -1,13 +1,8 @@
 import { randomUUIDv7 } from 'node:crypto'
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod'
 import type { Auth } from '@ormod/auth'
-import {
-  account,
-  type DbClient,
-  member,
-  organization,
-  user,
-} from '@ormod/database'
+import type { DbClient } from '@ormod/database'
+import { account, member, organization, user } from '@ormod/database'
 import fp from 'fastify-plugin'
 import { z } from 'zod'
 import { SetupExpired, SetupRequired } from '../../lib/errors.js'

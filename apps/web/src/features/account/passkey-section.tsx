@@ -1,13 +1,14 @@
-import { useState, type JSX } from 'react'
+import { IconKey } from '@tabler/icons-react'
 import { useForm } from '@tanstack/react-form'
 import { useQuery } from '@tanstack/react-query'
-import { IconKey } from '@tabler/icons-react'
+import type { JSX } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
-import { m } from '@/paraglide/messages.js'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
 import { Input } from '@/components/ui/input'
 import { errorMessage } from '@/lib/errors'
+import { m } from '@/paraglide/messages.js'
 import {
   passkeysQueryOptions,
   useAddPasskey,

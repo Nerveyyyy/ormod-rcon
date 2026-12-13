@@ -1,12 +1,12 @@
-import { createAuthClient } from 'better-auth/react'
+import { oauthProviderClient } from '@better-auth/oauth-provider/client'
+import { passkeyClient } from '@better-auth/passkey/client'
+import { ac, roles } from '@ormod/auth/permissions'
 import {
   inferAdditionalFields,
   organizationClient,
   twoFactorClient,
 } from 'better-auth/client/plugins'
-import { passkeyClient } from '@better-auth/passkey/client'
-import { oauthProviderClient } from '@better-auth/oauth-provider/client'
-import { ac, roles } from '@ormod/auth/permissions'
+import { createAuthClient } from 'better-auth/react'
 import { ApiError, apiFetch } from './api'
 
 // better-auth's own redirect plugin pushes a history entry; replacing keeps

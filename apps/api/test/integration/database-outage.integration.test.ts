@@ -1,10 +1,11 @@
-import { connect, createServer, type Server, type Socket } from 'node:net'
+import type { Server, Socket } from 'node:net'
+import { connect, createServer } from 'node:net'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { Containers } from '../helpers/integration.js'
 import {
   bootApp,
   createAccount,
-  type Containers,
   setAppEnv,
   signIn,
   startContainers,
@@ -29,8 +30,12 @@ describe('postgres outage', () => {
       const upstream = connect(Number(target.port), target.hostname)
       for (const s of [client, upstream]) {
         sockets.add(s)
-        s.on('close', () => sockets.delete(s))
-        s.on('error', () => s.destroy())
+        s.on('close', () => {
+          return sockets.delete(s)
+        })
+        s.on('error', () => {
+          return s.destroy()
+        })
       }
       client.pipe(upstream)
       upstream.pipe(client)
@@ -108,7 +113,9 @@ describe('postgres outage', () => {
 
   it('fails fast while postgres refuses connections', async () => {
     cut()
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    await new Promise((resolve) => {
+      return setTimeout(resolve, 300)
+    })
 
     for (const [method, url, withCookie] of [
       ['GET', '/api/docs/json', true],

@@ -1,11 +1,11 @@
-import type { JSX } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { m } from '@/paraglide/messages.js'
+import type { JSX } from 'react'
 import { AuthForegroundCard } from '@/components/auth/auth-foreground-card'
 import { LoadingCard } from '@/components/auth/loading-card'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
 import { errorMessage } from '@/lib/errors'
+import { m } from '@/paraglide/messages.js'
 import { oauthClientQueryOptions, useConsent } from './queries'
 
 interface Props {

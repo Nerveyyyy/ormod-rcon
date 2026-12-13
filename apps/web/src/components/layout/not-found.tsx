@@ -1,13 +1,13 @@
-import type { JSX } from 'react'
-import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
-import { m } from '@/paraglide/messages.js'
-import { Button } from '@/components/ui/button'
-import { AuthLayout } from '@/components/auth/auth-layout'
+import { Link } from '@tanstack/react-router'
+import type { JSX } from 'react'
 import { AuthForegroundCard } from '@/components/auth/auth-foreground-card'
+import { AuthLayout } from '@/components/auth/auth-layout'
 import { AppLayout } from '@/components/layout/app-layout'
 import { Pending } from '@/components/layout/pending'
+import { Button } from '@/components/ui/button'
 import { sessionQueryOptions } from '@/features/auth/queries'
+import { m } from '@/paraglide/messages.js'
 
 export const NotFound = (): JSX.Element => {
   const session = useQuery(sessionQueryOptions)

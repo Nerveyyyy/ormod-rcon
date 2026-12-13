@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, NetworkError, api, apiFetch } from '@/lib/api'
+import { ApiError, api, apiFetch, NetworkError } from '@/lib/api'
 
 describe('apiFetch', () => {
   afterEach(() => {
@@ -41,7 +41,9 @@ describe('apiFetch', () => {
         throw cause
       })
     )
-    const error = await apiFetch('/api/me').catch((e: unknown) => e)
+    const error = await apiFetch('/api/me').catch((e: unknown) => {
+      return e
+    })
     expect(error).toBeInstanceOf(NetworkError)
     expect((error as NetworkError).cause).toBe(cause)
   })
@@ -53,7 +55,9 @@ describe('apiFetch', () => {
         throw new DOMException('signal timed out', 'TimeoutError')
       })
     )
-    const error = await apiFetch('/api/me').catch((e: unknown) => e)
+    const error = await apiFetch('/api/me').catch((e: unknown) => {
+      return e
+    })
     expect(error).toBeInstanceOf(NetworkError)
   })
 })
@@ -121,7 +125,9 @@ describe('api', () => {
         { status: 409 }
       )
     )
-    const error = await api('/api/servers').catch((e: unknown) => e)
+    const error = await api('/api/servers').catch((e: unknown) => {
+      return e
+    })
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({
       statusCode: 409,
@@ -132,7 +138,9 @@ describe('api', () => {
 
   it('falls back to a generic ApiError when the error body is not JSON', async () => {
     stubFetch(new Response('boom', { status: 502 }))
-    const error = await api('/api/servers').catch((e: unknown) => e)
+    const error = await api('/api/servers').catch((e: unknown) => {
+      return e
+    })
     expect(error).toMatchObject({
       statusCode: 502,
       message: 'Request failed',

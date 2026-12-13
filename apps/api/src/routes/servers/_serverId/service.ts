@@ -1,5 +1,6 @@
 import type { z } from 'zod'
 import type { Handler } from '../../../app.js'
+import type { ServerParams } from '../schemas.js'
 import type {
   AnnounceBody,
   ServerSettingsBody,
@@ -7,7 +8,6 @@ import type {
   TimeBody,
   WeatherBody,
 } from './schemas.js'
-import type { ServerParams } from '../schemas.js'
 
 type NoContent = { 204: z.ZodUndefined }
 

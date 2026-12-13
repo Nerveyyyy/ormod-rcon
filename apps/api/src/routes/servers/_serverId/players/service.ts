@@ -100,7 +100,9 @@ export const getPlayerData: Handler<{
     kind: 'playerdata',
     userId: request.user!.id,
     refresh: request.query.refresh,
-    fetch: () => players.get(steamId),
+    fetch: () => {
+      return players.get(steamId)
+    },
   })
 }
 
@@ -117,7 +119,9 @@ export const getPlayerCombatLog: Handler<{
     kind: 'combatlog',
     userId: request.user!.id,
     refresh: request.query.refresh,
-    fetch: () => players.combatLog(steamId),
+    fetch: () => {
+      return players.combatLog(steamId)
+    },
   })
 }
 
@@ -134,7 +138,9 @@ export const getPlayerInventory: Handler<{
     kind: 'inventory',
     userId: request.user!.id,
     refresh: request.query.refresh,
-    fetch: () => players.inventory(steamId),
+    fetch: () => {
+      return players.inventory(steamId)
+    },
   })
 }
 
@@ -151,6 +157,8 @@ export const getPlayerParty: Handler<{
     kind: 'party',
     userId: request.user!.id,
     refresh: request.query.refresh,
-    fetch: () => players.party(steamId),
+    fetch: () => {
+      return players.party(steamId)
+    },
   })
 }

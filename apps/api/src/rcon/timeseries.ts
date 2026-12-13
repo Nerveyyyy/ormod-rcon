@@ -148,7 +148,11 @@ export const deleteSeries = async (
   retention: Retention
 ): Promise<void> => {
   const series = layout(retention)
-  await redis.del(...series.map(({ metric }) => seriesKey(serverId, metric)))
+  await redis.del(
+    ...series.map(({ metric }) => {
+      return seriesKey(serverId, metric)
+    })
+  )
 }
 
 // a frame is stamped when it ends, and the game sends microseconds

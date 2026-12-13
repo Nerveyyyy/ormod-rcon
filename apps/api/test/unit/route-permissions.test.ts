@@ -7,7 +7,9 @@ vi.mock('@ormod/auth', async (importOriginal) => {
   const { fakeAuth } = await import('../helpers/fake-auth.js')
   return {
     ...actual,
-    createAuth: () => fakeAuth(),
+    createAuth: () => {
+      return fakeAuth()
+    },
     findMembership: async (_db: unknown, userId: string) => {
       return ['owner', 'admin', 'member'].includes(userId)
         ? { organizationId: 'org', role: userId }
@@ -104,7 +106,9 @@ describe('route permissions', () => {
       .filter(([key, route]) => {
         return !route.config?.public && !key.includes(' /api/docs')
       })
-      .map(([key]) => key)
+      .map(([key]) => {
+        return key
+      })
     expect(signedIn.sort()).toEqual(Object.keys(TABLE).sort())
   })
 

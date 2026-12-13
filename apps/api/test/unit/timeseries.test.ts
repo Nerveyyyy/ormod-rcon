@@ -11,7 +11,9 @@ describe('frameSamples', () => {
   })
 
   it('sums to the second the game sent them for', () => {
-    const frames = Array.from({ length: 120 }, () => 8333)
+    const frames = Array.from({ length: 120 }, () => {
+      return 8333
+    })
     const samples = frameSamples(5_000, frames)
     expect(samples).toHaveLength(120)
     expect(samples.at(-1)?.[0]).toBe(5_999)

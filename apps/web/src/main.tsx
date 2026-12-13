@@ -1,16 +1,16 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import { RouterProvider, createRouter } from '@tanstack/react-router'
 import {
   MutationCache,
   QueryCache,
   QueryClient,
   QueryClientProvider,
 } from '@tanstack/react-query'
+import { createRouter, RouterProvider } from '@tanstack/react-router'
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
 import { Toaster } from 'sonner'
+import { Pending } from '@/components/layout/pending'
 import { createSessionLostHandler } from '@/features/auth/session'
 import { shouldRetry } from '@/lib/query-retry'
-import { Pending } from '@/components/layout/pending'
 import { routeTree } from './routeTree.gen'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/jetbrains-mono'

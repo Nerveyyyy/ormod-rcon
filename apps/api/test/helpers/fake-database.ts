@@ -6,10 +6,16 @@ export const withOrganization = (db: object = {}): object => {
   return {
     select: () => {
       return {
-        from: () => ({
-          limit: async () => [{ id: 'org' }],
-          where: async () => [],
-        }),
+        from: () => {
+          return {
+            limit: async () => {
+              return [{ id: 'org' }]
+            },
+            where: async () => {
+              return []
+            },
+          }
+        },
       }
     },
     ...db,

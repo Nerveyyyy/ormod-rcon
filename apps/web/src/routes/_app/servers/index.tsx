@@ -1,26 +1,24 @@
-import { useCallback, type JSX } from 'react'
+import type { ListServersQuery, Server } from '@ormod/api/schemas/servers'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import {
   createFileRoute,
   Link,
   stripSearchParams,
   useNavigate,
 } from '@tanstack/react-router'
-import { useInfiniteQuery } from '@tanstack/react-query'
 import { createColumnHelper } from '@tanstack/react-table'
+import type { JSX } from 'react'
+import { useCallback } from 'react'
 import { z } from 'zod'
-import type { ListServersQuery, Server } from '@ormod/api/schemas/servers'
-import { m } from '@/paraglide/messages.js'
-import { pageTitle } from '@/lib/page-title'
-import { listSearch } from '@/lib/list-search'
-import { Button } from '@/components/ui/button'
-import {
-  DataTable,
-  type ListSort,
-  type listFeatures,
-} from '@/components/data-table/data-table'
+import type { ListSort, listFeatures } from '@/components/data-table/data-table'
+import { DataTable } from '@/components/data-table/data-table'
 import { SearchInput } from '@/components/data-table/search-input'
+import { Button } from '@/components/ui/button'
 import { useCan } from '@/features/auth/permissions'
 import { serversInfiniteQueryOptions } from '@/features/servers/queries'
+import { listSearch } from '@/lib/list-search'
+import { pageTitle } from '@/lib/page-title'
+import { m } from '@/paraglide/messages.js'
 
 const SORT = [
   'name',
@@ -39,17 +37,28 @@ const columnHelper = createColumnHelper<typeof listFeatures, Server>()
 
 const columns = columnHelper.columns([
   columnHelper.accessor('name', {
-    header: () => m.common_name(),
+    header: () => {
+      return m.common_name()
+    },
     size: 300,
   }),
   // sorts by host, the port only tells servers on one host apart
-  columnHelper.accessor((server) => `${server.host}:${server.port}`, {
-    id: 'host',
-    header: () => m.servers_column_address(),
-    size: 300,
-  }),
+  columnHelper.accessor(
+    (server) => {
+      return `${server.host}:${server.port}`
+    },
+    {
+      id: 'host',
+      header: () => {
+        return m.servers_column_address()
+      },
+      size: 300,
+    }
+  ),
   columnHelper.accessor('secure', {
-    header: () => m.servers_column_secure(),
+    header: () => {
+      return m.servers_column_secure()
+    },
     enableSorting: false,
     size: 100,
     cell: (info) => {
@@ -67,7 +76,9 @@ const ServersPage = (): JSX.Element => {
   const setQuery = useCallback(
     (q: string) => {
       void navigate({
-        search: (prev) => ({ ...prev, q }),
+        search: (prev) => {
+          return { ...prev, q }
+        },
         replace: true,
         resetScroll: false,
       })
@@ -76,7 +87,9 @@ const ServersPage = (): JSX.Element => {
   )
   const setSort = (sort: ListSort<(typeof SORT)[number]>): void => {
     void navigate({
-      search: (prev) => ({ ...prev, ...sort }),
+      search: (prev) => {
+        return { ...prev, ...sort }
+      },
       resetScroll: false,
     })
   }

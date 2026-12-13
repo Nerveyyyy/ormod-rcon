@@ -1,4 +1,5 @@
-import { type AdminList, PERMISSION_LEVELS, STEAM_ID } from 'ormod-rcon'
+import type { AdminList } from 'ormod-rcon'
+import { PERMISSION_LEVELS, STEAM_ID } from 'ormod-rcon'
 import { z } from 'zod'
 import { ServerParams } from '../../schemas.js'
 

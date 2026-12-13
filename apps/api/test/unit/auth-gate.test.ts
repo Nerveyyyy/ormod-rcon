@@ -7,7 +7,9 @@ vi.mock('@ormod/auth', async (importOriginal) => {
   const { fakeAuth } = await import('../helpers/fake-auth.js')
   return {
     ...actual,
-    createAuth: () => fakeAuth(),
+    createAuth: () => {
+      return fakeAuth()
+    },
     findMembership: async (_db: unknown, userId: string) => {
       return userId === 'member' || userId === 'admin'
         ? { organizationId: 'org', role: userId }
@@ -21,19 +23,27 @@ let app: FastifyInstance
 beforeAll(async () => {
   app = await buildApi({
     extra: (a) => {
-      a.get('/api/plain', async () => ({ ok: true }))
-      a.get('/api/open', { config: { public: true } }, async () => ({ ok: 1 }))
+      a.get('/api/plain', async () => {
+        return { ok: true }
+      })
+      a.get('/api/open', { config: { public: true } }, async () => {
+        return { ok: 1 }
+      })
       a.get(
         '/api/pending',
         { config: { allowPasswordChange: true } },
-        async () => ({ ok: 2 })
+        async () => {
+          return { ok: 2 }
+        }
       )
       a.get(
         '/api/restricted',
         { config: { permissions: { member: ['update'] } } },
-        async (request) => ({
-          organizationId: request.organizationId,
-        })
+        async (request) => {
+          return {
+            organizationId: request.organizationId,
+          }
+        }
       )
     },
   })
@@ -107,8 +117,12 @@ describe('docs', () => {
     )
     const styleSrc = csp
       .split(';')
-      .map((directive) => directive.trim())
-      .find((directive) => directive.startsWith('style-src '))
+      .map((directive) => {
+        return directive.trim()
+      })
+      .find((directive) => {
+        return directive.startsWith('style-src ')
+      })
     expect(styleSrc).toContain(
       "'sha256-RL3ie0nH+Lzz2YNqQN83mnU0J1ot4QL7b99vMdIX99w='"
     )

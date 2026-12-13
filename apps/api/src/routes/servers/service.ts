@@ -1,17 +1,10 @@
 import { randomUUIDv7 } from 'node:crypto'
-import {
-  and,
-  eq,
-  ilike,
-  isUniqueViolation,
-  or,
-  type SQL,
-  server,
-} from '@ormod/database'
+import type { SQL } from '@ormod/database'
+import { and, eq, ilike, isUniqueViolation, or, server } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import type { z } from 'zod'
-import { ServerExists, ServerNotFound } from '../../lib/errors.js'
 import type { Handler } from '../../app.js'
+import { ServerExists, ServerNotFound } from '../../lib/errors.js'
 import { escapeLike, paginate } from '../../lib/paginate.js'
 import type { ConnectionStatus } from '../../rcon/status.js'
 import type {
@@ -89,7 +82,9 @@ export const listServers: Handler<{
   )
   const { rcon } = request.server
   return {
-    items: items.map((row) => toServer(row, rcon.status(row.id))),
+    items: items.map((row) => {
+      return toServer(row, rcon.status(row.id))
+    }),
     nextCursor,
   }
 }

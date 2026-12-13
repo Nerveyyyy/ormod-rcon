@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
-import type { ComponentType, JSX, ReactNode } from 'react'
-import { Link } from '@tanstack/react-router'
-import { m } from '@/paraglide/messages.js'
 import {
   IconLayoutDashboard,
   IconMenu2,
   IconServer,
   IconUserCircle,
 } from '@tabler/icons-react'
+import { Link } from '@tanstack/react-router'
+import type { ComponentType, JSX, ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Brand } from '@/components/layout/brand'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { Brand } from '@/components/layout/brand'
+import { m } from '@/paraglide/messages.js'
 
 interface NavItem {
   to: string

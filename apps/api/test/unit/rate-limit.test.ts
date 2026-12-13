@@ -32,9 +32,13 @@ describe('rate limit before the auth gate', () => {
         a.get(
           '/api/limited',
           { config: { rateLimit: { max: 1, timeWindow: '1 minute' } } },
-          async () => ({ ok: true })
+          async () => {
+            return { ok: true }
+          }
         )
-        a.get('/api/global', async () => ({ ok: true }))
+        a.get('/api/global', async () => {
+          return { ok: true }
+        })
       },
     })
   })

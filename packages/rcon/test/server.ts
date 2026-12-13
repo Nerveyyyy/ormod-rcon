@@ -1,7 +1,8 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import type { AddressInfo } from 'node:net'
-import { type RawData, type WebSocket, WebSocketServer } from 'ws'
+import type { RawData, WebSocket } from 'ws'
+import { WebSocketServer } from 'ws'
 
 interface Reply {
   data?: unknown
@@ -79,16 +80,24 @@ export const startServer = async (
     },
     close: () => {
       server.dropAll()
-      return new Promise((resolve) => wss.close(() => resolve()))
+      return new Promise((resolve) => {
+        return wss.close(() => {
+          return resolve()
+        })
+      })
     },
   }
 
   wss.on('connection', (socket) => {
     server.connections++
     server.sockets.add(socket)
-    socket.on('close', () => server.sockets.delete(socket))
+    socket.on('close', () => {
+      return server.sockets.delete(socket)
+    })
     const nonce = 'nonce-123'
-    const send = (message: object) => socket.send(JSON.stringify(message))
+    const send = (message: object) => {
+      return socket.send(JSON.stringify(message))
+    }
     send({ type: 'hello', nonce })
 
     socket.on('message', (raw: RawData) => {

@@ -1,9 +1,5 @@
-import {
-  type DisconnectCode,
-  type GameEvent,
-  Rcon,
-  type RconOptions,
-} from 'ormod-rcon'
+import type { DisconnectCode, GameEvent, RconOptions } from 'ormod-rcon'
+import { Rcon } from 'ormod-rcon'
 
 type Handler = (data?: object) => unknown
 
@@ -55,10 +51,16 @@ export const stubFactory = () => {
       return stub
     },
     latest: (host: string): StubRcon | undefined => {
-      return created.filter((stub) => stub.options.host === host).at(-1)
+      return created
+        .filter((stub) => {
+          return stub.options.host === host
+        })
+        .at(-1)
     },
     all: (host: string): StubRcon[] => {
-      return created.filter((stub) => stub.options.host === host)
+      return created.filter((stub) => {
+        return stub.options.host === host
+      })
     },
   }
 }

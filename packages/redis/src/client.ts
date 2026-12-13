@@ -1,5 +1,5 @@
-import { type Redis, Redis as RedisClient } from 'ioredis'
-import type { RedisOptions } from 'ioredis'
+import type { Redis, RedisOptions } from 'ioredis'
+import { Redis as RedisClient } from 'ioredis'
 
 export type { Redis, RedisOptions }
 

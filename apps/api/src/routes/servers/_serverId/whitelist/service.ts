@@ -1,6 +1,6 @@
 import type { z } from 'zod'
-import type { ServerParams } from '../../schemas.js'
 import type { Handler } from '../../../../app.js'
+import type { ServerParams } from '../../schemas.js'
 import type {
   WhitelistBody,
   WhitelistEntryParams,

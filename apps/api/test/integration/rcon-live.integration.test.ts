@@ -12,7 +12,8 @@ import {
 } from 'vitest'
 import { writeFrames, writeInfo } from '../../src/rcon/timeseries.js'
 import { createAccount, signIn, startApp } from '../helpers/integration.js'
-import { type StubRcon, stubFactory } from '../helpers/stub-rcon.js'
+import type { StubRcon } from '../helpers/stub-rcon.js'
+import { stubFactory } from '../helpers/stub-rcon.js'
 
 const STEAM = '76561198000000001'
 const LOCATION = { x: 1, y: 2, z: 3 }
@@ -85,7 +86,13 @@ const openStream = async (url: string, cookie: string) => {
       }
     })()
   }
-  return { res, messages, close: () => controller.abort() }
+  return {
+    res,
+    messages,
+    close: () => {
+      return controller.abort()
+    },
+  }
 }
 
 describe('live streams and metrics', () => {
@@ -116,11 +123,19 @@ describe('live streams and metrics', () => {
       .returning()
     await app.rcon.create({ ...row!, enabled: true })
     const stub = stubs.latest(`live${counter}.example.com`)!
-    stub.handlers.set('serverinfo', () => INFO)
-    stub.handlers.set('getplayers', () => ({ players: [] }))
+    stub.handlers.set('serverinfo', () => {
+      return INFO
+    })
+    stub.handlers.set('getplayers', () => {
+      return { players: [] }
+    })
     return { id, stub }
   }
-  const names = (messages: Message[]) => messages.map((m) => m.event)
+  const names = (messages: Message[]) => {
+    return messages.map((m) => {
+      return m.event
+    })
+  }
 
   beforeAll(async () => {
     const started = await startApp(
@@ -173,8 +188,12 @@ describe('live streams and metrics', () => {
         status: ONLINE,
       })
 
-      await vi.waitFor(() => expect(stream.messages).toHaveLength(1))
-      await new Promise((resolve) => setTimeout(resolve, 50))
+      await vi.waitFor(() => {
+        return expect(stream.messages).toHaveLength(1)
+      })
+      await new Promise((resolve) => {
+        return setTimeout(resolve, 50)
+      })
       expect(stream.messages).toEqual([
         { event: 'status', data: { serverId: 'mine', status: ONLINE } },
       ])
@@ -188,11 +207,15 @@ describe('live streams and metrics', () => {
     })
 
     it('removes its listener when the client leaves', async () => {
-      await vi.waitFor(() => expect(app.live.listenerCount('status')).toBe(0))
+      await vi.waitFor(() => {
+        return expect(app.live.listenerCount('status')).toBe(0)
+      })
       const stream = await openStream(`${base}/api/servers/stream`, cookie)
       expect(app.live.listenerCount('status')).toBe(1)
       stream.close()
-      await vi.waitFor(() => expect(app.live.listenerCount('status')).toBe(0))
+      await vi.waitFor(() => {
+        return expect(app.live.listenerCount('status')).toBe(0)
+      })
     })
 
     it('refuses a client that is not signed in', async () => {
@@ -267,7 +290,9 @@ describe('live streams and metrics', () => {
           ])
         )
       })
-      const chat = stream.messages.find((m) => m.event === 'chat')!
+      const chat = stream.messages.find((m) => {
+        return m.event === 'chat'
+      })!
       const [row] = await app.db
         .select()
         .from(chatMessage)
@@ -278,10 +303,16 @@ describe('live streams and metrics', () => {
         steamId: STEAM,
         message: 'hello',
       })
-      expect(stream.messages.find((m) => m.event === 'info')!.data).toEqual(
-        INFO
-      )
-      expect(stream.messages.find((m) => m.event === 'status')!.data).toEqual({
+      expect(
+        stream.messages.find((m) => {
+          return m.event === 'info'
+        })!.data
+      ).toEqual(INFO)
+      expect(
+        stream.messages.find((m) => {
+          return m.event === 'status'
+        })!.data
+      ).toEqual({
         state: 'online',
         lastError: null,
       })
@@ -305,14 +336,18 @@ describe('live streams and metrics', () => {
         },
         'chat-2'
       )
-      await new Promise((resolve) => setTimeout(resolve, 150))
+      await new Promise((resolve) => {
+        return setTimeout(resolve, 150)
+      })
       expect(names(stream.messages)).not.toContain('chat')
       stream.close()
     })
 
     it('removes its listeners when the client leaves', async () => {
       const { id } = await makeServer()
-      await vi.waitFor(() => expect(app.live.listenerCount('record')).toBe(0))
+      await vi.waitFor(() => {
+        return expect(app.live.listenerCount('record')).toBe(0)
+      })
       const stream = await openStream(
         `${base}/api/servers/${id}/stream`,
         cookie
@@ -355,7 +390,9 @@ describe('live streams and metrics', () => {
         await writeFrames(app.redis, id, {
           start: now - second * 1000,
           cpu: 12,
-          frames: Array.from({ length: 120 }, () => 8333),
+          frames: Array.from({ length: 120 }, () => {
+            return 8333
+          }),
         })
       }
       const { status, body } = await get(
@@ -376,7 +413,9 @@ describe('live streams and metrics', () => {
         await writeFrames(app.redis, id, {
           start: now - second * 1000,
           cpu: 12,
-          frames: Array.from({ length: 120 }, () => 8333),
+          frames: Array.from({ length: 120 }, () => {
+            return 8333
+          }),
         })
       }
 

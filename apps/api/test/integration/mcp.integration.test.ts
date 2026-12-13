@@ -1,9 +1,10 @@
 import { randomBytes, randomUUIDv7 } from 'node:crypto'
 import { once } from 'node:events'
-import { type AddressInfo, createServer } from 'node:net'
+import type { AddressInfo } from 'node:net'
+import { createServer } from 'node:net'
+import type { OAuthClientProvider } from '@modelcontextprotocol/client'
 import {
   Client,
-  type OAuthClientProvider,
   StreamableHTTPClientTransport,
   UnauthorizedError,
 } from '@modelcontextprotocol/client'
@@ -12,9 +13,9 @@ import { auditLog, eq, organization, server } from '@ormod/database'
 import { symmetricEncrypt } from 'better-auth/crypto'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { Containers } from '../helpers/integration.js'
 import {
   bootApp,
-  type Containers,
   cookieOf,
   createAccount,
   setAppEnv,
@@ -32,7 +33,9 @@ const freePort = async (): Promise<number> => {
   await once(server.listen(0, '127.0.0.1'), 'listening')
   const { port } = server.address() as AddressInfo
   if (port >= 20_000) {
-    await new Promise((resolve) => server.close(resolve))
+    await new Promise((resolve) => {
+      return server.close(resolve)
+    })
     return port
   }
   const next = await freePort()
@@ -58,11 +61,15 @@ const memoryProvider = () => {
       response_types: ['code'],
       token_endpoint_auth_method: 'none',
     },
-    clientInformation: () => saved.client,
+    clientInformation: () => {
+      return saved.client
+    },
     saveClientInformation: (info) => {
       saved.client = info
     },
-    tokens: () => saved.tokens,
+    tokens: () => {
+      return saved.tokens
+    },
     saveTokens: (tokens) => {
       saved.tokens = tokens
     },
@@ -72,7 +79,9 @@ const memoryProvider = () => {
     saveCodeVerifier: (verifier) => {
       saved.verifier = verifier
     },
-    codeVerifier: () => saved.verifier ?? '',
+    codeVerifier: () => {
+      return saved.verifier ?? ''
+    },
   }
   return { provider, saved }
 }
@@ -357,7 +366,9 @@ describe('mcp', () => {
     expect(created.statusCode).toBe(201)
     const { id } = created.json()
     const stub = stubs.latest('announced.example.com')!
-    stub.handlers.set('getplayers', () => ({ players: [] }))
+    stub.handlers.set('getplayers', () => {
+      return { players: [] }
+    })
     stub.becomeReady()
     await vi.waitFor(() => {
       expect(app.rcon.status(id).state).toBe('online')

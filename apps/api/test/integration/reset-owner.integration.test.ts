@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
-import { symmetricEncrypt } from 'better-auth/crypto'
 import { resetOwnerPassword } from '@ormod/auth'
 import { eq, member, passkey, twoFactor, user } from '@ormod/database'
+import { symmetricEncrypt } from 'better-auth/crypto'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createAccount, signIn, startApp } from '../helpers/integration.js'

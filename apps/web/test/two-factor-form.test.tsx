@@ -1,7 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { JSX, ReactNode } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { verifyTotp, verifyBackupCode } = vi.hoisted(() => {
   return { verifyTotp: vi.fn(), verifyBackupCode: vi.fn() }

@@ -1,4 +1,5 @@
 import { randomBytes, randomUUIDv7 } from 'node:crypto'
+import type { DbClient } from '@ormod/database'
 import {
   account,
   and,
@@ -8,7 +9,6 @@ import {
   twoFactor,
   user,
 } from '@ormod/database'
-import type { DbClient } from '@ormod/database'
 import type { Auth } from './create-auth.js'
 import { hasRole } from './permissions.js'
 

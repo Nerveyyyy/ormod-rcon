@@ -118,10 +118,14 @@ describe('servers endpoints', () => {
 
       const list = await call(owner, 'GET', '/api/servers')
       expect(
-        list.json().items.map((item: { id: string }) => item.id)
+        list.json().items.map((item: { id: string }) => {
+          return item.id
+        })
       ).toContain(made.id)
 
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      await new Promise((resolve) => {
+        return setTimeout(resolve, 20)
+      })
       const patched = await call(owner, 'PATCH', `/api/servers/${made.id}`, {
         name: 'Renamed',
         secure: true,
@@ -243,9 +247,9 @@ describe('servers endpoints', () => {
       expect(app.encrypter.decrypt(row?.password ?? '', made.id)).toBe(
         'plain-text-secret'
       )
-      expect(() =>
-        app.encrypter.decrypt(row?.password ?? '', randomUUIDv7())
-      ).toThrow()
+      expect(() => {
+        return app.encrypter.decrypt(row?.password ?? '', randomUUIDv7())
+      }).toThrow()
     })
 
     it('is re-encrypted by a patch and kept when omitted', async () => {
@@ -368,7 +372,11 @@ describe('servers endpoints', () => {
         expect(res.json().code).toBe('SERVER_NOT_FOUND')
       }
       const list = await listAll('limit=100')
-      expect(list.map((item) => item.id)).not.toContain(foreignId)
+      expect(
+        list.map((item) => {
+          return item.id
+        })
+      ).not.toContain(foreignId)
       const [row] = await app.db
         .select({ name: server.name })
         .from(server)
@@ -435,7 +443,13 @@ describe('servers endpoints', () => {
         ids.push((await add({ name: 'same', port: 3000 + index })).id)
       }
       const walked = await listAll('limit=2')
-      expect(walked.map((item) => item.id).sort()).toEqual([...ids].sort())
+      expect(
+        walked
+          .map((item) => {
+            return item.id
+          })
+          .sort()
+      ).toEqual([...ids].sort())
       const first = await call(owner, 'GET', '/api/servers?limit=2')
       expect(first.json().items).toHaveLength(2)
       expect(first.json().nextCursor).toEqual(expect.any(String))
@@ -447,9 +461,13 @@ describe('servers endpoints', () => {
       const byHost = await add({ name: 'Other', host: 'ALPHA.example.com' })
       await add({ name: 'Beta', host: 'two.example.com' })
       const found = await listAll('q=alpha')
-      expect(found.map((item) => item.id).sort()).toEqual(
-        [byName.id, byHost.id].sort()
-      )
+      expect(
+        found
+          .map((item) => {
+            return item.id
+          })
+          .sort()
+      ).toEqual([byName.id, byHost.id].sort())
       expect(await listAll('q=%20%20')).toHaveLength(3)
     })
 
@@ -462,13 +480,19 @@ describe('servers endpoints', () => {
       await add({ name: 'snakeXcase' })
       await add({ name: 'backXslash' })
       expect(
-        (await listAll(`q=${encodeURIComponent('%')}`)).map((i) => i.id)
+        (await listAll(`q=${encodeURIComponent('%')}`)).map((i) => {
+          return i.id
+        })
       ).toEqual([percent.id])
       expect(
-        (await listAll(`q=${encodeURIComponent('_')}`)).map((i) => i.id)
+        (await listAll(`q=${encodeURIComponent('_')}`)).map((i) => {
+          return i.id
+        })
       ).toEqual([underscore.id])
       expect(
-        (await listAll(`q=${encodeURIComponent('\\')}`)).map((i) => i.id)
+        (await listAll(`q=${encodeURIComponent('\\')}`)).map((i) => {
+          return i.id
+        })
       ).toEqual([backslash.id])
       expect(await listAll(`q=${encodeURIComponent('100%')}`)).toHaveLength(1)
     })
@@ -477,8 +501,16 @@ describe('servers endpoints', () => {
       await clear()
       const on = await add({ secure: true })
       const off = await add({ secure: false })
-      expect((await listAll('secure=true')).map((i) => i.id)).toEqual([on.id])
-      expect((await listAll('secure=false')).map((i) => i.id)).toEqual([off.id])
+      expect(
+        (await listAll('secure=true')).map((i) => {
+          return i.id
+        })
+      ).toEqual([on.id])
+      expect(
+        (await listAll('secure=false')).map((i) => {
+          return i.id
+        })
+      ).toEqual([off.id])
       expect(await listAll('')).toHaveLength(2)
     })
 

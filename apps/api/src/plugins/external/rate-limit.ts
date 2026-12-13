@@ -1,6 +1,6 @@
 import rateLimit from '@fastify/rate-limit'
-import fp from 'fastify-plugin'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
+import fp from 'fastify-plugin'
 import { mcpCaller } from '../../lib/mcp-caller.js'
 
 export const rateLimitOptions = () => {

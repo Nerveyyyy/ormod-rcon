@@ -3,8 +3,8 @@ import {
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query'
-import { authClient, unwrap } from '@/lib/auth-client'
 import { refetchUser } from '@/features/auth/queries'
+import { authClient, unwrap } from '@/lib/auth-client'
 
 const passkeysKey = ['passkeys'] as const
 

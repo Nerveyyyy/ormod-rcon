@@ -1,14 +1,9 @@
-import {
-  can,
-  findMembership,
-  fromNodeHeaders,
-  type Permissions,
-  type Session,
-} from '@ormod/auth'
+import type { Permissions, Session } from '@ormod/auth'
+import { can, findMembership, fromNodeHeaders } from '@ormod/auth'
 import type { FastifyPluginAsync } from 'fastify'
 import fp from 'fastify-plugin'
-import { mcpCaller } from '../../lib/mcp-caller.js'
 import { OriginNotAllowed, PasswordChangeRequired } from '../../lib/errors.js'
+import { mcpCaller } from '../../lib/mcp-caller.js'
 
 // Runs after the client ip and request id (app.ts), rate limit,
 // under-pressure and request-context hooks. errorHandler and

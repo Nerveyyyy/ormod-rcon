@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { isRedirect } from '@tanstack/react-router'
 import { QueryClient } from '@tanstack/react-query'
+import { isRedirect } from '@tanstack/react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
 const { getSession } = vi.hoisted(() => {
   return { getSession: vi.fn() }
 })

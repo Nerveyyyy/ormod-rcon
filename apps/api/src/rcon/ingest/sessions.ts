@@ -1,3 +1,4 @@
+import type { SQL } from '@ormod/database'
 import {
   and,
   eq,
@@ -7,7 +8,6 @@ import {
   or,
   player,
   playerSession,
-  type SQL,
 } from '@ormod/database'
 import type { RconContext } from '../manager.js'
 import type { EventHandlers, IngestDeps } from './types.js'
@@ -141,16 +141,28 @@ export const sessionHandlers = (
             isNull(playerSession.leftAt)
           )
         )
-      const openIds = new Set(open.map((session) => session.steamId))
-      const onlineIds = new Set(players.map((entry) => entry.steamId))
+      const openIds = new Set(
+        open.map((session) => {
+          return session.steamId
+        })
+      )
+      const onlineIds = new Set(
+        players.map((entry) => {
+          return entry.steamId
+        })
+      )
 
-      const gone = open.filter((session) => !onlineIds.has(session.steamId))
+      const gone = open.filter((session) => {
+        return !onlineIds.has(session.steamId)
+      })
       if (gone.length > 0) {
         await closeSessions(
           ctx,
           inArray(
             playerSession.id,
-            gone.map((session) => session.id)
+            gone.map((session) => {
+              return session.id
+            })
           ),
           { leftAt: now, inferred: true }
         )

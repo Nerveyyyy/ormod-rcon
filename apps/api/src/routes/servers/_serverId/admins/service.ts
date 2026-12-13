@@ -1,6 +1,6 @@
 import type { z } from 'zod'
-import type { ServerParams } from '../../schemas.js'
 import type { Handler } from '../../../../app.js'
+import type { ServerParams } from '../../schemas.js'
 import type { AdminBody, AdminEntryParams, AdminsResponse } from './schemas.js'
 
 export const getAdmins: Handler<{

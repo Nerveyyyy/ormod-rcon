@@ -1,11 +1,10 @@
 import { randomUUIDv7 } from 'node:crypto'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   and,
   anticheatAlert,
   auditLog,
-  banServer,
   ban,
+  banServer,
   chatMessage,
   connectionGap,
   createDatabase,
@@ -18,6 +17,7 @@ import {
   server,
   serverTimeline,
 } from '@ormod/database'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestDatabase } from '../helpers/integration.js'
 
 type Handle = Awaited<ReturnType<typeof createDatabase>>
@@ -202,8 +202,9 @@ describe('rcon schema', () => {
 
   it('lists several kinds in the timeline in time order', async () => {
     const serverId = await addServer()
-    const at = (seconds: number) =>
-      new Date(Date.UTC(2026, 11, 1, 0, 0, seconds))
+    const at = (seconds: number) => {
+      return new Date(Date.UTC(2026, 11, 1, 0, 0, seconds))
+    }
     await handle.db.insert(playerSession).values({
       serverId,
       steamId: '1',
@@ -235,12 +236,11 @@ describe('rcon schema', () => {
       .from(serverTimeline)
       .where(eq(serverTimeline.serverId, serverId))
       .orderBy(serverTimeline.occurredAt)
-    expect(rows.map((row) => row.kind)).toEqual([
-      'anticheat',
-      'join',
-      'chat',
-      'audit',
-    ])
+    expect(
+      rows.map((row) => {
+        return row.kind
+      })
+    ).toEqual(['anticheat', 'join', 'chat', 'audit'])
   })
 
   it('searches chat messages by substring', async () => {

@@ -21,7 +21,7 @@
     {
       "includes": [
         "apps/api/src/lib/errors.ts",
-        "apps/api/src/lib/list.ts",
+        "apps/api/src/lib/schemas.ts",
         "apps/api/src/routes/**/schemas.ts"
       ],
       "linter": {
@@ -36,12 +36,22 @@
                 },
                 "patterns": [
                   {
-                    "group": ["**/plugins/**", "**/app.js"],
-                    "message": "The schemas are shared with the web, keep it free of Fastify."
+                    "group": ["**/plugins/**", "**/rcon/**", "**/app.js"],
+                    "message": "The schemas are shared with the web, import only zod, ormod-rcon and other schema files."
                   }
                 ]
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/database/src/schema/auth.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useConsistentArrowReturn": "off"
           }
         }
       }

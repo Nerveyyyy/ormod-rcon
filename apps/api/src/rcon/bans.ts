@@ -1,14 +1,13 @@
+import type { DbClient, SQL } from '@ormod/database'
 import {
   and,
   ban,
   banServer,
-  type DbClient,
   eq,
   inArray,
   isNotNull,
   isNull,
   or,
-  type SQL,
   sql,
 } from '@ormod/database'
 import type { FastifyBaseLogger } from 'fastify'
@@ -175,13 +174,21 @@ export const syncBans = async (
   const { db, log } = deps
   const { organizationId, serverId, rcon } = ctx
   const { bans: gameBans } = await rcon.bans.list()
-  const gameIds = new Set(gameBans.map((entry) => entry.steamId))
+  const gameIds = new Set(
+    gameBans.map((entry) => {
+      return entry.steamId
+    })
+  )
 
   const active = await db
     .select({ steamId: ban.steamId, reason: ban.reason, source: ban.source })
     .from(ban)
     .where(and(playerBansOn(organizationId, serverId), isNull(ban.liftedAt)))
-  const activeIds = new Set(active.map((entry) => entry.steamId))
+  const activeIds = new Set(
+    active.map((entry) => {
+      return entry.steamId
+    })
+  )
 
   const liftedRows =
     gameIds.size === 0
@@ -197,11 +204,19 @@ export const syncBans = async (
             )
           )
   const lifted = new Set(
-    liftedRows.map((entry) => entry.steamId!).filter((id) => !activeIds.has(id))
+    liftedRows
+      .map((entry) => {
+        return entry.steamId!
+      })
+      .filter((id) => {
+        return !activeIds.has(id)
+      })
   )
 
   for (const steamId of lifted) {
-    await attempt(log, serverId, 'send unban', () => rcon.bans.remove(steamId))
+    await attempt(log, serverId, 'send unban', () => {
+      return rcon.bans.remove(steamId)
+    })
   }
   for (const entry of active) {
     if (entry.source !== 'panel' || gameIds.has(entry.steamId!)) continue

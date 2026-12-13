@@ -55,7 +55,11 @@ describe('list pagination on postgres', () => {
     let cursor: string | undefined
     for (let guard = 0; guard < 100; guard += 1) {
       const result = await page(sort, order, limit, cursor)
-      ids.push(...result.items.map((item) => item.id))
+      ids.push(
+        ...result.items.map((item) => {
+          return item.id
+        })
+      )
       if (!result.nextCursor) return ids
       cursor = result.nextCursor
     }
@@ -69,7 +73,9 @@ describe('list pagination on postgres', () => {
       .from(server)
       .where(eq(server.organizationId, orgId))
       .orderBy(direction(sortColumns[sort]), direction(server.id))
-    return rows.map((row) => row.id)
+    return rows.map((row) => {
+      return row.id
+    })
   }
 
   beforeAll(async () => {
@@ -134,7 +140,11 @@ describe('list pagination on postgres', () => {
       .from(server)
       .where(and(eq(server.organizationId, orgId)))
     expect(
-      new Set(rows.map((row) => row.createdAt.getTime())).size
+      new Set(
+        rows.map((row) => {
+          return row.createdAt.getTime()
+        })
+      ).size
     ).toBeGreaterThan(1)
   })
 

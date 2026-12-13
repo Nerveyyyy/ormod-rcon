@@ -1,11 +1,11 @@
-import type { JSX } from 'react'
-import { useRouter } from '@tanstack/react-router'
 import type { ErrorComponentProps } from '@tanstack/react-router'
-import { m } from '@/paraglide/messages.js'
-import { errorMessage } from '@/lib/errors'
-import { Button } from '@/components/ui/button'
-import { AuthLayout } from '@/components/auth/auth-layout'
+import { useRouter } from '@tanstack/react-router'
+import type { JSX } from 'react'
 import { AuthForegroundCard } from '@/components/auth/auth-foreground-card'
+import { AuthLayout } from '@/components/auth/auth-layout'
+import { Button } from '@/components/ui/button'
+import { errorMessage } from '@/lib/errors'
+import { m } from '@/paraglide/messages.js'
 
 export const RouteError = ({ error }: ErrorComponentProps): JSX.Element => {
   const router = useRouter()

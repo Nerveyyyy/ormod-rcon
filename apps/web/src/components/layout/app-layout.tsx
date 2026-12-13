@@ -1,6 +1,6 @@
-import type { JSX, ReactNode } from 'react'
-import { useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
+import type { JSX, ReactNode } from 'react'
 import { toast } from 'sonner'
 import { DashboardShell } from '@/components/layout/dashboard-shell'
 import { useSignOut } from '@/features/auth/queries'

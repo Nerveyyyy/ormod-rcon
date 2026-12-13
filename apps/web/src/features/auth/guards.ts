@@ -1,6 +1,6 @@
-import { redirect } from '@tanstack/react-router'
-import type { ParsedLocation } from '@tanstack/react-router'
 import type { QueryClient } from '@tanstack/react-query'
+import type { ParsedLocation } from '@tanstack/react-router'
+import { redirect } from '@tanstack/react-router'
 import { ApiError } from '@/lib/api'
 import { sessionQueryOptions } from './queries'
 

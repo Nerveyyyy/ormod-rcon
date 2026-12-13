@@ -200,29 +200,33 @@ describe('audit hook and rcon client', () => {
   describe('rcon client', () => {
     it('hides a server that belongs to another community', async () => {
       const { id } = (await create()).json()
-      expect(() => app.rcon.client(id, 'someone-else')).toThrow(ServerNotFound)
-      expect(() => app.rcon.client(randomUUIDv7(), organizationId)).toThrow(
-        ServerNotFound
-      )
+      expect(() => {
+        return app.rcon.client(id, 'someone-else')
+      }).toThrow(ServerNotFound)
+      expect(() => {
+        return app.rcon.client(randomUUIDv7(), organizationId)
+      }).toThrow(ServerNotFound)
     })
 
     it('refuses a server that is not online', async () => {
       const created = (await create()).json()
-      expect(() => app.rcon.client(created.id, organizationId)).toThrow(
-        ServerOffline
-      )
+      expect(() => {
+        return app.rcon.client(created.id, organizationId)
+      }).toThrow(ServerOffline)
     })
 
     it('hands out the connection once the server is online', async () => {
       const created = (await create()).json()
       const stub = stubs.latest(created.host)!
-      stub.handlers.set('getplayers', () => ({ players: [] }))
+      stub.handlers.set('getplayers', () => {
+        return { players: [] }
+      })
       stub.becomeReady()
       expect(app.rcon.client(created.id, organizationId)).toBe(stub)
       stub.drop()
-      expect(() => app.rcon.client(created.id, organizationId)).toThrow(
-        ServerOffline
-      )
+      expect(() => {
+        return app.rcon.client(created.id, organizationId)
+      }).toThrow(ServerOffline)
     })
   })
 })

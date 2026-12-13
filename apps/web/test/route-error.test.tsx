@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 
 const { invalidate } = vi.hoisted(() => {
   return { invalidate: vi.fn() }
@@ -14,8 +14,8 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   }
 })
 
-import { ApiError } from '@/lib/api'
 import { RouteError } from '@/components/layout/route-error'
+import { ApiError } from '@/lib/api'
 
 describe('RouteError', () => {
   it('shows the mapped message and invalidates the router on retry', () => {

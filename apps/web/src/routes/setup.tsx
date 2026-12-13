@@ -1,14 +1,15 @@
-import { useState, type JSX } from 'react'
-import { createFileRoute, notFound, useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
+import { createFileRoute, notFound, useNavigate } from '@tanstack/react-router'
+import type { JSX } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
-import { m } from '@/paraglide/messages.js'
-import { pageTitle } from '@/lib/page-title'
-import { AuthLayout } from '@/components/auth/auth-layout'
 import { AuthForegroundCard } from '@/components/auth/auth-foreground-card'
+import { AuthLayout } from '@/components/auth/auth-layout'
 import { setupCodeOf } from '@/features/auth/guards'
 import { sessionQueryOptions } from '@/features/auth/queries'
 import { SetupForm } from '@/features/auth/setup-form'
+import { pageTitle } from '@/lib/page-title'
+import { m } from '@/paraglide/messages.js'
 
 const SetupPage = (): JSX.Element => {
   const navigate = useNavigate()

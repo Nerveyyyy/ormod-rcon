@@ -1,8 +1,8 @@
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import type { Server } from '@ormod/api/schemas/servers'
-import { ApiError } from '@/lib/api'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import { ServerForm } from '@/features/servers/server-form'
+import { ApiError } from '@/lib/api'
 
 const SERVER: Server = {
   id: 's1',

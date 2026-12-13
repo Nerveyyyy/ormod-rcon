@@ -3,8 +3,8 @@ import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { reset, seed } from 'drizzle-seed'
 import postgres from 'postgres'
-import { member, organization, user } from '../schema/index.js'
 import { runMigrations } from '../migrate.js'
+import { member, organization, user } from '../schema/index.js'
 import { assertResetAllowed } from './guard.js'
 
 const SEED = 20_260_101

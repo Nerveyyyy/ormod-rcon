@@ -7,8 +7,11 @@ import {
 } from './commands/access.js'
 import { playerCommands } from './commands/players.js'
 import { serverCommands } from './commands/server.js'
-import { type DisconnectCode, isServerErrorCode, RconError } from './errors.js'
-import { RESERVED_EVENTS, type RconEvents } from './events.js'
+import type { DisconnectCode } from './errors.js'
+import { isServerErrorCode, RconError } from './errors.js'
+import type { RconEvents } from './events.js'
+import { RESERVED_EVENTS } from './events.js'
+import type { RconInfo, RconOptions } from './options.js'
 import {
   HANDSHAKE_TIMEOUT_MS,
   MAX_BACKOFF_MS,
@@ -17,18 +20,15 @@ import {
   MAX_PENDING_COMMANDS,
   MIN_BACKOFF_MS,
   PING_INTERVAL_MS,
-  type RconInfo,
-  type RconOptions,
 } from './options.js'
-import {
-  type AuthOk,
-  type ClientMessage,
-  type CommandResult,
-  type EventMessage,
-  parseMessage,
-  type ServerMessage,
-  signNonce,
+import type {
+  AuthOk,
+  ClientMessage,
+  CommandResult,
+  EventMessage,
+  ServerMessage,
 } from './protocol.js'
+import { parseMessage, signNonce } from './protocol.js'
 
 const report = (error: unknown): void => {
   process.emitWarning(error instanceof Error ? error : new Error(String(error)))
@@ -160,7 +160,9 @@ export class Rcon extends EventEmitter<RconEvents> {
       return
     }
     this.socket = socket
-    this.schedule(this.handshakeTimeoutMs, () => this.close('CONNECT_FAILED'))
+    this.schedule(this.handshakeTimeoutMs, () => {
+      return this.close('CONNECT_FAILED')
+    })
     let reason = ''
     socket.addEventListener('error', (event) => {
       reason = event.message || errorText(event.error)
@@ -192,14 +194,18 @@ export class Rcon extends EventEmitter<RconEvents> {
     this.state = 'ready'
     this.info = info
     this.backoffMs = this.minBackoffMs
-    this.schedule(this.pingIntervalMs, () => this.ping())
+    this.schedule(this.pingIntervalMs, () => {
+      return this.ping()
+    })
     this.attempt?.resolve(info)
     this.attempt = null
     this.notify('ready', info)
   }
 
   private ping(): void {
-    this.schedule(this.timeoutMs, () => this.close('TIMEOUT'))
+    this.schedule(this.timeoutMs, () => {
+      return this.close('TIMEOUT')
+    })
     this.write({ type: 'ping' })
   }
 
@@ -268,7 +274,9 @@ export class Rcon extends EventEmitter<RconEvents> {
         return
       case 'pong':
         if (this.state === 'ready') {
-          this.schedule(this.pingIntervalMs, () => this.ping())
+          this.schedule(this.pingIntervalMs, () => {
+            return this.ping()
+          })
         }
         return
       case 'result':

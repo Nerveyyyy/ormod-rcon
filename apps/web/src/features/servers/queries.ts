@@ -1,10 +1,3 @@
-import {
-  infiniteQueryOptions,
-  keepPreviousData,
-  queryOptions,
-  useMutation,
-  useQueryClient,
-} from '@tanstack/react-query'
 import type {
   CreateServerBody,
   ListServersQuery,
@@ -12,6 +5,13 @@ import type {
   ServerPage,
   UpdateServerBody,
 } from '@ormod/api/schemas/servers'
+import {
+  infiniteQueryOptions,
+  keepPreviousData,
+  queryOptions,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { api } from '@/lib/api'
 
 const serversKey = ['servers'] as const

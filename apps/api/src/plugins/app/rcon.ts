@@ -1,8 +1,10 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import fp from 'fastify-plugin'
-import { Rcon, type RconOptions } from 'ormod-rcon'
+import type { RconOptions } from 'ormod-rcon'
+import { Rcon } from 'ormod-rcon'
 import { createIngest } from '../../rcon/ingest/index.js'
-import { createLive, type Live } from '../../rcon/live.js'
+import type { Live } from '../../rcon/live.js'
+import { createLive } from '../../rcon/live.js'
 import { RconManager } from '../../rcon/manager.js'
 import { INFO_INTERVAL_MS, retentionOf } from '../../rcon/timeseries.js'
 
@@ -29,7 +31,11 @@ export default fp<RconPluginOptions>(
       redis: fastify.redis,
       encrypter: fastify.encrypter,
       log: fastify.log,
-      createRcon: opts.createRcon ?? ((options) => new Rcon(options)),
+      createRcon:
+        opts.createRcon ??
+        ((options) => {
+          return new Rcon(options)
+        }),
       infoIntervalMs: opts.infoIntervalMs ?? INFO_INTERVAL_MS,
       retention: retentionOf(fastify.config),
       handlers: createIngest({

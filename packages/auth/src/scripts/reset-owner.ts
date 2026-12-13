@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-import { resetOwnerPassword } from '../reset-owner-password.js'
-import { createAuth } from '../create-auth.js'
 import { createDatabase } from '@ormod/database'
 import { createRedisClient } from '@ormod/redis'
+import { createAuth } from '../create-auth.js'
+import { resetOwnerPassword } from '../reset-owner-password.js'
 
 const required = (name: string): string => {
   const value = process.env[name]

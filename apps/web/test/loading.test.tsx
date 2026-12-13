@@ -1,7 +1,7 @@
-import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
+import { describe, expect, it, vi } from 'vitest'
 
 const never = vi.hoisted(() => {
   return (): Promise<never> => {
@@ -13,7 +13,12 @@ vi.mock('@tanstack/react-router', () => {
   return {
     createFileRoute: () => {
       return (options: Record<string, unknown>): Record<string, unknown> => {
-        return { options, useParams: () => ({ token: 't' }) }
+        return {
+          options,
+          useParams: () => {
+            return { token: 't' }
+          },
+        }
       }
     },
     Link: ({ children }: { children: ReactNode }): ReactNode => {

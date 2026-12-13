@@ -39,7 +39,9 @@ export const getMetrics: Handler<{
       to,
       'LATEST'
     )) as [number, string][]
-    result[tier.aggregation] = rows.map(([t, value]) => [t, Number(value)])
+    result[tier.aggregation] = rows.map(([t, value]) => {
+      return [t, Number(value)]
+    })
   }
   return result
 }

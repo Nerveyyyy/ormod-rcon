@@ -1,16 +1,16 @@
-import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
 import {
-  Outlet,
-  RouterProvider,
   createMemoryHistory,
   createRootRoute,
   createRoute,
   createRouter,
+  Outlet,
+  RouterProvider,
 } from '@tanstack/react-router'
+import { act, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RouteError } from '@/components/layout/route-error'
-import { Route as AppRoute } from '@/routes/_app'
 import { Route as RootRoute } from '@/routes/__root'
+import { Route as AppRoute } from '@/routes/_app'
 
 const Boom = (): never => {
   throw new Error('boom')

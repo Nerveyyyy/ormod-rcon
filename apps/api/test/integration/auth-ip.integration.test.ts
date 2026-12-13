@@ -1,6 +1,6 @@
+import { asc, session } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { asc, session } from '@ormod/database'
 import { createAccount, startApp } from '../helpers/integration.js'
 
 const OWNER = 'owner@example.com'

@@ -1,8 +1,4 @@
 import { createHmac, randomBytes, randomUUIDv7 } from 'node:crypto'
-import { symmetricEncrypt } from 'better-auth/crypto'
-import Fastify, { type FastifyInstance } from 'fastify'
-import fp from 'fastify-plugin'
-import { expect, inject, vi } from 'vitest'
 import {
   createDatabase,
   eq,
@@ -12,6 +8,11 @@ import {
   user,
 } from '@ormod/database'
 import { createRedisClient } from '@ormod/redis'
+import { symmetricEncrypt } from 'better-auth/crypto'
+import type { FastifyInstance } from 'fastify'
+import Fastify from 'fastify'
+import fp from 'fastify-plugin'
+import { expect, inject, vi } from 'vitest'
 import type { ServiceAppOptions } from '../../src/app.js'
 import { TEMPLATE_DATABASE } from '../global-setup.js'
 import { defaultOrigin } from './default-origin.js'
@@ -84,9 +85,14 @@ export const bootApp = async (
   try {
     await app.ready()
     defaultOrigin(app, new URL(app.config.PUBLIC_URL).origin)
-    await vi.waitFor(() => expect(app.isUnderPressure()).toBe(false), {
-      timeout: 10_000,
-    })
+    await vi.waitFor(
+      () => {
+        return expect(app.isUnderPressure()).toBe(false)
+      },
+      {
+        timeout: 10_000,
+      }
+    )
   } catch (error) {
     await app.close()
     throw error
@@ -109,7 +115,11 @@ export const startApp = async (
 
 export const cookieOf = (setCookie: string | string[] | undefined): string => {
   const all = Array.isArray(setCookie) ? setCookie : [setCookie ?? '']
-  return all.map((c) => c.split(';')[0]).join('; ')
+  return all
+    .map((c) => {
+      return c.split(';')[0]
+    })
+    .join('; ')
 }
 
 export const signIn = async (
@@ -179,9 +189,14 @@ export const createAccount = async (
     createdAt: new Date(),
   })
   // hashing blocks the event loop, and under-pressure sheds the next request
-  await vi.waitFor(() => expect(app.isUnderPressure()).toBe(false), {
-    timeout: 10_000,
-  })
+  await vi.waitFor(
+    () => {
+      return expect(app.isUnderPressure()).toBe(false)
+    },
+    {
+      timeout: 10_000,
+    }
+  )
   return created.id
 }
 

@@ -1,12 +1,12 @@
-import type { JSX } from 'react'
-import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
-import { toast } from 'sonner'
 import type { CreateServerBody } from '@ormod/api/schemas/servers'
-import { m } from '@/paraglide/messages.js'
-import { pageTitle } from '@/lib/page-title'
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
+import type { JSX } from 'react'
+import { toast } from 'sonner'
 import { canInRoute } from '@/features/auth/permissions'
 import { useCreateServer } from '@/features/servers/queries'
 import { ServerForm } from '@/features/servers/server-form'
+import { pageTitle } from '@/lib/page-title'
+import { m } from '@/paraglide/messages.js'
 
 const NewServerPage = (): JSX.Element => {
   const navigate = useNavigate()

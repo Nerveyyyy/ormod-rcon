@@ -6,8 +6,12 @@ type Done = (err: Error | null, result?: [number, number]) => void
 export const createRedisClient = () => {
   const counters = new Map<string, { count: number; expiresAt: number }>()
   const client = Object.assign(new EventEmitter(), {
-    ping: async () => 'PONG',
-    quit: async () => 'OK',
+    ping: async () => {
+      return 'PONG'
+    },
+    quit: async () => {
+      return 'OK'
+    },
     disconnect: () => {},
     defineCommand: () => {},
     rateLimit: (
@@ -28,6 +32,8 @@ export const createRedisClient = () => {
       done(null, [entry.count, entry.expiresAt - now])
     },
   })
-  process.nextTick(() => client.emit('ready'))
+  process.nextTick(() => {
+    return client.emit('ready')
+  })
   return { client, close: async () => {} }
 }

@@ -1,8 +1,6 @@
-import type { JSX } from 'react'
-import { createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
-import { m } from '@/paraglide/messages.js'
-import { pageTitle } from '@/lib/page-title'
+import { createFileRoute } from '@tanstack/react-router'
+import type { JSX } from 'react'
 import { AuthLayout } from '@/components/auth/auth-layout'
 import { requireSession } from '@/features/auth/guards'
 import { sessionQueryOptions } from '@/features/auth/queries'
@@ -10,6 +8,8 @@ import {
   OAuthConsent,
   OAuthRequestInvalid,
 } from '@/features/oauth/oauth-consent'
+import { pageTitle } from '@/lib/page-title'
+import { m } from '@/paraglide/messages.js'
 
 interface ConsentSearch {
   client_id?: string

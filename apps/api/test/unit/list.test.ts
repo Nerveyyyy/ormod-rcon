@@ -18,15 +18,15 @@ describe('list cursors', () => {
   })
 
   it('rejects a cursor made for another sort', () => {
-    expect(() => decodeCursor(encodeCursor(cursor), 'host', 'asc')).toThrow(
-      expect.objectContaining({ code: 'INVALID_CURSOR' })
-    )
+    expect(() => {
+      return decodeCursor(encodeCursor(cursor), 'host', 'asc')
+    }).toThrow(expect.objectContaining({ code: 'INVALID_CURSOR' }))
   })
 
   it('rejects a cursor made for another order', () => {
-    expect(() => decodeCursor(encodeCursor(cursor), 'name', 'desc')).toThrow(
-      expect.objectContaining({ code: 'INVALID_CURSOR' })
-    )
+    expect(() => {
+      return decodeCursor(encodeCursor(cursor), 'name', 'desc')
+    }).toThrow(expect.objectContaining({ code: 'INVALID_CURSOR' }))
   })
 
   it.each([
@@ -37,8 +37,8 @@ describe('list cursors', () => {
     ['a bad order', raw({ ...cursor, order: 'up' })],
     ['a boolean value', raw({ ...cursor, value: true })],
   ])('rejects %s', (_label, value) => {
-    expect(() => decodeCursor(value, 'name', 'asc')).toThrow(
-      expect.objectContaining({ code: 'INVALID_CURSOR' })
-    )
+    expect(() => {
+      return decodeCursor(value, 'name', 'asc')
+    }).toThrow(expect.objectContaining({ code: 'INVALID_CURSOR' }))
   })
 })

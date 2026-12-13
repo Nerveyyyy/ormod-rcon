@@ -1,12 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
 import {
   focusManager,
   QueryClient,
   QueryClientProvider,
   useQuery,
 } from '@tanstack/react-query'
+import { renderHook, waitFor } from '@testing-library/react'
 import type { JSX, ReactNode } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SessionNotSavedError } from '@/lib/errors'
 
 const { signInEmail, verifyTotp, signOut, changePassword, getSession } =

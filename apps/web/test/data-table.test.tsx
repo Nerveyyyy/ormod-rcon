@@ -1,15 +1,13 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { createColumnHelper } from '@tanstack/react-table'
 import type {
   InfiniteData,
   UseInfiniteQueryResult,
 } from '@tanstack/react-query'
+import { createColumnHelper } from '@tanstack/react-table'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { listFeatures } from '@/components/data-table/data-table'
+import { DataTable } from '@/components/data-table/data-table'
 import { ApiError } from '@/lib/api'
-import {
-  DataTable,
-  type listFeatures,
-} from '@/components/data-table/data-table'
 
 interface Row {
   id: string
@@ -19,9 +17,22 @@ interface Row {
 
 const columnHelper = createColumnHelper<typeof listFeatures, Row>()
 const columns = columnHelper.columns([
-  columnHelper.accessor('name', { header: () => 'Name' }),
-  columnHelper.accessor('host', { header: () => 'Host' }),
-  columnHelper.accessor('id', { header: () => 'Id', enableSorting: false }),
+  columnHelper.accessor('name', {
+    header: () => {
+      return 'Name'
+    },
+  }),
+  columnHelper.accessor('host', {
+    header: () => {
+      return 'Host'
+    },
+  }),
+  columnHelper.accessor('id', {
+    header: () => {
+      return 'Id'
+    },
+    enableSorting: false,
+  }),
 ])
 
 const ROWS: Row[] = [

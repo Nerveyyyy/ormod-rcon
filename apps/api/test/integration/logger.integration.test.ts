@@ -1,8 +1,8 @@
 import { Writable } from 'node:stream'
+import type { DatabaseHandle } from '@ormod/database'
+import { createDatabase, user } from '@ormod/database'
 import { pino } from 'pino'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createDatabase, user } from '@ormod/database'
-import type { DatabaseHandle } from '@ormod/database'
 import { loggerOptions } from '../../src/lib/logger.js'
 import { createTestDatabase } from '../helpers/integration.js'
 

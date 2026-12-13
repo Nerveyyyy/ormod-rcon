@@ -1,9 +1,9 @@
+import type { QueryClient } from '@tanstack/react-query'
 import {
   queryOptions,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query'
-import type { QueryClient } from '@tanstack/react-query'
 import { ApiError, apiFetch } from '@/lib/api'
 import { authClient, unwrap } from '@/lib/auth-client'
 import { SessionNotSavedError } from '@/lib/errors'
@@ -186,7 +186,9 @@ export const useSetup = () => {
         body: JSON.stringify(input),
       })
       if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as {
+        const body = (await res.json().catch(() => {
+          return {}
+        })) as {
           message?: string
           code?: string
         }

@@ -1,11 +1,12 @@
 import { Writable } from 'node:stream'
 import rateLimit from '@fastify/rate-limit'
 import sensible from '@fastify/sensible'
-import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify'
+import type { FastifyBaseLogger, FastifyInstance } from 'fastify'
+import Fastify from 'fastify'
 import { pino } from 'pino'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { errorHandler } from '../../src/lib/server.js'
 import { RequestLogController } from '../../src/lib/logger.js'
+import { errorHandler } from '../../src/lib/server.js'
 
 const lines: Record<string, unknown>[] = []
 const stream = new Writable({
@@ -25,8 +26,12 @@ beforeAll(async () => {
   app.setErrorHandler(errorHandler)
   await app.register(sensible)
   await app.register(rateLimit, { max: 1000 })
-  app.get('/api/health', async () => ({ status: 'ok' }))
-  app.get('/api/ok', async () => ({ ok: true }))
+  app.get('/api/health', async () => {
+    return { status: 'ok' }
+  })
+  app.get('/api/ok', async () => {
+    return { ok: true }
+  })
   app.get('/api/denied', async () => {
     throw app.httpErrors.forbidden()
   })
@@ -55,7 +60,9 @@ const completed = async (
 ): Promise<Record<string, unknown>> => {
   lines.length = 0
   await app.inject({ url, remoteAddress })
-  const found = lines.filter((line) => line.msg === 'request completed')
+  const found = lines.filter((line) => {
+    return line.msg === 'request completed'
+  })
   expect(found).toHaveLength(1)
   return found[0] as Record<string, unknown>
 }
@@ -92,7 +99,11 @@ describe('request log controller', () => {
   it('logs a pressure 503 at warn with no stack', async () => {
     const line = await completed('/api/busy')
     expect(line).toMatchObject({ level: 40, statusCode: 503 })
-    expect(lines.every((entry) => entry.level === 40)).toBe(true)
+    expect(
+      lines.every((entry) => {
+        return entry.level === 40
+      })
+    ).toBe(true)
     expect(JSON.stringify(lines)).not.toContain('"stack"')
   })
 
@@ -110,6 +121,10 @@ describe('request log controller', () => {
   it('does not log the incoming request', async () => {
     lines.length = 0
     await app.inject('/api/ok')
-    expect(lines.map((line) => line.msg)).not.toContain('incoming request')
+    expect(
+      lines.map((line) => {
+        return line.msg
+      })
+    ).not.toContain('incoming request')
   })
 })

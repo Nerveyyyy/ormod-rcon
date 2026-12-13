@@ -1,10 +1,10 @@
-import { defineConfig } from 'vitest/config'
-import { defaultClientConditions } from 'vite'
-import react from '@vitejs/plugin-react'
-import { paraglideVitePlugin } from '@inlang/paraglide-js'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { paraglideVitePlugin } from '@inlang/paraglide-js'
+import react from '@vitejs/plugin-react'
+import { defaultClientConditions } from 'vite'
+import { defineConfig } from 'vitest/config'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 

@@ -1,8 +1,9 @@
-import type { FastifyInstance } from 'fastify'
-import { RconError, type RconErrorCode } from 'ormod-rcon'
-import { z } from 'zod'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import createError from '@fastify/error'
+import type { FastifyInstance } from 'fastify'
+import type { RconErrorCode } from 'ormod-rcon'
+import { RconError } from 'ormod-rcon'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import { buildApi } from '../helpers/build-api.js'
 
 vi.mock('@ormod/auth', async (importOriginal) => {
@@ -10,8 +11,12 @@ vi.mock('@ormod/auth', async (importOriginal) => {
   const { fakeAuth } = await import('../helpers/fake-auth.js')
   return {
     ...actual,
-    createAuth: () => fakeAuth(),
-    findMembership: async () => null,
+    createAuth: () => {
+      return fakeAuth()
+    },
+    findMembership: async () => {
+      return null
+    },
   }
 })
 
@@ -49,7 +54,9 @@ beforeAll(async () => {
           config: { public: true },
           schema: { querystring: z.object({ n: z.coerce.number() }) },
         },
-        async () => ({ ok: true })
+        async () => {
+          return { ok: true }
+        }
       )
     },
   })

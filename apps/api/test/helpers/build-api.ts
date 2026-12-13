@@ -1,4 +1,5 @@
-import Fastify, { type FastifyInstance, type RouteOptions } from 'fastify'
+import type { FastifyInstance, RouteOptions } from 'fastify'
+import Fastify from 'fastify'
 import fp from 'fastify-plugin'
 import { expect, vi } from 'vitest'
 import serviceApp from '../../src/app.js'
@@ -40,8 +41,13 @@ export const buildApi = async (
   await app.ready()
   // under-pressure judges its last sample, and the one taken during boot reads
   // as a saturated event loop until the next sample replaces it
-  await vi.waitFor(() => expect(app.isUnderPressure()).toBe(false), {
-    timeout: 10_000,
-  })
+  await vi.waitFor(
+    () => {
+      return expect(app.isUnderPressure()).toBe(false)
+    },
+    {
+      timeout: 10_000,
+    }
+  )
   return app
 }

@@ -1,8 +1,8 @@
 import { posix } from 'node:path'
+import { fromNodeHeaders } from '@ormod/auth'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { PasswordChangeRequired } from '../../lib/errors.js'
 import { toWebRequest } from '../../lib/web-request.js'
-import { fromNodeHeaders } from '@ormod/auth'
 
 const PASSWORD_CHANGE_EXEMPT = new Set([
   '/api/auth/get-session',

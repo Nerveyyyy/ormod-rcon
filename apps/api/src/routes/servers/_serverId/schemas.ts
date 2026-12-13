@@ -1,4 +1,5 @@
-import { type ServerSettings, WEATHERS } from 'ormod-rcon'
+import type { ServerSettings } from 'ormod-rcon'
+import { WEATHERS } from 'ormod-rcon'
 import { z } from 'zod'
 
 export const AnnounceBody = z.object({ message: z.string().min(1).max(500) })

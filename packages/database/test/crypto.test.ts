@@ -28,7 +28,9 @@ describe('SecretEncrypter', () => {
     expect(() => {
       loadMasterKeyFromEnv(randomBytes(16).toString('base64'))
     }).toThrow(/32 bytes/)
-    expect(() => createEncrypter(randomBytes(16))).toThrow(/32 bytes/)
+    expect(() => {
+      return createEncrypter(randomBytes(16))
+    }).toThrow(/32 bytes/)
   })
 
   it('loads a valid base64 key', () => {
@@ -39,14 +41,18 @@ describe('SecretEncrypter', () => {
   it('fails with the wrong key', () => {
     const ct = createEncrypter(key).encrypt('secret', ROW)
     const other = createEncrypter(randomBytes(32))
-    expect(() => other.decrypt(ct, ROW)).toThrow(/no key for/)
+    expect(() => {
+      return other.decrypt(ct, ROW)
+    }).toThrow(/no key for/)
   })
 
   it('fails when the key id is unknown', () => {
     const enc = createEncrypter(key)
     const ct = enc.encrypt('secret', ROW)
     const forged = `ffffffff${ct.slice(ct.indexOf(':'))}`
-    expect(() => enc.decrypt(forged, ROW)).toThrow(/no key for/)
+    expect(() => {
+      return enc.decrypt(forged, ROW)
+    }).toThrow(/no key for/)
   })
 
   it.each([
@@ -54,7 +60,9 @@ describe('SecretEncrypter', () => {
     ['two parts', 'abcd1234:AAAA'],
     ['four parts', 'abcd1234:AAAA:AAAA:AAAA'],
   ])('rejects malformed input: %s', (_name, input) => {
-    expect(() => createEncrypter(key).decrypt(input, ROW)).toThrow(/malformed/)
+    expect(() => {
+      return createEncrypter(key).decrypt(input, ROW)
+    }).toThrow(/malformed/)
   })
 
   it('rejects bad base64, a short nonce and a short payload', () => {
@@ -62,12 +70,18 @@ describe('SecretEncrypter', () => {
     const [id = '', nonce = '', payload = ''] = enc
       .encrypt('secret', ROW)
       .split(':')
-    expect(() => enc.decrypt(`${id}:!!!:${payload}`, ROW)).toThrow(/bad nonce/)
-    expect(() => enc.decrypt(`${id}:AAAA:${payload}`, ROW)).toThrow(/bad nonce/)
-    expect(() => enc.decrypt(`${id}:${nonce}:AAAA`, ROW)).toThrow(
-      /payload too short/
-    )
-    expect(() => enc.decrypt(`${id}:${nonce}:!!!`, ROW)).toThrow(/too short/)
+    expect(() => {
+      return enc.decrypt(`${id}:!!!:${payload}`, ROW)
+    }).toThrow(/bad nonce/)
+    expect(() => {
+      return enc.decrypt(`${id}:AAAA:${payload}`, ROW)
+    }).toThrow(/bad nonce/)
+    expect(() => {
+      return enc.decrypt(`${id}:${nonce}:AAAA`, ROW)
+    }).toThrow(/payload too short/)
+    expect(() => {
+      return enc.decrypt(`${id}:${nonce}:!!!`, ROW)
+    }).toThrow(/too short/)
   })
 
   it('never reuses a nonce', () => {
@@ -86,7 +100,9 @@ describe('SecretEncrypter', () => {
     const enc = createEncrypter(key)
     const parts = enc.encrypt('secret', ROW).split(':')
     parts[index] = flip(parts[index] ?? '')
-    expect(() => enc.decrypt(parts.join(':'), ROW)).toThrow()
+    expect(() => {
+      return enc.decrypt(parts.join(':'), ROW)
+    }).toThrow()
   })
 
   it('fails when the tag is tampered', () => {
@@ -95,12 +111,16 @@ describe('SecretEncrypter', () => {
     const payload = Buffer.from(parts[2] ?? '', 'base64')
     payload[payload.length - 1] = (payload.at(-1) ?? 0) ^ 1
     parts[2] = payload.toString('base64')
-    expect(() => enc.decrypt(parts.join(':'), ROW)).toThrow()
+    expect(() => {
+      return enc.decrypt(parts.join(':'), ROW)
+    }).toThrow()
   })
 
   it('fails when a ciphertext is moved to another row', () => {
     const enc = createEncrypter(key)
     const ct = enc.encrypt('secret', 'server-1')
-    expect(() => enc.decrypt(ct, 'server-2')).toThrow()
+    expect(() => {
+      return enc.decrypt(ct, 'server-2')
+    }).toThrow()
   })
 })

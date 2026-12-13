@@ -1,10 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify'
 import { describe, expect, it, vi } from 'vitest'
-import {
-  noHandlers,
-  RconManager,
-  type RconHandlers,
-} from '../../src/rcon/manager.js'
+import type { RconHandlers } from '../../src/rcon/manager.js'
+import { noHandlers, RconManager } from '../../src/rcon/manager.js'
 import { stubFactory } from '../helpers/stub-rcon.js'
 
 const FRAMES = { name: 'server.frames', start: 1_000, cpu: 1, frames: [8333] }
@@ -16,7 +13,11 @@ const setup = (handlers: Partial<RconHandlers> = {}) => {
   const manager = new RconManager({
     db: {} as never,
     redis: { call } as never,
-    encrypter: { decrypt: () => 'secret' } as never,
+    encrypter: {
+      decrypt: () => {
+        return 'secret'
+      },
+    } as never,
     log: log as unknown as FastifyBaseLogger,
     createRcon: stubs.createRcon,
     infoIntervalMs: 60_000,
@@ -41,7 +42,11 @@ const setup = (handlers: Partial<RconHandlers> = {}) => {
   return { call, log, manager, addServer }
 }
 
-const flush = () => new Promise((resolve) => setImmediate(resolve))
+const flush = () => {
+  return new Promise((resolve) => {
+    return setImmediate(resolve)
+  })
+}
 
 describe('rcon manager redis writes', () => {
   it('warns once while frame writes fail, then logs one recovery', async () => {

@@ -1,13 +1,14 @@
+import type { JsonSchemaType } from '@modelcontextprotocol/server'
 import {
   createMcpHandler,
   fromJsonSchema,
-  type JsonSchemaType,
   McpServer,
 } from '@modelcontextprotocol/server'
 import { MCP_SCOPE, requireMcpAuth } from '@ormod/auth'
 import type { FastifyInstance, FastifyPluginAsync, HTTPMethods } from 'fastify'
 import fp from 'fastify-plugin'
-import { type McpCaller, mcpCaller } from '../../lib/mcp-caller.js'
+import type { McpCaller } from '../../lib/mcp-caller.js'
+import { mcpCaller } from '../../lib/mcp-caller.js'
 import { version } from '../../lib/version.js'
 import { toWebRequest } from '../../lib/web-request.js'
 import { mcpResource } from './auth.js'

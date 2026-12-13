@@ -1,11 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router'
 import type { JSX } from 'react'
-import { m } from '@/paraglide/messages.js'
-import { pageTitle } from '@/lib/page-title'
-import { PasswordSection } from '@/features/account/password-section'
 import { EmailSection } from '@/features/account/email-section'
 import { PasskeySection } from '@/features/account/passkey-section'
+import { PasswordSection } from '@/features/account/password-section'
 import { TwoFactorSection } from '@/features/account/two-factor-section'
+import { pageTitle } from '@/lib/page-title'
+import { m } from '@/paraglide/messages.js'
 
 const AccountPage = (): JSX.Element => {
   return (

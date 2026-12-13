@@ -1,13 +1,13 @@
+import type { QueryClient } from '@tanstack/react-query'
 import {
   createRootRouteWithContext,
   HeadContent,
   Outlet,
 } from '@tanstack/react-router'
-import type { QueryClient } from '@tanstack/react-query'
 import type { JSX } from 'react'
-import { m } from '@/paraglide/messages.js'
 import { NotFound } from '@/components/layout/not-found'
 import { RouteError } from '@/components/layout/route-error'
+import { m } from '@/paraglide/messages.js'
 
 interface RouterContext {
   queryClient: QueryClient

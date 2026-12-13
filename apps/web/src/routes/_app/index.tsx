@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import type { JSX } from 'react'
-import { m } from '@/paraglide/messages.js'
 import { pageTitle } from '@/lib/page-title'
+import { m } from '@/paraglide/messages.js'
 
 const HomePage = (): JSX.Element => {
   return (

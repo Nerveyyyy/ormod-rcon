@@ -1,14 +1,13 @@
+import type { DbClient, SQL } from '@ormod/database'
 import {
   and,
   ban,
   banServer,
-  type DbClient,
   eq,
   ilike,
   inArray,
   isNotNull,
   isNull,
-  type SQL,
   server,
 } from '@ormod/database'
 import type { z } from 'zod'
@@ -99,7 +98,9 @@ export const listBans: Handler<{
   )
   const serverIds = await banServerIds(
     db,
-    items.map((row) => row.id)
+    items.map((row) => {
+      return row.id
+    })
   )
   return {
     items: items.map((row) => {
@@ -164,16 +165,18 @@ export const banPlayer: Handler<{
       })
       .returning()
     if (serverIds.length > 0) {
-      await tx
-        .insert(banServer)
-        .values(serverIds.map((serverId) => ({ banId: created!.id, serverId })))
+      await tx.insert(banServer).values(
+        serverIds.map((serverId) => {
+          return { banId: created!.id, serverId }
+        })
+      )
     }
     return created!
   })
 
-  const targets = rcon
-    .online(organizationId)
-    .filter((entry) => scope === 'all' || serverIds.includes(entry.serverId))
+  const targets = rcon.online(organizationId).filter((entry) => {
+    return scope === 'all' || serverIds.includes(entry.serverId)
+  })
   await Promise.all(
     targets.map((entry) => {
       return attempt(log, entry.serverId, 'send ban', () => {
@@ -213,11 +216,9 @@ export const liftBan: Handler<{
   const steamId = row.steamId
   if (steamId === null) return toBan({ ...row, serverIds })
 
-  const targets = rcon
-    .online(organizationId)
-    .filter(
-      (entry) => row.scope === 'all' || serverIds.includes(entry.serverId)
-    )
+  const targets = rcon.online(organizationId).filter((entry) => {
+    return row.scope === 'all' || serverIds.includes(entry.serverId)
+  })
   await Promise.all(
     targets.map(async (entry) => {
       const [stillBanned] = await db

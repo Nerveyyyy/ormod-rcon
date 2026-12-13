@@ -1,5 +1,6 @@
-import { useEffect, useState, type JSX } from 'react'
 import { IconSearch } from '@tabler/icons-react'
+import type { JSX } from 'react'
+import { useEffect, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 

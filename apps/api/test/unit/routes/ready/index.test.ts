@@ -5,7 +5,13 @@ import { buildApi } from '../../../helpers/build-api.js'
 let app: FastifyInstance
 
 beforeAll(async () => {
-  app = await buildApi({ db: { $client: async () => [] } })
+  app = await buildApi({
+    db: {
+      $client: async () => {
+        return []
+      },
+    },
+  })
 })
 
 afterAll(async () => {

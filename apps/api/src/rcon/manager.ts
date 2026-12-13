@@ -1,13 +1,6 @@
 import { EventEmitter } from 'node:events'
-import {
-  and,
-  connectionGap,
-  type DbClient,
-  eq,
-  isNull,
-  type SecretEncrypter,
-  server,
-} from '@ormod/database'
+import type { DbClient, SecretEncrypter } from '@ormod/database'
+import { and, connectionGap, eq, isNull, server } from '@ormod/database'
 import type { Redis } from '@ormod/redis'
 import type { FastifyBaseLogger } from 'fastify'
 import type {
@@ -20,10 +13,10 @@ import type {
 } from 'ormod-rcon'
 import { ServerNotFound, ServerOffline } from '../lib/errors.js'
 import type { ConnectionStatus } from './status.js'
+import type { Retention } from './timeseries.js'
 import {
   deleteSeries,
   ensureSeries,
-  type Retention,
   writeFrames,
   writeInfo,
 } from './timeseries.js'
@@ -218,7 +211,11 @@ export class RconManager extends EventEmitter<ManagerEvents> {
   }
 
   statuses(): Map<string, ConnectionStatus> {
-    return new Map([...this.connections].map(([id, conn]) => [id, conn.status]))
+    return new Map(
+      [...this.connections].map(([id, conn]) => {
+        return [id, conn.status]
+      })
+    )
   }
 
   close(): void {
@@ -315,9 +312,9 @@ export class RconManager extends EventEmitter<ManagerEvents> {
           )
         )
     })
-    this.queueWrite(conn, 'ready', () =>
-      handlers.onReady(this.contextOf(conn, rcon))
-    )
+    this.queueWrite(conn, 'ready', () => {
+      return handlers.onReady(this.contextOf(conn, rcon))
+    })
 
     // the timer starts here, not after the send, so a slow send cannot
     // leave two timers running after a quick reconnect

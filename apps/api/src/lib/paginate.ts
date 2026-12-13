@@ -1,14 +1,5 @@
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  gt,
-  lt,
-  or,
-  type PgColumn,
-  type SQL,
-} from '@ormod/database'
+import type { PgColumn, SQL } from '@ormod/database'
+import { and, asc, desc, eq, gt, lt, or } from '@ormod/database'
 import { z } from 'zod'
 import { InvalidCursor } from './errors.js'
 

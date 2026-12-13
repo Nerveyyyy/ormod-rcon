@@ -15,7 +15,8 @@ import {
   signIn as signInAs,
   startApp,
 } from '../helpers/integration.js'
-import { type StubRcon, stubFactory } from '../helpers/stub-rcon.js'
+import type { StubRcon } from '../helpers/stub-rcon.js'
+import { stubFactory } from '../helpers/stub-rcon.js'
 
 const PASSWORD = 'actions-test-password'
 const STEAM = '76561198000000001'
@@ -254,7 +255,9 @@ describe('server, whitelist, admin and player actions', () => {
 
   const online = async (): Promise<{ id: string; stub: StubRcon }> => {
     const made = await create()
-    made.stub.handlers.set('getplayers', () => ({ players: [] }))
+    made.stub.handlers.set('getplayers', () => {
+      return { players: [] }
+    })
     made.stub.becomeReady()
     await vi.waitFor(() => {
       expect(app.rcon.status(made.id).state).toBe('online')
@@ -265,7 +268,9 @@ describe('server, whitelist, admin and player actions', () => {
   // the connection also sends its own watchframes, serverinfo, getplayers and getbans
   const sentByTests = (stub: StubRcon) => {
     const own = ['watchframes', 'serverinfo', 'getplayers', 'getbans']
-    return stub.sent.filter((c) => !own.includes(c.cmd)).length
+    return stub.sent.filter((c) => {
+      return !own.includes(c.cmd)
+    }).length
   }
 
   const lastSent = (stub: StubRcon) => {
@@ -311,9 +316,11 @@ describe('server, whitelist, admin and player actions', () => {
           action.body
         )
         expect(res.statusCode).toBe(204)
-        expect(stub.sent.filter((c) => c.cmd === action.cmd)).toEqual([
-          { cmd: action.cmd, data: action.data },
-        ])
+        expect(
+          stub.sent.filter((c) => {
+            return c.cmd === action.cmd
+          })
+        ).toEqual([{ cmd: action.cmd, data: action.data }])
 
         await vi.waitFor(async () => {
           const [row] = await auditRows(id, action.audit)
@@ -335,7 +342,11 @@ describe('server, whitelist, admin and player actions', () => {
         Motd: 'hi',
       })
       expect(res.statusCode).toBe(204)
-      expect(stub.sent.filter((c) => c.cmd === 'setserversetting')).toEqual([
+      expect(
+        stub.sent.filter((c) => {
+          return c.cmd === 'setserversetting'
+        })
+      ).toEqual([
         {
           cmd: 'setserversetting',
           data: { setting: 'MaxPlayers', value: '20' },
@@ -383,7 +394,11 @@ describe('server, whitelist, admin and player actions', () => {
       const { id, stub } = await online()
       const res = await go(admin, 'POST', `/${id}/shutdown`)
       expect(res.statusCode).toBe(403)
-      expect(stub.sent.some((c) => c.cmd === 'shutdown')).toBe(false)
+      expect(
+        stub.sent.some((c) => {
+          return c.cmd === 'shutdown'
+        })
+      ).toBe(false)
       const ok = await go(owner, 'POST', `/${id}/shutdown`)
       expect(ok.statusCode).toBe(204)
     })
@@ -407,11 +422,17 @@ describe('server, whitelist, admin and player actions', () => {
   describe('reads', () => {
     it('returns what the game reports', async () => {
       const { id, stub } = await online()
-      stub.handlers.set('getserversettings', () => ({ PvP: true, Slots: 20 }))
-      stub.handlers.set('getwhitelist', () => ({ whitelist: [STEAM] }))
-      stub.handlers.set('getadmins', () => ({
-        admins: [{ steamId: STEAM, permission: 'admin' }],
-      }))
+      stub.handlers.set('getserversettings', () => {
+        return { PvP: true, Slots: 20 }
+      })
+      stub.handlers.set('getwhitelist', () => {
+        return { whitelist: [STEAM] }
+      })
+      stub.handlers.set('getadmins', () => {
+        return {
+          admins: [{ steamId: STEAM, permission: 'admin' }],
+        }
+      })
 
       const settings = await go(member, 'GET', `/${id}/settings`)
       expect(settings.json()).toEqual({ PvP: true, Slots: 20 })
@@ -440,34 +461,46 @@ describe('server, whitelist, admin and player actions', () => {
       const { id, stub } = await online()
       let calls = 0
       const answers = {
-        playerdata: () => ({ ...PLAYER_DATA, health: 90 - calls }),
-        combatlog: () => ({ steamId: STEAM, lines: [`line ${calls}`] }),
-        inventory: () => ({
-          steamId: STEAM,
-          nodes: [
-            {
-              entityId: calls,
-              itemId: 'axe',
-              parentId: 0,
-              slot: 1,
-              tags: [{ key: 'durability', value: '5' }],
-            },
-          ],
-        }),
-        party: () => ({
-          parties: [
-            {
-              leaderSteamId: STEAM,
-              members: [{ steamId: STEAM, displayName: `Rook ${calls}` }],
-            },
-          ],
-        }),
+        playerdata: () => {
+          return { ...PLAYER_DATA, health: 90 - calls }
+        },
+        combatlog: () => {
+          return { steamId: STEAM, lines: [`line ${calls}`] }
+        },
+        inventory: () => {
+          return {
+            steamId: STEAM,
+            nodes: [
+              {
+                entityId: calls,
+                itemId: 'axe',
+                parentId: 0,
+                slot: 1,
+                tags: [{ key: 'durability', value: '5' }],
+              },
+            ],
+          }
+        },
+        party: () => {
+          return {
+            parties: [
+              {
+                leaderSteamId: STEAM,
+                members: [{ steamId: STEAM, displayName: `Rook ${calls}` }],
+              },
+            ],
+          }
+        },
       }
       stub.handlers.set(read.cmd, () => {
         calls += 1
         return answers[read.kind as keyof typeof answers]()
       })
-      const sends = () => stub.sent.filter((c) => c.cmd === read.cmd).length
+      const sends = () => {
+        return stub.sent.filter((c) => {
+          return c.cmd === read.cmd
+        }).length
+      }
 
       const miss = await go(member, 'GET', `/${id}${read.path}`)
       expect(miss.statusCode).toBe(200)
@@ -511,16 +544,22 @@ describe('server, whitelist, admin and player actions', () => {
       const first = await online()
       const second = await online()
       for (const { stub } of [first, second]) {
-        stub.handlers.set('playerdata', () => PLAYER_DATA)
+        stub.handlers.set('playerdata', () => {
+          return PLAYER_DATA
+        })
       }
       await go(member, 'GET', `/${first.id}/players/${STEAM}/data`)
       await go(member, 'GET', `/${second.id}/players/${STEAM}/data`)
       await go(member, 'GET', `/${first.id}/players/${OTHER_STEAM}/data`)
       expect(
-        first.stub.sent.filter((c) => c.cmd === 'playerdata')
+        first.stub.sent.filter((c) => {
+          return c.cmd === 'playerdata'
+        })
       ).toHaveLength(2)
       expect(
-        second.stub.sent.filter((c) => c.cmd === 'playerdata')
+        second.stub.sent.filter((c) => {
+          return c.cmd === 'playerdata'
+        })
       ).toHaveLength(1)
     })
   })
@@ -579,7 +618,9 @@ describe('server, whitelist, admin and player actions', () => {
         expect(res.statusCode).toBe(404)
         expect(res.json().code).toBe('SERVER_NOT_FOUND')
         expect(
-          stubs.latest(row!.host)!.sent.some((c) => c.cmd === action.cmd)
+          stubs.latest(row!.host)!.sent.some((c) => {
+            return c.cmd === action.cmd
+          })
         ).toBe(false)
       }
     )
@@ -604,7 +645,9 @@ describe('server, whitelist, admin and player actions', () => {
       expect(res.statusCode).toBe(502)
       expect(res.json().code).toBe('GAME_COMMAND_FAILED')
       expect(res.body).not.toContain('INVALID_ARGS')
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await new Promise((resolve) => {
+        return setTimeout(resolve, 100)
+      })
       expect(await auditRows(id, 'server.time')).toHaveLength(0)
     })
   })

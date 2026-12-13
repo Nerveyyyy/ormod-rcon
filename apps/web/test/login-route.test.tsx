@@ -1,11 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
-  RouterProvider,
   createMemoryHistory,
   createRouter,
+  RouterProvider,
 } from '@tanstack/react-router'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { signInEmail } = vi.hoisted(() => {
   return { signInEmail: vi.fn() }
@@ -29,9 +29,9 @@ vi.mock('@/features/auth/guards', () => {
   }
 })
 
+import { sessionKey } from '@/features/auth/queries'
 import { Route } from '@/routes/login'
 import { routeTree } from '@/routeTree.gen'
-import { sessionKey } from '@/features/auth/queries'
 
 const validate = (search: Record<string, unknown>): unknown => {
   const fn = Route.options.validateSearch as (

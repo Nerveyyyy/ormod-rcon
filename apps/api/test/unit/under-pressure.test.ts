@@ -3,7 +3,8 @@ import {
   serializerCompiler,
   validatorCompiler,
 } from '@fastify/type-provider-zod'
-import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify'
+import type { FastifyBaseLogger, FastifyInstance } from 'fastify'
+import Fastify from 'fastify'
 import { pino } from 'pino'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { errorHandler } from '../../src/lib/server.js'
@@ -32,7 +33,9 @@ const build = async (options: Record<string, unknown>) => {
   app.setErrorHandler(errorHandler)
   await app.register(underPressure, { ...autoConfig(), ...options })
   await app.register(health, { prefix: '/api/health' })
-  app.get('/api/other', async () => ({ ok: true }))
+  app.get('/api/other', async () => {
+    return { ok: true }
+  })
   await app.ready()
 }
 
@@ -43,7 +46,9 @@ afterEach(async () => {
 describe('under pressure', () => {
   it('keeps /api/health up and sheds other routes', async () => {
     await build({ maxRssBytes: 1, sampleInterval: 10 })
-    await vi.waitFor(() => expect(app.isUnderPressure()).toBe(true))
+    await vi.waitFor(() => {
+      return expect(app.isUnderPressure()).toBe(true)
+    })
 
     const ok = await app.inject('/api/health')
     expect(ok.statusCode).toBe(200)
@@ -53,7 +58,9 @@ describe('under pressure', () => {
     expect(shed.statusCode).toBe(503)
     expect(shed.json().code).toBe('FST_UNDER_PRESSURE')
 
-    const logged = lines.find((line) => line.msg === shed.json().message)
+    const logged = lines.find((line) => {
+      return line.msg === shed.json().message
+    })
     expect(logged).toMatchObject({ level: 40 })
     expect(logged).not.toHaveProperty('err')
   })
@@ -64,9 +71,16 @@ describe('under pressure', () => {
     while (Date.now() < until) {
       // hold the event loop busy
     }
-    await vi.waitFor(() => expect(app.isUnderPressure()).toBe(true))
-    await vi.waitFor(() => expect(app.isUnderPressure()).toBe(false), {
-      timeout: 800,
+    await vi.waitFor(() => {
+      return expect(app.isUnderPressure()).toBe(true)
     })
+    await vi.waitFor(
+      () => {
+        return expect(app.isUnderPressure()).toBe(false)
+      },
+      {
+        timeout: 800,
+      }
+    )
   })
 })

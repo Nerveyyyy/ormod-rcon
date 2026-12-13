@@ -1,5 +1,5 @@
 import { TWO_FACTOR_ERROR_CODES } from 'better-auth/plugins'
-import { afterEach, describe, it, expect, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, NetworkError } from '@/lib/api'
 import { errorMessage, SessionNotSavedError } from '@/lib/errors'
 

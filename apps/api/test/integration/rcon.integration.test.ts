@@ -18,7 +18,8 @@ import {
   signIn,
   startContainers,
 } from '../helpers/integration.js'
-import { type StubRcon, stubFactory } from '../helpers/stub-rcon.js'
+import type { StubRcon } from '../helpers/stub-rcon.js'
+import { stubFactory } from '../helpers/stub-rcon.js'
 
 const PASSWORD = 'rcon-test-password'
 const START = 1_700_000_000_000
@@ -60,7 +61,13 @@ describe('rcon connection manager', () => {
     return (await redisHandle.client.exists(key)) === 1
   }
   const states = (serverId: string) => {
-    return statusLog.filter((e) => e.serverId === serverId).map((e) => e.state)
+    return statusLog
+      .filter((e) => {
+        return e.serverId === serverId
+      })
+      .map((e) => {
+        return e.state
+      })
   }
   const gaps = (serverId: string) => {
     return app.db
@@ -94,10 +101,16 @@ describe('rcon connection manager', () => {
   }
   const online = async (host: string): Promise<StubRcon> => {
     const stub = stubs.latest(host)!
-    stub.handlers.set('serverinfo', () => INFO)
+    stub.handlers.set('serverinfo', () => {
+      return INFO
+    })
     stub.becomeReady()
     await vi.waitFor(() => {
-      expect(stub.sent.some((c) => c.cmd === 'watchframes')).toBe(true)
+      expect(
+        stub.sent.some((c) => {
+          return c.cmd === 'watchframes'
+        })
+      ).toBe(true)
     })
     return stub
   }
@@ -194,7 +207,9 @@ describe('rcon connection manager', () => {
     const stub = stubs.latest('boot-on.example.com')!
     stub.drop()
     await vi.waitFor(async () => {
-      const open = (await gaps(bootEnabled)).filter((g) => !g.endedAt)
+      const open = (await gaps(bootEnabled)).filter((g) => {
+        return !g.endedAt
+      })
       expect(open).toHaveLength(1)
       expect(open[0]?.cause).toBe('socket_drop')
     })
@@ -203,7 +218,11 @@ describe('rcon connection manager', () => {
     await vi.waitFor(async () => {
       const rows = await gaps(bootEnabled)
       expect(rows.length).toBeGreaterThan(0)
-      expect(rows.every((g) => g.endedAt)).toBe(true)
+      expect(
+        rows.every((g) => {
+          return g.endedAt
+        })
+      ).toBe(true)
     })
   })
 
@@ -212,12 +231,22 @@ describe('rcon connection manager', () => {
     stub.gameEvent({ name: 'server.shutdown' })
     stub.drop()
     await vi.waitFor(async () => {
-      const open = (await gaps(bootEnabled)).filter((g) => !g.endedAt)
-      expect(open.map((g) => g.cause)).toEqual(['shutdown_event'])
+      const open = (await gaps(bootEnabled)).filter((g) => {
+        return !g.endedAt
+      })
+      expect(
+        open.map((g) => {
+          return g.cause
+        })
+      ).toEqual(['shutdown_event'])
     })
     stub.becomeReady()
     await vi.waitFor(async () => {
-      expect((await gaps(bootEnabled)).every((r) => r.endedAt)).toBe(true)
+      expect(
+        (await gaps(bootEnabled)).every((r) => {
+          return r.endedAt
+        })
+      ).toBe(true)
     })
   })
 
@@ -230,9 +259,15 @@ describe('rcon connection manager', () => {
       lastError: 'AUTH_FAILED',
     })
     await vi.waitFor(async () => {
-      expect((await gaps(made.id)).map((g) => g.cause)).toEqual(['auth_failed'])
+      expect(
+        (await gaps(made.id)).map((g) => {
+          return g.cause
+        })
+      ).toEqual(['auth_failed'])
     })
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await new Promise((resolve) => {
+      return setTimeout(resolve, 100)
+    })
     expect(app.rcon.status(made.id).state).toBe('auth_failed')
     expect(stubs.all(made.host)).toHaveLength(1)
 
@@ -250,7 +285,9 @@ describe('rcon connection manager', () => {
     stub.drop('DISCONNECTED', true)
     stub.drop('AUTH_FAILED', false)
     expect(app.rcon.status(made.id).state).toBe('auth_failed')
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await new Promise((resolve) => {
+      return setTimeout(resolve, 100)
+    })
     expect(await gaps(made.id)).toHaveLength(0)
   })
 
@@ -300,8 +337,12 @@ describe('rcon connection manager', () => {
     })
     expect([...rules].sort()).toEqual(
       ['100ms', '500ms', '1s', '1m', '1h']
-        .flatMap((tier) => [`max:${tier}`, `avg:${tier}`])
-        .map((suffix) => `ts:${bootEnabled}:frames:${suffix}`)
+        .flatMap((tier) => {
+          return [`max:${tier}`, `avg:${tier}`]
+        })
+        .map((suffix) => {
+          return `ts:${bootEnabled}:frames:${suffix}`
+        })
         .sort()
     )
     expect(info[info.indexOf('retentionTime') + 1]).toBe(6 * 3_600_000)
@@ -337,14 +378,20 @@ describe('rcon connection manager', () => {
     ])
 
     const settled = (await read()).updatedAt
-    const sentBefore = stub.sent.filter((c) => c.cmd === 'serverinfo').length
+    const sentBefore = stub.sent.filter((c) => {
+      return c.cmd === 'serverinfo'
+    }).length
     await vi.waitFor(() => {
-      const sent = stub.sent.filter((c) => c.cmd === 'serverinfo').length
+      const sent = stub.sent.filter((c) => {
+        return c.cmd === 'serverinfo'
+      }).length
       expect(sent).toBeGreaterThanOrEqual(sentBefore + 3)
     })
     expect((await read()).updatedAt).toEqual(settled)
 
-    stub.handlers.set('serverinfo', () => ({ ...INFO, maxPlayers: 64 }))
+    stub.handlers.set('serverinfo', () => {
+      return { ...INFO, maxPlayers: 64 }
+    })
     await vi.waitFor(async () => {
       expect((await read()).maxPlayers).toBe(64)
     })
@@ -370,9 +417,13 @@ describe('rcon connection manager', () => {
     const made = await create()
     const stub = await online(made.host)
     stub.drop()
-    await new Promise((resolve) => setTimeout(resolve, 60))
+    await new Promise((resolve) => {
+      return setTimeout(resolve, 60)
+    })
     const sent = stub.sent.length
-    await new Promise((resolve) => setTimeout(resolve, 150))
+    await new Promise((resolve) => {
+      return setTimeout(resolve, 150)
+    })
     expect(stub.sent.length).toBe(sent)
   })
 
@@ -392,9 +443,9 @@ describe('rcon connection manager', () => {
         url: '/api/servers?limit=100',
         headers: { cookie },
       })
-      const item = list
-        .json()
-        .items.find((s: { id: string }) => s.id === made.id)
+      const item = list.json().items.find((s: { id: string }) => {
+        return s.id === made.id
+      })
       expect(item.status.state).toBe('connecting')
     })
 

@@ -1,17 +1,17 @@
-import { useMemo, useState } from 'react'
-import type { JSX } from 'react'
 import { useForm } from '@tanstack/react-form'
 import { useQuery } from '@tanstack/react-query'
 import { generate } from 'lean-qr'
 import { toSvgDataURL } from 'lean-qr/extras/svg'
+import type { JSX } from 'react'
+import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
-import { m } from '@/paraglide/messages.js'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { errorMessage } from '@/lib/errors'
 import { sessionQueryOptions } from '@/features/auth/queries'
+import { errorMessage } from '@/lib/errors'
+import { m } from '@/paraglide/messages.js'
 import {
   useDisableTwoFactor,
   useEnableTwoFactor,
