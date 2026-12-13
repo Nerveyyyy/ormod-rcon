@@ -6,11 +6,13 @@ import {
   banServer,
   eq,
   organization,
+  playerSession,
   server,
   steamProfile,
   webhookRule,
 } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
+import { RconError } from 'ormod-rcon'
 import {
   afterAll,
   afterEach,
@@ -769,6 +771,69 @@ describe('/api/webhooks', () => {
         // the echo used the marker up, so the next kick is the game's
         stub.gameEvent(game('player.kick'), randomUUIDv7())
         await expectPosts(rule, 2)
+      })
+
+      it('posts nothing for an echo that lands before the kick answers', async () => {
+        const { id, stub } = await online()
+        const rule = await makeRule('moderation', { bans: true, kicks: true })
+        stub.handlers.set('kick', () => {
+          stub.gameEvent(game('player.kick'), randomUUIDv7())
+        })
+        const res = await call(
+          app,
+          owner,
+          'POST',
+          `/api/servers/${id}/players/${STEAM}/kick`,
+          { reason: 'afk' }
+        )
+        expect(res.statusCode).toBe(204)
+        await expectPosts(rule, 1)
+        await expectQuiet(rule, 1)
+      })
+
+      it('leaves no marker when the kick fails', async () => {
+        const { id, stub } = await online()
+        const rule = await makeRule('moderation', { bans: true, kicks: true })
+        stub.handlers.set('kick', () => {
+          throw new RconError('PLAYER_NOT_ONLINE', 'not online')
+        })
+        const res = await call(
+          app,
+          owner,
+          'POST',
+          `/api/servers/${id}/players/${STEAM}/kick`,
+          {}
+        )
+        expect(res.statusCode).toBe(409)
+        expect(await app.redis.get(`kick:${id}:${STEAM}`)).toBeNull()
+        await expectQuiet(rule)
+      })
+
+      it('posts a scheduled kick once and nothing for its echo', async () => {
+        const { id, stub, name } = await online()
+        const rule = await makeRule('moderation', { bans: true, kicks: true })
+        await app.db.insert(playerSession).values({
+          serverId: id,
+          steamId: STEAM,
+          joinedAt: new Date(),
+          name: 'Alex',
+        })
+        const res = await call(app, owner, 'POST', '/api/schedules', {
+          name: 'Nudge',
+          action: 'kick_player',
+          params: { steamId: STEAM, reason: 'afk' },
+          serverIds: [id],
+          runAt: new Date(Date.now() + 1_000).toISOString(),
+        })
+        expect(res.statusCode, res.body).toBe(201)
+        await expectPosts(rule, 1)
+        const [post] = await postsOfRule(rule)
+        expect(post?.body.embeds[0]?.title).toBe('Player kicked')
+        expect(fieldOf(post, 'Reason')).toBe('afk')
+        expect(fieldOf(post, 'Servers')).toBe(name)
+
+        stub.gameEvent(game('player.kick'), randomUUIDv7())
+        await expectQuiet(rule, 1)
       })
 
       it('posts a panel ban once per rule with the servers it hit', async () => {

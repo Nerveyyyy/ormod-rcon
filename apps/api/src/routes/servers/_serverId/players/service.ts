@@ -2,6 +2,7 @@ import type { DbClient } from '@ormod/database'
 import { and, eq, isNull, playerSession, playerSnapshot } from '@ormod/database'
 import type { Redis } from '@ormod/redis'
 import { assertServer } from '../../../../lib/assert-server.js'
+import { sendKick } from '../../../../lib/kick.js'
 import type { Handler } from '../../../../lib/server.js'
 import { toWire } from '../../../../lib/wire.js'
 import type {
@@ -42,7 +43,7 @@ export const kickPlayer: Handler<typeof kickPlayerSchema> = async (
 ) => {
   const { steamId, serverId } = request.params
   const reason = request.body?.reason
-  await request.rcon.players.kick(steamId, reason)
+  await sendKick(request.server.redis, request.rcon, serverId, steamId, reason)
   request.server.live.emit('moderation', {
     organizationId: request.member.organizationId,
     kind: 'kick',

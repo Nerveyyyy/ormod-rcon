@@ -10,6 +10,7 @@ import {
 import fp from 'fastify-plugin'
 import type { Rcon } from 'ormod-rcon'
 import { recordAudit } from '../../lib/audit.js'
+import { sendKick } from '../../lib/kick.js'
 import type { ScheduleJob } from '../../routes/schedules/schemas.js'
 
 type Row = typeof schedule.$inferSelect
@@ -39,8 +40,6 @@ const run = (rcon: Rcon, job: ScheduleJob) => {
       return rcon.server.shutdown()
     case 'message_player':
       return rcon.players.message(job.params.steamId, job.params.message)
-    case 'kick_player':
-      return rcon.players.kick(job.params.steamId, job.params.reason)
     case 'teleport_player': {
       const { steamId, to } = job.params
       return rcon.players.teleport(steamId, 'steamId' in to ? to.steamId : to)
@@ -104,7 +103,7 @@ const repeatOf = (row: Row) => {
 
 export default fp(
   async (fastify) => {
-    const { queues, db, rcon, live, log } = fastify
+    const { queues, db, redis, rcon, live, log } = fastify
     if (!queues) {
       const noop = async () => {}
       fastify.decorate('schedules', { sync: noop, remove: noop })
@@ -177,7 +176,19 @@ export default fp(
           return
         }
         try {
-          await run(client, job)
+          if (job.action === 'kick_player') {
+            const { steamId, reason } = job.params
+            await sendKick(redis, client, serverId, steamId, reason)
+            live.emit('moderation', {
+              organizationId: row.organizationId,
+              kind: 'kick',
+              steamId,
+              reason: reason ?? null,
+              serverIds: [serverId],
+            })
+          } else {
+            await run(client, job)
+          }
         } catch (err) {
           log.error(
             { err, scheduleId: row.id, serverId },
@@ -267,6 +278,6 @@ export default fp(
   },
   {
     name: 'schedules',
-    dependencies: ['database', 'queues', 'rcon'],
+    dependencies: ['database', 'queues', 'rcon', 'redis'],
   }
 )

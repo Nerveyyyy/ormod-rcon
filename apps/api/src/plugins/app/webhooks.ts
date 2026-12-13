@@ -14,6 +14,7 @@ import type { JobsOptions } from 'bullmq'
 import fp from 'fastify-plugin'
 import type { Message } from '../../lib/discord.js'
 import { postToDiscord } from '../../lib/discord.js'
+import { kickMarker } from '../../lib/kick.js'
 import { computeFlags } from '../../lib/player-flags.js'
 import type { LiveEvents, LiveRecord } from '../../rcon/live.js'
 import type { KindOptions } from '../../routes/webhooks/schemas.js'
@@ -42,10 +43,6 @@ const DELIVERY: JobsOptions = {
   backoff: { type: 'exponential', delay: 2_000 },
   removeOnComplete: true,
   removeOnFail: 100,
-}
-
-const kickMarker = (serverId: string, steamId: string): string => {
-  return `kick:${serverId}:${steamId}`
 }
 
 const down = (state?: string): boolean => {
@@ -283,9 +280,6 @@ export default fp<WebhooksPluginOptions>(
 
     const panelModeration = async (action: LiveEvents['moderation'][0]) => {
       const { organizationId, kind, steamId, reason, serverIds } = action
-      if (kind === 'kick') {
-        await redis.set(kickMarker(serverIds[0]!, steamId), '1', 'PX', 10_000)
-      }
       if (serverIds.length === 0) return
       const servers = await db
         .select({ id: server.id, name: server.name })
