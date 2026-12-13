@@ -243,6 +243,9 @@ importers:
       '@fastify/sensible':
         specifier: ^6.0.8
         version: 6.0.8
+      '@fastify/sse':
+        specifier: ^0.6.3
+        version: 0.6.3(fastify@5.12.8)
       '@fastify/static':
         specifier: ^11.0.0
         version: 11.0.0
@@ -1637,6 +1640,12 @@ packages:
 
   '@fastify/sensible@6.0.8':
     resolution: {integrity: sha512-hc/q+esn+I0djWva/zplEOplZ8SECJBQ0Dx1/qUeOwITR+PTPcuLHNhgJf0fhZ+82Z6En5YhpQxqwIYXWIzerw==}
+
+  '@fastify/sse@0.6.3':
+    resolution: {integrity: sha512-A1P4ml2BXNDazvyfjjpIwdqCF0tAMjBOLqgL0HvSj7e4/LGlKVHBwh7V1iU+bFYym90LglsP2IcAYP4RlSHyyQ==}
+    engines: {node: '>=20.20.2'}
+    peerDependencies:
+      fastify: ^5.x
 
   '@fastify/static@10.1.12':
     resolution: {integrity: sha512-D0pmf8OgurIsKiIjxC8ZJP/bCYnUSAiU6PS/se/6Me63UoliAu8FqrzDRX8FdgJMqFMXy45ISlfUZ1Gi6AJnqA==}
@@ -5946,6 +5955,12 @@ snapshots:
       http-errors: 2.0.1
       type-is: 2.1.0
       vary: 1.1.2
+
+  '@fastify/sse@0.6.3(fastify@5.12.8)':
+    dependencies:
+      '@fastify/error': 4.3.0
+      fastify: 5.12.8
+      fastify-plugin: 6.0.1
 
   '@fastify/static@10.1.12':
     dependencies:

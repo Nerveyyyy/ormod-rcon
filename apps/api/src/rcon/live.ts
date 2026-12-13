@@ -25,7 +25,7 @@ export type LiveRecord = Origin &
     | { topic: 'panel_audit'; data: typeof auditLog.$inferSelect }
   )
 
-interface LiveEvents {
+export interface LiveEvents {
   status: [Origin & { status: ConnectionStatus }]
   info: [Origin & { info: ServerInfo }]
   record: [LiveRecord]
@@ -34,5 +34,8 @@ interface LiveEvents {
 export type Live = EventEmitter<LiveEvents>
 
 export const createLive = (): Live => {
-  return new EventEmitter<LiveEvents>({ captureRejections: true })
+  const live = new EventEmitter<LiveEvents>({ captureRejections: true })
+  // every open stream adds a listener
+  live.setMaxListeners(0)
+  return live
 }

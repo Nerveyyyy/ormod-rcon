@@ -63,6 +63,9 @@ const TABLE: Record<string, string[]> = {
   'POST /api/bans': ['owner', 'admin'],
   'GET /api/bans/:banId': ['owner', 'admin', 'member'],
   'POST /api/bans/:banId/lift': ['owner', 'admin'],
+  'GET /api/servers/stream': ['owner', 'admin', 'member'],
+  'GET /api/servers/:serverId/stream': ['owner', 'admin', 'member'],
+  'GET /api/servers/:serverId/metrics': ['owner', 'admin', 'member'],
 }
 
 const routes = new Map<string, RouteOptions>()
@@ -88,7 +91,9 @@ const call = (key: string, user?: string) => {
   return app.inject({
     method: method as 'GET',
     url: url.replace(/:\w+/g, 'x'),
-    headers: user ? { cookie: user } : {},
+    // stream routes answer 406 to a client that refuses event-stream, so an
+    // allowed call ends instead of holding the request open
+    headers: { accept: 'application/json', ...(user ? { cookie: user } : {}) },
   })
 }
 

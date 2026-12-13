@@ -38,25 +38,30 @@ export const INFO_METRICS = [
   'vehicles',
 ] as const satisfies readonly (keyof ServerInfo)[]
 
+export const METRICS = ['frames', 'cpu', 'save', ...INFO_METRICS] as const
+
+type Metric = (typeof METRICS)[number]
+
+export const INFO_INTERVAL_MS = 5_000
+
 export const seriesKey = (serverId: string, metric: string): string => {
   return `ts:${serverId}:${metric}`
 }
 
 interface Series {
   metric: string
-  retentionMs: number
-  duplicatePolicy?: 'MAX'
-}
-
-interface Rule {
-  source: string
-  target: string
+  // the raw series this one compacts, itself for a raw series
+  source: Metric
+  // a raw frameMaxMs sample is already a max
   aggregation: 'avg' | 'max'
+  // sample interval, 0 for a series written on events
   bucketMs: number
+  // 0 keeps a series forever
+  retentionMs: number
 }
 
-// retentionMs 0 keeps a series forever
-const layout = (retention: Retention) => {
+// raw series and their compactions, finest first
+export const layout = (retention: Retention): Series[] => {
   const frameTiers = [
     { name: '100ms', bucketMs: 100, retentionMs: retention.fineHours * HOUR },
     { name: '500ms', bucketMs: 500, retentionMs: DAY },
@@ -66,36 +71,32 @@ const layout = (retention: Retention) => {
   ]
   // the 1m and 1h tiers
   const infoTiers = frameTiers.slice(-2)
+  const series: Series[] = []
 
-  const series: Series[] = [
-    {
-      metric: 'frames',
-      retentionMs: retention.rawHours * HOUR,
-      duplicatePolicy: 'MAX',
-    },
-    { metric: 'cpu', retentionMs: DAY },
-    { metric: 'save', retentionMs: 30 * DAY },
-    ...INFO_METRICS.map((metric) => ({ metric, retentionMs: DAY })),
-  ]
-  const rules: Rule[] = []
-
+  const raw = (metric: Metric, bucketMs: number, retentionMs: number) => {
+    const aggregation = metric === 'frameMaxMs' ? 'max' : 'avg'
+    series.push({ metric, source: metric, aggregation, bucketMs, retentionMs })
+  }
   const compact = (
-    source: string,
-    aggregation: Rule['aggregation'],
+    source: Metric,
+    aggregation: Series['aggregation'],
     tiers: typeof frameTiers
   ) => {
     for (const { name, bucketMs, retentionMs } of tiers) {
-      const target = `${source}:${aggregation}:${name}`
-      series.push({ metric: target, retentionMs })
-      rules.push({ source, target, aggregation, bucketMs })
+      const metric = `${source}:${aggregation}:${name}`
+      series.push({ metric, source, aggregation, bucketMs, retentionMs })
     }
   }
+  raw('frames', 1_000 / 120, retention.rawHours * HOUR)
+  raw('cpu', 1_000, DAY)
+  raw('save', 0, 30 * DAY)
   compact('frames', 'max', frameTiers)
   compact('frames', 'avg', frameTiers)
   for (const metric of INFO_METRICS) {
+    raw(metric, INFO_INTERVAL_MS, DAY)
     compact(metric, metric === 'frameMaxMs' ? 'max' : 'avg', infoTiers)
   }
-  return { series, rules }
+  return series
 }
 
 export const ensureSeries = async (
@@ -103,17 +104,17 @@ export const ensureSeries = async (
   serverId: string,
   retention: Retention
 ): Promise<void> => {
-  const { series, rules } = layout(retention)
   const pipeline = redis.pipeline()
 
-  for (const { metric, retentionMs, duplicatePolicy } of series) {
+  for (const series of layout(retention)) {
+    const { metric, source, aggregation, bucketMs, retentionMs } = series
     const key = seriesKey(serverId, metric)
     pipeline.call(
       'TS.CREATE',
       key,
       'RETENTION',
       retentionMs,
-      ...(duplicatePolicy ? ['DUPLICATE_POLICY', duplicatePolicy] : []),
+      ...(metric === 'frames' ? ['DUPLICATE_POLICY', 'MAX'] : []),
       'LABELS',
       'serverId',
       serverId,
@@ -122,16 +123,16 @@ export const ensureSeries = async (
     )
     // applies a changed env retention to a series that already exists
     pipeline.call('TS.ALTER', key, 'RETENTION', retentionMs)
-  }
-  for (const { source, target, aggregation, bucketMs } of rules) {
-    pipeline.call(
-      'TS.CREATERULE',
-      seriesKey(serverId, source),
-      seriesKey(serverId, target),
-      'AGGREGATION',
-      aggregation,
-      bucketMs
-    )
+    if (metric !== source) {
+      pipeline.call(
+        'TS.CREATERULE',
+        seriesKey(serverId, source),
+        key,
+        'AGGREGATION',
+        aggregation,
+        bucketMs
+      )
+    }
   }
 
   // "already exists" and "already has a rule" are expected on every boot
@@ -146,7 +147,7 @@ export const deleteSeries = async (
   serverId: string,
   retention: Retention
 ): Promise<void> => {
-  const { series } = layout(retention)
+  const series = layout(retention)
   await redis.del(...series.map(({ metric }) => seriesKey(serverId, metric)))
 }
 
