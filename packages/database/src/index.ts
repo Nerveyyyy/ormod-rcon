@@ -9,11 +9,13 @@ export {
   eq,
   gt,
   ilike,
+  isNotNull,
   isNull,
   inArray,
   lt,
   ne,
   or,
   type SQL,
+  sql,
 } from 'drizzle-orm'
 export type { PgColumn } from 'drizzle-orm/pg-core'
