@@ -1,5 +1,6 @@
 import type { Server, Socket } from 'node:net'
 import { connect, createServer } from 'node:net'
+import { setTimeout as sleep } from 'node:timers/promises'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Containers } from '../helpers/integration.js'
@@ -9,9 +10,9 @@ import {
   setAppEnv,
   signIn,
   startContainers,
+  TEST_PASSWORD,
 } from '../helpers/integration.js'
 
-const OWNER_PASSWORD = 'owner-test-password'
 // a silent redis costs up to three 1s command timeouts per request
 const MAX_MS = 4_000
 
@@ -96,7 +97,7 @@ describe('redis outage', () => {
       headers: withCookie ? { cookie } : {},
       payload:
         method === 'POST'
-          ? { email: 'admin@ormod.local', password: OWNER_PASSWORD }
+          ? { email: 'admin@ormod.local', password: TEST_PASSWORD }
           : undefined,
     })
     return { res, ms: Date.now() - started }
@@ -124,9 +125,9 @@ describe('redis outage', () => {
   it('serves the first requests after boot', async () => {
     await createAccount(app, {
       email: 'admin@ormod.local',
-      password: OWNER_PASSWORD,
+      password: TEST_PASSWORD,
     })
-    const signedIn = await signIn(app, 'admin@ormod.local', OWNER_PASSWORD)
+    const signedIn = await signIn(app, 'admin@ormod.local', TEST_PASSWORD)
     expect(signedIn.res.statusCode).toBe(200)
     cookie = signedIn.cookie
     const status = await timed('GET', '/api/docs/json')
@@ -137,9 +138,7 @@ describe('redis outage', () => {
     it(`fails fast while redis ${mode === 'refuse' ? 'refuses connections' : 'accepts and never answers'}`, async () => {
       await setMode(mode)
       // let the client notice a dropped connection before measuring
-      await new Promise((resolve) => {
-        return setTimeout(resolve, 300)
-      })
+      await sleep(300)
 
       const docs = await timed('GET', '/api/docs/json')
       expect(docs.res.statusCode).toBe(500)

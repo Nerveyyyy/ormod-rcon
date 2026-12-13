@@ -5,7 +5,7 @@ import {
   requestIdGenerator,
 } from '../../src/lib/server.js'
 
-describe('request id', () => {
+describe('requestIdGenerator', () => {
   const idFor = async (
     remoteAddress: string,
     requestId: string,

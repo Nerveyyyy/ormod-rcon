@@ -1,21 +1,21 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { mcpCaller } from '../../src/lib/mcp-caller.js'
-import { rateLimitOptions } from '../../src/plugins/external/rate-limit.js'
+import { autoConfig as rateLimitConfig } from '../../src/plugins/external/rate-limit.js'
 import { buildApi } from '../helpers/build-api.js'
 
 const request = { ip: '10.0.0.1' } as unknown as FastifyRequest
 
-describe('rateLimitOptions', () => {
+describe('autoConfig', () => {
   it('caps at 600 per minute and keys on the request ip', () => {
-    const opts = rateLimitOptions()
+    const opts = rateLimitConfig({} as FastifyInstance)
     expect(opts.max).toBe(600)
     expect(opts.timeWindow).toBe('1 minute')
     expect(opts.keyGenerator(request)).toBe('10.0.0.1')
   })
 
   it('keys MCP tool calls on the user they act for', () => {
-    const opts = rateLimitOptions()
+    const opts = rateLimitConfig({} as FastifyInstance)
     const key = mcpCaller.run({ user: { id: 'u1' } } as never, () => {
       return opts.keyGenerator(request)
     })
@@ -23,7 +23,7 @@ describe('rateLimitOptions', () => {
   })
 })
 
-describe('rate limit before the auth gate', () => {
+describe('rateLimit', () => {
   let app: FastifyInstance
 
   beforeAll(async () => {
@@ -63,7 +63,7 @@ describe('rate limit before the auth gate', () => {
   it('rejects a flood on the global limit before any session lookup', async () => {
     const getSession = vi.spyOn(app.auth.api, 'getSession')
     const remoteAddress = '10.1.0.2'
-    const { max } = rateLimitOptions()
+    const { max } = rateLimitConfig({} as FastifyInstance)
     getSession.mockClear()
 
     for (let i = 0; i < max; i++) {

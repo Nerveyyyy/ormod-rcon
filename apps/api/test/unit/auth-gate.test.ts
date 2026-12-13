@@ -57,7 +57,7 @@ const call = (url: string, user?: string) => {
   return app.inject({ url, headers: user ? { cookie: user } : {} })
 }
 
-describe('route gate', () => {
+describe('request pipeline', () => {
   it('needs a session on a route with no config', async () => {
     expect((await call('/api/plain')).statusCode).toBe(401)
     expect((await call('/api/plain', 'someone')).statusCode).toBe(200)
@@ -99,7 +99,7 @@ describe('route gate', () => {
   })
 })
 
-describe('docs', () => {
+describe('GET /api/docs', () => {
   it('needs a session, assets included', async () => {
     for (const url of [
       '/api/docs',

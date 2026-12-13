@@ -3,11 +3,11 @@ import { createAuth } from '@ormod/auth'
 import pino from 'pino'
 import { describe, expect, it, vi } from 'vitest'
 import { serializeError } from '../../src/lib/logger.js'
-import { authLogger } from '../../src/plugins/app/auth.js'
+import { authLogger } from '../../src/plugins/core/auth.js'
 
 vi.unmock('@ormod/auth')
 
-describe('better-auth logger', () => {
+describe('authLogger', () => {
   it('writes better-auth logs as pino json, with errors cleaned', async () => {
     const lines: string[] = []
     const stream = new Writable({

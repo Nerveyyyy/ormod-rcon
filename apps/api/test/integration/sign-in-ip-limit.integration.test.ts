@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createAccount, startApp } from '../helpers/integration.js'
 
-describe('sign-in rate limit per ip', () => {
+describe('POST /api/auth/sign-in/email', () => {
   let app: FastifyInstance
   let n = 0
 

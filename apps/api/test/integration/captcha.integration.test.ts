@@ -1,11 +1,14 @@
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { createAccount, startApp } from '../helpers/integration.js'
+import {
+  createAccount,
+  startApp,
+  TEST_PASSWORD,
+} from '../helpers/integration.js'
 
-const PASSWORD = 'captcha-test-password'
 const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
 
-describe('turnstile on email sign-in', () => {
+describe('POST /api/auth/sign-in/email', () => {
   let app: FastifyInstance
   const realFetch = globalThis.fetch
 
@@ -22,7 +25,10 @@ describe('turnstile on email sign-in', () => {
       TURNSTILE_SECRET_KEY: 'secret-key',
     })
     app = started.app
-    await createAccount(app, { email: 'owner@ormod.local', password: PASSWORD })
+    await createAccount(app, {
+      email: 'owner@ormod.local',
+      password: TEST_PASSWORD,
+    })
   }, 180_000)
 
   afterAll(async () => {
@@ -35,7 +41,7 @@ describe('turnstile on email sign-in', () => {
       method: 'POST',
       url: '/api/auth/sign-in/email',
       headers,
-      payload: { email: 'owner@ormod.local', password: PASSWORD },
+      payload: { email: 'owner@ormod.local', password: TEST_PASSWORD },
     })
   }
 

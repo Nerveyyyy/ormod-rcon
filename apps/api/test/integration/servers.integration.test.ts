@@ -1,4 +1,5 @@
 import { randomUUIDv7 } from 'node:crypto'
+import { setTimeout as sleep } from 'node:timers/promises'
 import {
   eq,
   member as memberTable,
@@ -8,38 +9,22 @@ import {
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
+  asUser,
+  call,
   createAccount,
-  signIn as signInAs,
+  signIn,
   startApp,
+  TEST_PASSWORD,
 } from '../helpers/integration.js'
 import { stubFactory } from '../helpers/stub-rcon.js'
 
-const PASSWORD = 'server-test-password'
-
-describe('servers endpoints', () => {
+describe('/api/servers', () => {
   let app: FastifyInstance
   let owner = ''
   let admin = ''
   let member = ''
   let counter = 0
   const created: string[] = []
-
-  const asUser = async (role: string) => {
-    const email = `${role}@example.com`
-    await createAccount(app, { email, password: PASSWORD, role })
-    const { res, cookie } = await signInAs(app, email, PASSWORD)
-    expect(res.statusCode).toBe(200)
-    return cookie
-  }
-
-  const call = (
-    cookie: string,
-    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
-    url: string,
-    payload?: Record<string, unknown>
-  ) => {
-    return app.inject({ method, url, headers: { cookie }, payload })
-  }
 
   const body = (overrides: Record<string, unknown> = {}) => {
     counter += 1
@@ -53,7 +38,7 @@ describe('servers endpoints', () => {
   }
 
   const add = async (overrides: Record<string, unknown> = {}) => {
-    const res = await call(owner, 'POST', '/api/servers', body(overrides))
+    const res = await call(app, owner, 'POST', '/api/servers', body(overrides))
     expect(res.statusCode).toBe(201)
     const json = res.json()
     created.push(json.id)
@@ -65,6 +50,7 @@ describe('servers endpoints', () => {
     let cursor = ''
     for (let guard = 0; guard < 50; guard += 1) {
       const res = await call(
+        app,
         owner,
         'GET',
         `/api/servers?${query}${cursor ? `&cursor=${cursor}` : ''}`
@@ -84,9 +70,9 @@ describe('servers endpoints', () => {
 
   beforeAll(async () => {
     app = (await startApp({}, { createRcon: stubFactory().createRcon })).app
-    owner = await asUser('owner')
-    admin = await asUser('admin')
-    member = await asUser('member')
+    owner = await asUser(app, 'owner')
+    admin = await asUser(app, 'admin')
+    member = await asUser(app, 'member')
   })
 
   afterAll(async () => {
@@ -95,7 +81,7 @@ describe('servers endpoints', () => {
 
   describe('crud', () => {
     it('round trips', async () => {
-      const res = await call(owner, 'POST', '/api/servers', {
+      const res = await call(app, owner, 'POST', '/api/servers', {
         name: '  Main  ',
         host: ' main.example.com ',
         port: 27_015,
@@ -112,24 +98,28 @@ describe('servers endpoints', () => {
       expect(Date.parse(made.createdAt)).not.toBeNaN()
       expect(new Date(made.createdAt).toISOString()).toBe(made.createdAt)
 
-      const got = await call(owner, 'GET', `/api/servers/${made.id}`)
+      const got = await call(app, owner, 'GET', `/api/servers/${made.id}`)
       expect(got.statusCode).toBe(200)
       expect(got.json()).toEqual(made)
 
-      const list = await call(owner, 'GET', '/api/servers')
+      const list = await call(app, owner, 'GET', '/api/servers')
       expect(
         list.json().items.map((item: { id: string }) => {
           return item.id
         })
       ).toContain(made.id)
 
-      await new Promise((resolve) => {
-        return setTimeout(resolve, 20)
-      })
-      const patched = await call(owner, 'PATCH', `/api/servers/${made.id}`, {
-        name: 'Renamed',
-        secure: true,
-      })
+      await sleep(20)
+      const patched = await call(
+        app,
+        owner,
+        'PATCH',
+        `/api/servers/${made.id}`,
+        {
+          name: 'Renamed',
+          secure: true,
+        }
+      )
       expect(patched.statusCode).toBe(200)
       expect(patched.json()).toMatchObject({
         id: made.id,
@@ -142,10 +132,15 @@ describe('servers endpoints', () => {
         Date.parse(made.updatedAt)
       )
 
-      const removed = await call(owner, 'DELETE', `/api/servers/${made.id}`)
+      const removed = await call(
+        app,
+        owner,
+        'DELETE',
+        `/api/servers/${made.id}`
+      )
       expect(removed.statusCode).toBe(204)
       expect(removed.body).toBe('')
-      const gone = await call(owner, 'GET', `/api/servers/${made.id}`)
+      const gone = await call(app, owner, 'GET', `/api/servers/${made.id}`)
       expect(gone.statusCode).toBe(404)
       expect(gone.json().code).toBe('SERVER_NOT_FOUND')
     })
@@ -154,37 +149,45 @@ describe('servers endpoints', () => {
   describe('roles', () => {
     it('lets a member read and refuses writes', async () => {
       const made = await add()
-      expect((await call(member, 'GET', '/api/servers')).statusCode).toBe(200)
+      expect((await call(app, member, 'GET', '/api/servers')).statusCode).toBe(
+        200
+      )
       expect(
-        (await call(member, 'GET', `/api/servers/${made.id}`)).statusCode
+        (await call(app, member, 'GET', `/api/servers/${made.id}`)).statusCode
       ).toBe(200)
       expect(
-        (await call(member, 'POST', '/api/servers', body())).statusCode
+        (await call(app, member, 'POST', '/api/servers', body())).statusCode
       ).toBe(403)
       expect(
-        (await call(member, 'PATCH', `/api/servers/${made.id}`, { name: 'x' }))
+        (
+          await call(app, member, 'PATCH', `/api/servers/${made.id}`, {
+            name: 'x',
+          })
+        ).statusCode
+      ).toBe(403)
+      expect(
+        (await call(app, member, 'DELETE', `/api/servers/${made.id}`))
           .statusCode
-      ).toBe(403)
-      expect(
-        (await call(member, 'DELETE', `/api/servers/${made.id}`)).statusCode
       ).toBe(403)
     })
 
     it('lets an admin update but not create or delete', async () => {
       const made = await add()
-      expect((await call(admin, 'GET', '/api/servers')).statusCode).toBe(200)
+      expect((await call(app, admin, 'GET', '/api/servers')).statusCode).toBe(
+        200
+      )
       expect(
-        (await call(admin, 'POST', '/api/servers', body())).statusCode
+        (await call(app, admin, 'POST', '/api/servers', body())).statusCode
       ).toBe(403)
       expect(
         (
-          await call(admin, 'PATCH', `/api/servers/${made.id}`, {
+          await call(app, admin, 'PATCH', `/api/servers/${made.id}`, {
             name: 'by admin',
           })
         ).statusCode
       ).toBe(200)
       expect(
-        (await call(admin, 'DELETE', `/api/servers/${made.id}`)).statusCode
+        (await call(app, admin, 'DELETE', `/api/servers/${made.id}`)).statusCode
       ).toBe(403)
     })
 
@@ -193,12 +196,14 @@ describe('servers endpoints', () => {
       const email = 'demoted@example.com'
       const userId = await createAccount(app, {
         email,
-        password: PASSWORD,
+        password: TEST_PASSWORD,
         role: 'admin',
       })
-      const { cookie } = await signInAs(app, email, PASSWORD)
+      const { cookie } = await signIn(app, email, TEST_PASSWORD)
       const patch = () => {
-        return call(cookie, 'PATCH', `/api/servers/${made.id}`, { name: 'x' })
+        return call(app, cookie, 'PATCH', `/api/servers/${made.id}`, {
+          name: 'x',
+        })
       }
       expect((await patch()).statusCode).toBe(200)
 
@@ -212,7 +217,7 @@ describe('servers endpoints', () => {
     it('lets an owner do everything', async () => {
       const made = await add()
       expect(
-        (await call(owner, 'DELETE', `/api/servers/${made.id}`)).statusCode
+        (await call(app, owner, 'DELETE', `/api/servers/${made.id}`)).statusCode
       ).toBe(204)
     })
   })
@@ -220,6 +225,7 @@ describe('servers endpoints', () => {
   describe('password', () => {
     it('never appears in a response and decrypts with the server id', async () => {
       const res = await call(
+        app,
         owner,
         'POST',
         '/api/servers',
@@ -228,9 +234,9 @@ describe('servers endpoints', () => {
       const made = res.json()
       const responses = [
         res,
-        await call(owner, 'GET', `/api/servers/${made.id}`),
-        await call(owner, 'GET', '/api/servers'),
-        await call(owner, 'PATCH', `/api/servers/${made.id}`, {
+        await call(app, owner, 'GET', `/api/servers/${made.id}`),
+        await call(app, owner, 'GET', '/api/servers'),
+        await call(app, owner, 'PATCH', `/api/servers/${made.id}`, {
           password: 'plain-text-secret',
         }),
       ]
@@ -261,9 +267,11 @@ describe('servers endpoints', () => {
           .where(eq(server.id, made.id))
         return app.encrypter.decrypt(row?.password ?? '', made.id)
       }
-      await call(owner, 'PATCH', `/api/servers/${made.id}`, { name: 'same pw' })
+      await call(app, owner, 'PATCH', `/api/servers/${made.id}`, {
+        name: 'same pw',
+      })
       expect(await read()).toBe('first')
-      await call(owner, 'PATCH', `/api/servers/${made.id}`, {
+      await call(app, owner, 'PATCH', `/api/servers/${made.id}`, {
         password: 'second',
       })
       expect(await read()).toBe('second')
@@ -273,10 +281,10 @@ describe('servers endpoints', () => {
   describe('patch', () => {
     it('returns the server unchanged for an empty body', async () => {
       const made = await add()
-      const res = await call(owner, 'PATCH', `/api/servers/${made.id}`, {})
+      const res = await call(app, owner, 'PATCH', `/api/servers/${made.id}`, {})
       expect(res.statusCode).toBe(200)
       expect(res.json()).toMatchObject(made)
-      const unknown = await call(owner, 'PATCH', '/api/servers/nope', {})
+      const unknown = await call(app, owner, 'PATCH', '/api/servers/nope', {})
       expect(unknown.statusCode).toBe(404)
     })
   })
@@ -285,6 +293,7 @@ describe('servers endpoints', () => {
     it('gives 409 on create and update', async () => {
       const first = await add({ host: 'dup.example.com', port: 1000 })
       const dup = await call(
+        app,
         owner,
         'POST',
         '/api/servers',
@@ -294,9 +303,15 @@ describe('servers endpoints', () => {
       expect(dup.json().code).toBe('SERVER_EXISTS')
 
       const other = await add({ host: 'dup.example.com', port: 1001 })
-      const clash = await call(owner, 'PATCH', `/api/servers/${other.id}`, {
-        port: 1000,
-      })
+      const clash = await call(
+        app,
+        owner,
+        'PATCH',
+        `/api/servers/${other.id}`,
+        {
+          port: 1000,
+        }
+      )
       expect(clash.statusCode).toBe(409)
       expect(clash.json().code).toBe('SERVER_EXISTS')
       expect(first.id).not.toBe(other.id)
@@ -307,6 +322,7 @@ describe('servers endpoints', () => {
       expect(created.host).toBe('case.example.com')
 
       const dup = await call(
+        app,
         owner,
         'POST',
         '/api/servers',
@@ -340,6 +356,7 @@ describe('servers endpoints', () => {
 
     it('allows the same host and port', async () => {
       const res = await call(
+        app,
         owner,
         'POST',
         '/api/servers',
@@ -363,6 +380,7 @@ describe('servers endpoints', () => {
         ['DELETE', undefined],
       ] as const) {
         const res = await call(
+          app,
           owner,
           method,
           `/api/servers/${foreignId}`,
@@ -388,6 +406,7 @@ describe('servers endpoints', () => {
       'rejects a NUL in the id on %s',
       async (method) => {
         const res = await call(
+          app,
           owner,
           method,
           '/api/servers/a%00b',
@@ -398,7 +417,12 @@ describe('servers endpoints', () => {
     )
 
     it('gives 404 for an unknown id', async () => {
-      const res = await call(owner, 'GET', `/api/servers/${randomUUIDv7()}`)
+      const res = await call(
+        app,
+        owner,
+        'GET',
+        `/api/servers/${randomUUIDv7()}`
+      )
       expect(res.statusCode).toBe(404)
       expect(res.json().code).toBe('SERVER_NOT_FOUND')
     })
@@ -416,7 +440,13 @@ describe('servers endpoints', () => {
       ['NUL in name', { name: 'a\0b' }],
     ]
     it.each(bad)('rejects %s', async (_label, overrides) => {
-      const res = await call(owner, 'POST', '/api/servers', body(overrides))
+      const res = await call(
+        app,
+        owner,
+        'POST',
+        '/api/servers',
+        body(overrides)
+      )
       expect(res.statusCode).toBe(400)
     })
 
@@ -427,7 +457,7 @@ describe('servers endpoints', () => {
       ['q=a%00b'],
       ['order=sideways'],
     ])('rejects list query %s', async (query) => {
-      const res = await call(owner, 'GET', `/api/servers?${query}`)
+      const res = await call(app, owner, 'GET', `/api/servers?${query}`)
       expect(res.statusCode).toBe(400)
     })
   })
@@ -450,7 +480,7 @@ describe('servers endpoints', () => {
           })
           .sort()
       ).toEqual([...ids].sort())
-      const first = await call(owner, 'GET', '/api/servers?limit=2')
+      const first = await call(app, owner, 'GET', '/api/servers?limit=2')
       expect(first.json().items).toHaveLength(2)
       expect(first.json().nextCursor).toEqual(expect.any(String))
     })
@@ -517,14 +547,20 @@ describe('servers endpoints', () => {
     it('rejects bad cursors', async () => {
       await add()
       await add()
-      const res = await call(owner, 'GET', '/api/servers?cursor=garbage')
+      const res = await call(app, owner, 'GET', '/api/servers?cursor=garbage')
       expect(res.statusCode).toBe(400)
       expect(res.json().code).toBe('INVALID_CURSOR')
 
-      const page = await call(owner, 'GET', '/api/servers?limit=1&sort=name')
+      const page = await call(
+        app,
+        owner,
+        'GET',
+        '/api/servers?limit=1&sort=name'
+      )
       const { nextCursor } = page.json()
       expect(nextCursor).toEqual(expect.any(String))
       const mismatched = await call(
+        app,
         owner,
         'GET',
         `/api/servers?sort=host&cursor=${nextCursor}`

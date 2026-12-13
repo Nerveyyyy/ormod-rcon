@@ -9,7 +9,7 @@ import {
 } from '@ormod/database'
 import { createRedisClient } from '@ormod/redis'
 import { symmetricEncrypt } from 'better-auth/crypto'
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, HTTPMethods } from 'fastify'
 import Fastify from 'fastify'
 import fp from 'fastify-plugin'
 import { expect, inject, vi } from 'vitest'
@@ -18,6 +18,8 @@ import { TEMPLATE_DATABASE } from '../global-setup.js'
 import { defaultOrigin } from './default-origin.js'
 
 const TEST_SECRET = 'test-secret-at-least-32-characters-long'
+
+export const TEST_PASSWORD = 'test-password-123'
 
 export interface Containers {
   databaseUrl: string
@@ -93,13 +95,14 @@ export const bootApp = async (
         timeout: 10_000,
       }
     )
-  } catch (error) {
+  } catch (err) {
     await app.close()
-    throw error
+    throw err
   }
   return app
 }
 
+// Use for integration tests with real Postgres and Redis. Unit tests with fakes use buildApi.
 export const startApp = async (
   overrides: Record<string, string> = {},
   options: ServiceAppOptions = {}
@@ -133,6 +136,28 @@ export const signIn = async (
     payload: { email, password },
   })
   return { res, cookie: cookieOf(res.headers['set-cookie']) }
+}
+
+export const asUser = async (
+  app: FastifyInstance,
+  role: string,
+  name?: string
+): Promise<string> => {
+  const email = `${role}@example.com`
+  await createAccount(app, { email, password: TEST_PASSWORD, role, name })
+  const { res, cookie } = await signIn(app, email, TEST_PASSWORD)
+  expect(res.statusCode).toBe(200)
+  return cookie
+}
+
+export const call = (
+  app: FastifyInstance,
+  cookie: string,
+  method: HTTPMethods,
+  url: string,
+  payload?: object
+) => {
+  return app.inject({ method, url, headers: { cookie }, payload })
 }
 
 export interface NewAccount {

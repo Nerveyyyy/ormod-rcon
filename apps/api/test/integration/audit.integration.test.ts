@@ -5,14 +5,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ServerNotFound, ServerOffline } from '../../src/lib/errors.js'
 import { mcpCaller } from '../../src/lib/mcp-caller.js'
 import type { LiveRecord } from '../../src/rcon/live.js'
-import {
-  createAccount,
-  signIn as signInAs,
-  startApp,
-} from '../helpers/integration.js'
+import { asUser, call, startApp } from '../helpers/integration.js'
 import { stubFactory } from '../helpers/stub-rcon.js'
-
-const PASSWORD = 'audit-test-password'
 
 describe('audit hook and rcon client', () => {
   let app: FastifyInstance
@@ -23,26 +17,9 @@ describe('audit hook and rcon client', () => {
   const stubs = stubFactory()
   const published: LiveRecord[] = []
 
-  const asUser = async (role: string, name: string) => {
-    const email = `${role}@example.com`
-    await createAccount(app, { email, password: PASSWORD, role, name })
-    const { res, cookie } = await signInAs(app, email, PASSWORD)
-    expect(res.statusCode).toBe(200)
-    return cookie
-  }
-
-  const call = (
-    cookie: string,
-    method: 'POST' | 'PATCH' | 'DELETE',
-    url: string,
-    payload?: Record<string, unknown>
-  ) => {
-    return app.inject({ method, url, headers: { cookie }, payload })
-  }
-
   const create = async (cookie = owner, overrides = {}) => {
     counter += 1
-    return call(cookie, 'POST', '/api/servers', {
+    return call(app, cookie, 'POST', '/api/servers', {
       name: `Audited ${counter}`,
       host: `audit${counter}.example.com`,
       port: 27_015,
@@ -69,8 +46,8 @@ describe('audit hook and rcon client', () => {
 
   beforeAll(async () => {
     app = (await startApp({}, { createRcon: stubs.createRcon })).app
-    owner = await asUser('owner', 'Olive Owner')
-    memberCookie = await asUser('member', 'Mia Member')
+    owner = await asUser(app, 'owner', 'Olive Owner')
+    memberCookie = await asUser(app, 'member', 'Mia Member')
     const [org] = await app.db.select().from(organization)
     organizationId = org!.id
     app.live.on('record', (record) => {
@@ -105,7 +82,7 @@ describe('audit hook and rcon client', () => {
 
   it('publishes the row on the live bus', async () => {
     const { id } = (await create()).json()
-    await call(owner, 'PATCH', `/api/servers/${id}`, { name: 'Live' })
+    await call(app, owner, 'PATCH', `/api/servers/${id}`, { name: 'Live' })
     await vi.waitFor(() => {
       expect(published).toContainEqual(
         expect.objectContaining({
@@ -123,7 +100,7 @@ describe('audit hook and rcon client', () => {
 
   it('audits an update with the server id as target', async () => {
     const { id } = (await create()).json()
-    const res = await call(owner, 'PATCH', `/api/servers/${id}`, {
+    const res = await call(app, owner, 'PATCH', `/api/servers/${id}`, {
       name: 'Renamed',
       password: 'new-secret',
     })
@@ -138,7 +115,7 @@ describe('audit hook and rcon client', () => {
 
   it('audits a delete with the deleted server id and no label', async () => {
     const { id } = (await create(owner, { name: 'Doomed' })).json()
-    const res = await call(owner, 'DELETE', `/api/servers/${id}`)
+    const res = await call(app, owner, 'DELETE', `/api/servers/${id}`)
     expect(res.statusCode).toBe(204)
     const row = await rowFor('server.delete', id)
     expect(row).toMatchObject({
@@ -159,6 +136,7 @@ describe('audit hook and rcon client', () => {
     const forbidden = await create(memberCookie)
     expect(forbidden.statusCode).toBe(403)
     const missing = await call(
+      app,
       owner,
       'DELETE',
       `/api/servers/${randomUUIDv7()}`

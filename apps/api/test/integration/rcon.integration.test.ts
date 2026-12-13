@@ -1,4 +1,5 @@
 import { randomUUIDv7 } from 'node:crypto'
+import { setTimeout as sleep } from 'node:timers/promises'
 import {
   connectionGap,
   createDatabase,
@@ -10,18 +11,18 @@ import {
 import { createRedisClient } from '@ormod/redis'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { ConnectionStatus } from '../../src/rcon/status.js'
+import type { ConnectionStatus } from '../../src/lib/schemas.js'
 import {
   bootApp,
   createAccount,
   setAppEnv,
   signIn,
   startContainers,
+  TEST_PASSWORD,
 } from '../helpers/integration.js'
 import type { StubRcon } from '../helpers/stub-rcon.js'
 import { stubFactory } from '../helpers/stub-rcon.js'
 
-const PASSWORD = 'rcon-test-password'
 const START = 1_700_000_000_000
 
 const INFO = {
@@ -43,7 +44,7 @@ const INFO = {
   vehicles: 2,
 }
 
-describe('rcon connection manager', () => {
+describe('RconManager', () => {
   let app: FastifyInstance
   let redisUrl = ''
   let cookie = ''
@@ -161,9 +162,9 @@ describe('rcon connection manager', () => {
     })
     await createAccount(app, {
       email: 'owner@example.com',
-      password: PASSWORD,
+      password: TEST_PASSWORD,
     })
-    cookie = (await signIn(app, 'owner@example.com', PASSWORD)).cookie
+    cookie = (await signIn(app, 'owner@example.com', TEST_PASSWORD)).cookie
   })
 
   afterAll(async () => {
@@ -265,9 +266,7 @@ describe('rcon connection manager', () => {
         })
       ).toEqual(['auth_failed'])
     })
-    await new Promise((resolve) => {
-      return setTimeout(resolve, 100)
-    })
+    await sleep(100)
     expect(app.rcon.status(made.id).state).toBe('auth_failed')
     expect(stubs.all(made.host)).toHaveLength(1)
 
@@ -285,9 +284,7 @@ describe('rcon connection manager', () => {
     stub.drop('DISCONNECTED', true)
     stub.drop('AUTH_FAILED', false)
     expect(app.rcon.status(made.id).state).toBe('auth_failed')
-    await new Promise((resolve) => {
-      return setTimeout(resolve, 100)
-    })
+    await sleep(100)
     expect(await gaps(made.id)).toHaveLength(0)
   })
 
@@ -417,17 +414,13 @@ describe('rcon connection manager', () => {
     const made = await create()
     const stub = await online(made.host)
     stub.drop()
-    await new Promise((resolve) => {
-      return setTimeout(resolve, 60)
-    })
+    await sleep(60)
     const sent = stub.sent.length
-    await new Promise((resolve) => {
-      return setTimeout(resolve, 150)
-    })
+    await sleep(150)
     expect(stub.sent.length).toBe(sent)
   })
 
-  describe('servers api', () => {
+  describe('/api/servers', () => {
     it('creates enabled by default and exposes the status', async () => {
       const made = await create()
       expect(made).toMatchObject({

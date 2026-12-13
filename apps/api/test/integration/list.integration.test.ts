@@ -15,7 +15,7 @@ const sortColumns = {
   createdAt: server.createdAt,
 }
 
-describe('list pagination on postgres', () => {
+describe('paginate', () => {
   let app: FastifyInstance
   const orgId = 'seed'
   const otherOrgId = 'other'

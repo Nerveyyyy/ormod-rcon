@@ -66,7 +66,7 @@ afterAll(async () => {
   await app.close()
 })
 
-describe('error responses', () => {
+describe('errorHandler', () => {
   it('answers an unknown path with the default 404 shape', async () => {
     const res = await app.inject('/api/nope')
     expect(res.statusCode).toBe(404)

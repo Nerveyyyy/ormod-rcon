@@ -1,4 +1,5 @@
 import { randomUUIDv7 } from 'node:crypto'
+import { setTimeout as sleep } from 'node:timers/promises'
 import {
   and,
   anticheatAlert,
@@ -100,11 +101,19 @@ describe('rcon ingest', () => {
       id
     )
   }
+  // events run in order, so once the marker is written the earlier ones are
   const settle = async (stub: StubRcon) => {
-    // events run in order, so a later reply means the earlier ones are written
-    stub.gameEvent({ name: 'server.shutdown' }, randomUUIDv7())
-    await new Promise((resolve) => {
-      return setTimeout(resolve, 150)
+    const eventId = randomUUIDv7()
+    stub.gameEvent(
+      { name: 'player.kick', steamId: '76561198000009999', reason: 'marker' },
+      eventId
+    )
+    await vi.waitFor(async () => {
+      const rows = await app.db
+        .select()
+        .from(gameAudit)
+        .where(eq(gameAudit.eventId, eventId))
+      expect(rows).toHaveLength(1)
     })
   }
 
@@ -187,32 +196,32 @@ describe('rcon ingest', () => {
       },
       'alert-1'
     )
-    await settle(stub)
-
-    const [death] = await app.db
-      .select()
-      .from(playerDeath)
-      .where(eq(playerDeath.serverId, id))
-    expect(death).toMatchObject({
-      steamId: STEAM,
-      killerSteamId: OTHER,
-      killerName: 'Bo',
-      killer: 'player',
-      weapon: 'rifle',
-      cause: 'gunshot',
-      distance: 42.5,
-      headshot: true,
-      x: 1,
-      y: 2,
-      z: 3,
+    await vi.waitFor(async () => {
+      const [death] = await app.db
+        .select()
+        .from(playerDeath)
+        .where(eq(playerDeath.serverId, id))
+      expect(death).toMatchObject({
+        steamId: STEAM,
+        killerSteamId: OTHER,
+        killerName: 'Bo',
+        killer: 'player',
+        weapon: 'rifle',
+        cause: 'gunshot',
+        distance: 42.5,
+        headshot: true,
+        x: 1,
+        y: 2,
+        z: 3,
+      })
+      const [alert] = await app.db
+        .select()
+        .from(anticheatAlert)
+        .where(eq(anticheatAlert.serverId, id))
+      expect(alert).toMatchObject({ violation: 'speed', x: 1, y: 2, z: 3 })
+      expect(recordsOf(id, 'death')).toHaveLength(1)
+      expect(recordsOf(id, 'anticheat')).toHaveLength(1)
     })
-    const [alert] = await app.db
-      .select()
-      .from(anticheatAlert)
-      .where(eq(anticheatAlert.serverId, id))
-    expect(alert).toMatchObject({ violation: 'speed', x: 1, y: 2, z: 3 })
-    expect(recordsOf(id, 'death')).toHaveLength(1)
-    expect(recordsOf(id, 'anticheat')).toHaveLength(1)
   })
 
   it('writes admin events to game_audit with their fields', async () => {
@@ -235,35 +244,35 @@ describe('rcon ingest', () => {
       { name: 'server.command.executed', steamId: STEAM, command: 'day' },
       'a6'
     )
-    await settle(stub)
-
-    const byEvent = Object.fromEntries(
-      (await audits(id)).map((row) => {
-        return [row.eventId, row]
+    await vi.waitFor(async () => {
+      const byEvent = Object.fromEntries(
+        (await audits(id)).map((row) => {
+          return [row.eventId, row]
+        })
+      )
+      expect(byEvent.a1).toMatchObject({
+        kind: 'kick',
+        steamId: STEAM,
+        reason: 'afk',
       })
-    )
-    expect(byEvent.a1).toMatchObject({
-      kind: 'kick',
-      steamId: STEAM,
-      reason: 'afk',
+      expect(byEvent.a2).toMatchObject({ kind: 'ban', reason: 'cheat' })
+      expect(byEvent.a3).toMatchObject({ kind: 'unban', reason: 'ok' })
+      expect(byEvent.a4).toMatchObject({
+        kind: 'permission_change',
+        permission: 'admin',
+      })
+      expect(byEvent.a5).toMatchObject({
+        kind: 'setting_change',
+        setting: 'PvP',
+        value: 'true',
+      })
+      expect(byEvent.a6).toMatchObject({
+        kind: 'command_executed',
+        steamId: STEAM,
+        command: 'day',
+      })
+      expect(recordsOf(id, 'game_audit')).toHaveLength(6)
     })
-    expect(byEvent.a2).toMatchObject({ kind: 'ban', reason: 'cheat' })
-    expect(byEvent.a3).toMatchObject({ kind: 'unban', reason: 'ok' })
-    expect(byEvent.a4).toMatchObject({
-      kind: 'permission_change',
-      permission: 'admin',
-    })
-    expect(byEvent.a5).toMatchObject({
-      kind: 'setting_change',
-      setting: 'PvP',
-      value: 'true',
-    })
-    expect(byEvent.a6).toMatchObject({
-      kind: 'command_executed',
-      steamId: STEAM,
-      command: 'day',
-    })
-    expect(recordsOf(id, 'game_audit')).toHaveLength(6)
   })
 
   it('opens a session on join and closes it on leave', async () => {
@@ -283,30 +292,30 @@ describe('rcon ingest', () => {
       },
       'leave-1'
     )
-    await settle(stub)
-
-    const [session] = await sessions(id)
-    expect(session).toMatchObject({
-      eventId: 'join-1',
-      name: 'Alex',
-      ip: '1.2.3.4',
-      leaveReason: 'timeout',
-      inferred: false,
-    })
-    expect(session?.leftAt).toBeInstanceOf(Date)
-    const [row] = await app.db
-      .select()
-      .from(player)
-      .where(
-        and(
-          eq(player.organizationId, organizationId),
-          eq(player.steamId, STEAM)
+    await vi.waitFor(async () => {
+      const [session] = await sessions(id)
+      expect(session).toMatchObject({
+        eventId: 'join-1',
+        name: 'Alex',
+        ip: '1.2.3.4',
+        leaveReason: 'timeout',
+        inferred: false,
+      })
+      expect(session?.leftAt).toBeInstanceOf(Date)
+      const [row] = await app.db
+        .select()
+        .from(player)
+        .where(
+          and(
+            eq(player.organizationId, organizationId),
+            eq(player.steamId, STEAM)
+          )
         )
+      expect(row?.name).toBe('Alex')
+      expect(row?.lastSeenAt.getTime()).toBeGreaterThanOrEqual(
+        row!.firstSeenAt.getTime()
       )
-    expect(row?.name).toBe('Alex')
-    expect(row?.lastSeenAt.getTime()).toBeGreaterThanOrEqual(
-      row!.firstSeenAt.getTime()
-    )
+    })
   })
 
   it('ignores a leave with no open session', async () => {
@@ -329,19 +338,21 @@ describe('rcon ingest', () => {
     const { id, stub } = await makeServer()
     join(stub, 'join-a')
     join(stub, 'join-b')
-    await settle(stub)
-
-    const rows = await sessions(id)
-    expect(rows).toHaveLength(2)
-    expect(rows[0]).toMatchObject({ eventId: 'join-a', inferred: true })
-    expect(rows[0]?.leftAt).toBeInstanceOf(Date)
-    expect(rows[1]).toMatchObject({ eventId: 'join-b', leftAt: null })
+    await vi.waitFor(async () => {
+      const rows = await sessions(id)
+      expect(rows).toHaveLength(2)
+      expect(rows[0]).toMatchObject({ eventId: 'join-a', inferred: true })
+      expect(rows[0]?.leftAt).toBeInstanceOf(Date)
+      expect(rows[1]).toMatchObject({ eventId: 'join-b', leftAt: null })
+    })
   })
 
   it('reconciles sessions from getplayers on ready', async () => {
     const { id, stub } = await makeServer()
     join(stub, 'join-gone', OTHER)
-    await settle(stub)
+    await vi.waitFor(async () => {
+      expect(await sessions(id)).toHaveLength(1)
+    })
     stub.handlers.set('getplayers', () => {
       return {
         players: [
@@ -395,9 +406,7 @@ describe('rcon ingest', () => {
     await vi.waitFor(async () => {
       expect(await audits(id)).toHaveLength(1)
     })
-    await new Promise((resolve) => {
-      return setTimeout(resolve, 150)
-    })
+    await sleep(150)
     const rows = await audits(id)
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ kind: 'restart', eventId: null })
@@ -406,12 +415,13 @@ describe('rcon ingest', () => {
   it('writes server.save to the save series', async () => {
     const { id, stub } = await makeServer()
     stub.gameEvent({ name: 'server.save', durationMs: 1234 }, 'save-1')
-    await settle(stub)
-    const [, value] = (await redis.client.call('TS.GET', `ts:${id}:save`)) as [
-      number,
-      string,
-    ]
-    expect(value).toBe('1234')
+    await vi.waitFor(async () => {
+      const [, value] = (await redis.client.call(
+        'TS.GET',
+        `ts:${id}:save`
+      )) as [number, string]
+      expect(value).toBe('1234')
+    })
   })
 
   it('warns once per unknown event name', async () => {

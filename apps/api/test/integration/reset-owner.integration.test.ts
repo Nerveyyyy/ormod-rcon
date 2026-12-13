@@ -4,15 +4,18 @@ import { eq, member, passkey, twoFactor, user } from '@ormod/database'
 import { symmetricEncrypt } from 'better-auth/crypto'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createAccount, signIn, startApp } from '../helpers/integration.js'
-
-const PASSWORD = 'owner-old-password'
+import {
+  createAccount,
+  signIn,
+  startApp,
+  TEST_PASSWORD,
+} from '../helpers/integration.js'
 
 describe('resetOwnerPassword', () => {
   let app: FastifyInstance
 
   const addUser = async (email: string, role: string) => {
-    return createAccount(app, { email, password: PASSWORD, role })
+    return createAccount(app, { email, password: TEST_PASSWORD, role })
   }
 
   beforeAll(async () => {
@@ -27,7 +30,11 @@ describe('resetOwnerPassword', () => {
 
   it('replaces the password, clears 2FA and passkeys and ends sessions', async () => {
     const ownerId = await addUser('second-owner@example.com', 'owner')
-    const { cookie } = await signIn(app, 'second-owner@example.com', PASSWORD)
+    const { cookie } = await signIn(
+      app,
+      'second-owner@example.com',
+      TEST_PASSWORD
+    )
     const key = (await app.auth.$context).secretConfig as Parameters<
       typeof symmetricEncrypt
     >[0]['key']
@@ -70,9 +77,9 @@ describe('resetOwnerPassword', () => {
       headers: { cookie },
     })
     expect(after.json()).toBeNull()
-    expect((await signIn(app, reset.email, PASSWORD)).res.statusCode).not.toBe(
-      200
-    )
+    expect(
+      (await signIn(app, reset.email, TEST_PASSWORD)).res.statusCode
+    ).not.toBe(200)
 
     const fresh = await signIn(app, reset.email, reset.password)
     expect(fresh.res.statusCode).toBe(200)
@@ -114,7 +121,7 @@ describe('resetOwnerPassword', () => {
     await expect(
       resetOwnerPassword(storeDown, app.db, 'third-owner@example.com')
     ).rejects.toThrow('redis down')
-    const { res } = await signIn(app, 'third-owner@example.com', PASSWORD)
+    const { res } = await signIn(app, 'third-owner@example.com', TEST_PASSWORD)
     expect(res.statusCode).toBe(200)
   })
 
@@ -133,7 +140,7 @@ describe('resetOwnerPassword', () => {
     await expect(
       resetOwnerPassword(app.auth, failing, 'fourth-owner@example.com')
     ).rejects.toThrow('db down')
-    const { res } = await signIn(app, 'fourth-owner@example.com', PASSWORD)
+    const { res } = await signIn(app, 'fourth-owner@example.com', TEST_PASSWORD)
     expect(res.statusCode).toBe(200)
   })
 

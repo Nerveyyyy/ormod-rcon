@@ -1,10 +1,19 @@
 import Fastify from 'fastify'
+import fp from 'fastify-plugin'
 import { describe, expect, it } from 'vitest'
 import staticPlugin, { withSiteKey } from '../../src/plugins/app/static.js'
 
-describe('static plugin', () => {
+describe('staticPlugin', () => {
   it('marks serveWeb false when no built web dir is present', async () => {
     const app = Fastify()
+    await app.register(
+      fp(
+        async (fastify) => {
+          fastify.decorate('config', {} as never)
+        },
+        { name: '@fastify/env' }
+      )
+    )
     await app.register(staticPlugin)
     await app.ready()
     expect(app.serveWeb).toBe(false)

@@ -1,17 +1,17 @@
 import { asc, session } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createAccount, startApp } from '../helpers/integration.js'
+import {
+  createAccount,
+  startApp,
+  TEST_PASSWORD,
+} from '../helpers/integration.js'
 
 const OWNER = 'owner@example.com'
-const PASSWORD = 'owner-test-password'
-
 describe('client ip seen by better-auth', () => {
   let app: FastifyInstance
 
   beforeAll(async () => {
-    // better-auth only rate limits outside development, and reads this on import
-    process.env.NODE_ENV = 'test'
     const started = await startApp({ NODE_ENV: 'test' })
     app = started.app
   }, 180_000)
@@ -102,7 +102,7 @@ describe('client ip from CLIENT_IP_HEADER', () => {
       CLIENT_IP_HEADER: 'cf-connecting-ip',
     })
     app = started.app
-    await createAccount(app, { email: OWNER, password: PASSWORD })
+    await createAccount(app, { email: OWNER, password: TEST_PASSWORD })
   }, 180_000)
 
   afterAll(async () => {
@@ -121,7 +121,7 @@ describe('client ip from CLIENT_IP_HEADER', () => {
         'cf-connecting-ip': clientIp,
         'x-forwarded-for': '203.0.113.99',
       },
-      payload: { email: OWNER, password: PASSWORD },
+      payload: { email: OWNER, password: TEST_PASSWORD },
     })
     expect(res.statusCode).toBe(200)
     const rows = await app.db

@@ -47,9 +47,9 @@ export default async (project: TestProject) => {
     } finally {
       await seeded.pg.end()
     }
-  } catch (error) {
+  } catch (err) {
     await stop()
-    throw error
+    throw err
   }
   project.provide('databaseUrl', pg.getConnectionUri())
   project.provide('redisUrl', redis.getConnectionUrl())

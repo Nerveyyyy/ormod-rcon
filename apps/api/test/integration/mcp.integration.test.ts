@@ -19,12 +19,12 @@ import {
   cookieOf,
   createAccount,
   setAppEnv,
-  signIn as signInAs,
+  signIn,
   startContainers,
+  TEST_PASSWORD,
 } from '../helpers/integration.js'
 import { stubFactory } from '../helpers/stub-rcon.js'
 
-const OWNER_PASSWORD = 'owner-test-password'
 const REDIRECT = 'http://127.0.0.1:8976/callback'
 
 // fetch refuses low ports, and the OS can hand one out when its range starts low
@@ -93,8 +93,8 @@ describe('mcp', () => {
   let ownerCookie = ''
   const stubs = stubFactory()
 
-  const signIn = async (email: string, password: string) => {
-    const { res, cookie } = await signInAs(app, email, password)
+  const cookieFor = async (email: string, password: string) => {
+    const { res, cookie } = await signIn(app, email, password)
     expect(res.statusCode).toBe(200)
     return cookie
   }
@@ -188,7 +188,7 @@ describe('mcp', () => {
 
     await createAccount(app, {
       email: 'admin@ormod.local',
-      password: OWNER_PASSWORD,
+      password: TEST_PASSWORD,
     })
     await createAccount(app, {
       email: 'mcp.member@example.com',
@@ -196,7 +196,7 @@ describe('mcp', () => {
       role: 'member',
       name: 'Mcp Member',
     })
-    ownerCookie = await signIn('admin@ormod.local', OWNER_PASSWORD)
+    ownerCookie = await cookieFor('admin@ormod.local', TEST_PASSWORD)
   }, 180_000)
 
   afterAll(async () => {
@@ -280,7 +280,7 @@ describe('mcp', () => {
   })
 
   it('cuts the client off when the consenting session ends', async () => {
-    const cookie = await signIn('mcp.member@example.com', 'member-pass-123')
+    const cookie = await cookieFor('mcp.member@example.com', 'member-pass-123')
     const { client, token } = await connect(cookie)
     await client.close()
     await app.inject({
@@ -332,7 +332,7 @@ describe('mcp', () => {
         password: 'pw',
       },
     ])
-    const cookie = await signIn('mcp.member@example.com', 'member-pass-123')
+    const cookie = await cookieFor('mcp.member@example.com', 'member-pass-123')
     const { client } = await connect(cookie)
     const result = await client.callTool({
       name: 'listServers',
@@ -376,7 +376,7 @@ describe('mcp', () => {
 
     const { client } = await connect(ownerCookie)
     const result = await client.callTool({
-      name: 'announce',
+      name: 'sendAnnouncement',
       arguments: { params: { serverId: id }, body: { message: 'hello' } },
     })
     await client.close()
@@ -405,7 +405,10 @@ describe('mcp', () => {
       password: 'changer-pass-123',
       role: 'member',
     })
-    const cookie = await signIn('mcp.changer@example.com', 'changer-pass-123')
+    const cookie = await cookieFor(
+      'mcp.changer@example.com',
+      'changer-pass-123'
+    )
     const { client, token } = await connect(cookie)
     await client.close()
     expect((await probe(token)).statusCode).toBe(200)
@@ -428,7 +431,7 @@ describe('mcp', () => {
       password: 'owner2-pass-123',
       role: 'owner',
     })
-    const cookie = await signIn('mcp.owner2@example.com', 'owner2-pass-123')
+    const cookie = await cookieFor('mcp.owner2@example.com', 'owner2-pass-123')
     const { client, token } = await connect(cookie)
     await client.close()
     expect((await probe(token)).statusCode).toBe(200)
@@ -443,7 +446,7 @@ describe('mcp', () => {
       role: 'member',
       mustChangePassword: true,
     })
-    const cookie = await signIn('mcp.forced@example.com', 'forced-pass-123')
+    const cookie = await cookieFor('mcp.forced@example.com', 'forced-pass-123')
     const authorizationUrl = await startAuthorization()
     const authorize = await app.inject({
       url: authorizationUrl.pathname + authorizationUrl.search,

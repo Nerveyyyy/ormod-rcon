@@ -1,18 +1,21 @@
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createAccount, startApp } from '../helpers/integration.js'
+import {
+  createAccount,
+  startApp,
+  TEST_PASSWORD,
+} from '../helpers/integration.js'
 
-const OWNER_PASSWORD = 'owner-test-password'
 const OWNER = 'admin@ormod.local'
 
-describe('owner sign-in', () => {
+describe('POST /api/auth/sign-in/email', () => {
   let app: FastifyInstance
 
   beforeAll(async () => {
     // better-auth rate limits only outside development
     const started = await startApp({ NODE_ENV: 'production' })
     app = started.app
-    await createAccount(app, { email: OWNER, password: OWNER_PASSWORD })
+    await createAccount(app, { email: OWNER, password: TEST_PASSWORD })
   }, 180_000)
 
   afterAll(async () => {
@@ -41,7 +44,7 @@ describe('owner sign-in', () => {
     }
     expect(codes).toContain(429)
 
-    const owner = await attempt('192.0.2.50', OWNER_PASSWORD)
+    const owner = await attempt('192.0.2.50', TEST_PASSWORD)
     expect(owner.statusCode).toBe(200)
   })
 })

@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import type { CreateAuthOptions } from '../src/create-auth.js'
 import { authBaseOptions, createAuth } from '../src/create-auth.js'
 
 describe('auth config', () => {
@@ -7,13 +8,14 @@ describe('auth config', () => {
     expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/)
   })
 
-  const auth = () => {
+  const auth = (extra: Partial<CreateAuthOptions> = {}) => {
     return createAuth({
       db: {} as never,
       redisClient: {} as never,
       secret: 'x'.repeat(32),
       baseURL: 'http://localhost',
       trustedOrigins: [],
+      ...extra,
     })
   }
 
@@ -56,29 +58,16 @@ describe('auth config', () => {
   })
 
   describe('mode', () => {
-    afterEach(() => {
-      vi.unstubAllEnvs()
-      vi.resetModules()
+    it('keeps secure cookies and rate limiting on unless told otherwise', () => {
+      const { options } = auth()
+      expect(options.advanced.useSecureCookies).toBe(true)
+      expect(options.rateLimit.enabled).toBe(true)
     })
 
-    const load = async (nodeEnv: string | undefined) => {
-      vi.stubEnv('NODE_ENV', nodeEnv)
-      vi.resetModules()
-      return (await import('../src/create-auth.js')).authBaseOptions
-    }
-
-    it('keeps secure cookies and rate limiting on outside development', async () => {
-      for (const mode of ['production', 'test', undefined]) {
-        const opts = await load(mode)
-        expect(opts.advanced.useSecureCookies).toBe(true)
-        expect(opts.rateLimit.enabled).toBe(true)
-      }
-    })
-
-    it('turns them off in development', async () => {
-      const opts = await load('development')
-      expect(opts.advanced.useSecureCookies).toBe(false)
-      expect(opts.rateLimit.enabled).toBe(false)
+    it('turns them off with secure false', () => {
+      const { options } = auth({ secure: false })
+      expect(options.advanced.useSecureCookies).toBe(false)
+      expect(options.rateLimit.enabled).toBe(false)
     })
   })
 })

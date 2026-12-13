@@ -5,7 +5,7 @@ const raw = (value: unknown): string => {
   return Buffer.from(JSON.stringify(value)).toString('base64url')
 }
 
-describe('list cursors', () => {
+describe('encodeCursor and decodeCursor', () => {
   const cursor = {
     sort: 'name',
     order: 'asc',

@@ -4,12 +4,11 @@ import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   createAccount,
-  signIn as signInAs,
+  signIn,
   startApp,
+  TEST_PASSWORD,
 } from '../helpers/integration.js'
 
-const OWNER_PASSWORD = 'owner-test-password'
-const PASSWORD = 'member-test-password'
 const UPDATE_FORBIDDEN = 'YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER'
 const ONLY_OWNER = 'YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER'
 const NO_OWNER = 'YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER'
@@ -22,8 +21,8 @@ describe('members through the organization endpoints', () => {
   let ownerMemberId = ''
   let counter = 0
 
-  const signIn = async (email: string, password = PASSWORD) => {
-    const { res, cookie } = await signInAs(app, email, password)
+  const cookieFor = async (email: string, password = TEST_PASSWORD) => {
+    const { res, cookie } = await signIn(app, email, password)
     expect(res.statusCode).toBe(200)
     return cookie
   }
@@ -34,7 +33,7 @@ describe('members through the organization endpoints', () => {
     const userId = await createAccount(app, {
       name: `User ${counter}`,
       email,
-      password: PASSWORD,
+      password: TEST_PASSWORD,
       role,
     })
     const [row] = await app.db
@@ -45,7 +44,7 @@ describe('members through the organization endpoints', () => {
       userId,
       memberId: row?.id ?? '',
       email,
-      cookie: await signIn(email),
+      cookie: await cookieFor(email),
     }
   }
 
@@ -97,9 +96,9 @@ describe('members through the organization endpoints', () => {
 
     await createAccount(app, {
       email: 'admin@ormod.local',
-      password: OWNER_PASSWORD,
+      password: TEST_PASSWORD,
     })
-    ownerCookie = await signIn('admin@ormod.local', OWNER_PASSWORD)
+    ownerCookie = await cookieFor('admin@ormod.local', TEST_PASSWORD)
     const [org] = await app.db
       .select({ id: organization.id })
       .from(organization)
@@ -136,11 +135,11 @@ describe('members through the organization endpoints', () => {
     const email = 'forced@example.com'
     await createAccount(app, {
       email,
-      password: PASSWORD,
+      password: TEST_PASSWORD,
       role: 'member',
       mustChangePassword: true,
     })
-    const res = await activeRole(await signIn(email))
+    const res = await activeRole(await cookieFor(email))
     expect(res.statusCode).toBe(403)
     expect(res.json().code).toBe('PASSWORD_CHANGE_REQUIRED')
   })
@@ -267,7 +266,7 @@ describe('members through the organization endpoints', () => {
       .from(user)
       .where(eq(user.id, target.userId))
     expect(rows).toHaveLength(0)
-    const signedIn = await signInAs(app, target.email, PASSWORD)
+    const signedIn = await signIn(app, target.email, TEST_PASSWORD)
     expect(signedIn.res.statusCode).not.toBe(200)
   })
 

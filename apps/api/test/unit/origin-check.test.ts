@@ -31,7 +31,7 @@ const write = (
   return app.inject({ method, url: '/api/write', headers })
 }
 
-describe('cross-site writes', () => {
+describe('request pipeline', () => {
   it('rejects a cookie write from another origin', async () => {
     for (const method of ['POST', 'DELETE'] as const) {
       const res = await write(

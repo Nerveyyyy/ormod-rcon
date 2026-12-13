@@ -1,6 +1,6 @@
 import Fastify from 'fastify'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import env, { autoConfig } from '../../src/plugins/env.js'
+import env, { autoConfig } from '../../src/plugins/core/env.js'
 
 const REQUIRED = {
   PUBLIC_URL: 'http://localhost:3000',
@@ -35,7 +35,7 @@ const build = async () => {
   return app
 }
 
-describe('env config', () => {
+describe('env', () => {
   beforeEach(() => {
     saved = { ...process.env }
     for (const key of OPTIONAL) delete process.env[key]

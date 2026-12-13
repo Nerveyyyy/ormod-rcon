@@ -36,8 +36,15 @@ export class StubRcon extends Rcon {
     this.emit('disconnect', { code, reconnecting })
   }
 
+  // Rcon emits the generic event and one named after the game event
   gameEvent(event: GameEvent, id = 'event-id'): void {
-    this.emit('event', event, new Date().toISOString(), id)
+    const emit = this.emit.bind(this) as (
+      name: string,
+      ...args: unknown[]
+    ) => boolean
+    const timestamp = new Date().toISOString()
+    emit('event', event, timestamp, id)
+    emit(event.name, event, timestamp, id)
   }
 }
 

@@ -76,7 +76,7 @@ const rawStatus = async (path: string, cookie: string): Promise<number> => {
   })
 }
 
-describe('forced password change', () => {
+describe('request pipeline', () => {
   it('blocks app routes with PASSWORD_CHANGE_REQUIRED', async () => {
     for (const url of ['/api/plain']) {
       const res = await call(url, 'forced')

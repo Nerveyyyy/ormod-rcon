@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { errorHandler } from '../../src/lib/server.js'
 import underPressure, {
   autoConfig,
-} from '../../src/plugins/external/underpressure.js'
+} from '../../src/plugins/external/under-pressure.js'
 import health from '../../src/routes/health/index.js'
 
 const lines: Record<string, unknown>[] = []
@@ -43,7 +43,7 @@ afterEach(async () => {
   await app.close()
 })
 
-describe('under pressure', () => {
+describe('underPressure', () => {
   it('keeps /api/health up and sheds other routes', async () => {
     await build({ maxRssBytes: 1, sampleInterval: 10 })
     await vi.waitFor(() => {

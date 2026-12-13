@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { buildApi } from '../../../helpers/build-api.js'
+import { buildApi } from '../helpers/build-api.js'
 
 let app: FastifyInstance
 
@@ -12,7 +12,7 @@ afterAll(async () => {
   await app.close()
 })
 
-describe('health', () => {
+describe('GET /api/health', () => {
   it('returns ok and uptime without a session', async () => {
     const res = await app.inject('/api/health')
     expect(res.statusCode).toBe(200)

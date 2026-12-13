@@ -1,4 +1,5 @@
 import { randomUUIDv7 } from 'node:crypto'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { chatMessage, eq, organization, server } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import {
@@ -191,9 +192,7 @@ describe('live streams and metrics', () => {
       await vi.waitFor(() => {
         return expect(stream.messages).toHaveLength(1)
       })
-      await new Promise((resolve) => {
-        return setTimeout(resolve, 50)
-      })
+      await sleep(50)
       expect(stream.messages).toEqual([
         { event: 'status', data: { serverId: 'mine', status: ONLINE } },
       ])
@@ -336,9 +335,7 @@ describe('live streams and metrics', () => {
         },
         'chat-2'
       )
-      await new Promise((resolve) => {
-        return setTimeout(resolve, 150)
-      })
+      await sleep(150)
       expect(names(stream.messages)).not.toContain('chat')
       stream.close()
     })

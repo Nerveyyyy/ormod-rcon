@@ -1,5 +1,6 @@
 import type { Server, Socket } from 'node:net'
 import { connect, createServer } from 'node:net'
+import { setTimeout as sleep } from 'node:timers/promises'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Containers } from '../helpers/integration.js'
@@ -9,9 +10,9 @@ import {
   setAppEnv,
   signIn,
   startContainers,
+  TEST_PASSWORD,
 } from '../helpers/integration.js'
 
-const OWNER_PASSWORD = 'owner-test-password'
 const MAX_MS = 7_000
 
 // A proxy in front of postgres that can be closed and reopened on the same
@@ -65,7 +66,7 @@ describe('postgres outage', () => {
       headers: withCookie ? { cookie } : {},
       payload:
         method === 'POST'
-          ? { email: 'admin@ormod.local', password: OWNER_PASSWORD }
+          ? { email: 'admin@ormod.local', password: TEST_PASSWORD }
           : undefined,
     })
     return { res, ms: Date.now() - started }
@@ -94,9 +95,9 @@ describe('postgres outage', () => {
   it('serves requests and reports ready while postgres is up', async () => {
     await createAccount(app, {
       email: 'admin@ormod.local',
-      password: OWNER_PASSWORD,
+      password: TEST_PASSWORD,
     })
-    const signedIn = await signIn(app, 'admin@ormod.local', OWNER_PASSWORD)
+    const signedIn = await signIn(app, 'admin@ormod.local', TEST_PASSWORD)
     expect(signedIn.res.statusCode).toBe(200)
     cookie = signedIn.cookie
 
@@ -113,9 +114,7 @@ describe('postgres outage', () => {
 
   it('fails fast while postgres refuses connections', async () => {
     cut()
-    await new Promise((resolve) => {
-      return setTimeout(resolve, 300)
-    })
+    await sleep(300)
 
     for (const [method, url, withCookie] of [
       ['GET', '/api/docs/json', true],

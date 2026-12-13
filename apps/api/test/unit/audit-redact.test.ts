@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { redact } from '../../src/plugins/app/audit.js'
 
-describe('audit redact', () => {
+describe('redact', () => {
   it('replaces secret fields at any depth', () => {
     expect(
       redact({

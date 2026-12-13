@@ -7,10 +7,9 @@ import {
   enableTotp,
   signIn,
   startApp,
+  TEST_PASSWORD,
   totpCode,
 } from '../helpers/integration.js'
-
-const OWNER_PASSWORD = 'owner-test-password'
 
 describe('first-time setup', () => {
   let app: FastifyInstance
@@ -20,7 +19,7 @@ describe('first-time setup', () => {
     app = started.app
     await createAccount(app, {
       email: 'admin@ormod.local',
-      password: OWNER_PASSWORD,
+      password: TEST_PASSWORD,
       mustChangePassword: true,
     })
   }, 180_000)
@@ -32,7 +31,7 @@ describe('first-time setup', () => {
   let ownerCookie = ''
   const ownerSession = async () => {
     if (!ownerCookie) {
-      ownerCookie = (await signIn(app, 'admin@ormod.local', OWNER_PASSWORD))
+      ownerCookie = (await signIn(app, 'admin@ormod.local', TEST_PASSWORD))
         .cookie
     }
     return ownerCookie
@@ -76,7 +75,7 @@ describe('first-time setup', () => {
     const { res, cookie } = await signIn(
       app,
       'admin@ormod.local',
-      OWNER_PASSWORD
+      TEST_PASSWORD
     )
     expect(res.statusCode).toBe(200)
     expect(cookie).toBeTruthy()
@@ -157,7 +156,7 @@ describe('first-time setup', () => {
       url: '/api/auth/change-password',
       headers: { cookie },
       payload: {
-        currentPassword: OWNER_PASSWORD,
+        currentPassword: TEST_PASSWORD,
         newPassword: 'newpassword123',
       },
     })
@@ -193,12 +192,11 @@ describe('first-time setup', () => {
 
 describe('two-factor sign-in and sign-out', () => {
   let app: FastifyInstance
-  const PASSWORD = 'member-test-password'
   const SECRET = 'totp-secret-for-the-auth-test'
   const BACKUP_CODE = 'abcde-12345'
 
   const twoFactorSignIn = async () => {
-    const { res, cookie } = await signIn(app, 'totp@example.com', PASSWORD)
+    const { res, cookie } = await signIn(app, 'totp@example.com', TEST_PASSWORD)
     expect(res.json().twoFactorRedirect).toBe(true)
     return cookie
   }
@@ -232,11 +230,11 @@ describe('two-factor sign-in and sign-out', () => {
     app = started.app
     await createAccount(app, {
       email: 'owner@ormod.local',
-      password: PASSWORD,
+      password: TEST_PASSWORD,
     })
     const userId = await createAccount(app, {
       email: 'totp@example.com',
-      password: PASSWORD,
+      password: TEST_PASSWORD,
       role: 'member',
     })
     await enableTotp(app, userId, SECRET, [BACKUP_CODE])
@@ -294,7 +292,7 @@ describe('two-factor sign-in and sign-out', () => {
   })
 
   it('ends the session on sign-out', async () => {
-    const { cookie } = await signIn(app, 'owner@ormod.local', PASSWORD)
+    const { cookie } = await signIn(app, 'owner@ormod.local', TEST_PASSWORD)
     const before = await app.inject({
       method: 'GET',
       url: '/api/servers',

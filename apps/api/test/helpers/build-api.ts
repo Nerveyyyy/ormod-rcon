@@ -16,6 +16,7 @@ export interface BuildOptions {
   extra?: (app: FastifyInstance) => void
 }
 
+// Use for unit tests with fakes. Integration tests with real Postgres and Redis use startApp.
 // The real app with no Postgres or Redis. Each test file mocks
 // @ormod/database, @ormod/redis and createAuth in test/setup.ts, and the rate
 // limit store goes through the fake redis.

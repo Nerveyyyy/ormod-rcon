@@ -67,7 +67,7 @@ const completed = async (
   return found[0] as Record<string, unknown>
 }
 
-describe('request log controller', () => {
+describe('RequestLogController', () => {
   it('logs a 2xx at info with method, path, status, duration and ip', async () => {
     const line = await completed('/api/ok?code=secret')
     expect(line).toMatchObject({

@@ -1,4 +1,5 @@
 import { randomUUIDv7 } from 'node:crypto'
+import { setTimeout as sleep } from 'node:timers/promises'
 import {
   and,
   auditLog,
@@ -19,19 +20,11 @@ import {
   it,
   vi,
 } from 'vitest'
-import {
-  createAccount,
-  signIn as signInAs,
-  startApp,
-} from '../helpers/integration.js'
+import { asUser, call, startApp } from '../helpers/integration.js'
 import type { StubRcon } from '../helpers/stub-rcon.js'
 import { stubFactory } from '../helpers/stub-rcon.js'
 
-const PASSWORD = 'bans-test-password'
-
-type Method = 'GET' | 'POST'
-
-describe('panel ban list', () => {
+describe('/api/bans', () => {
   let app: FastifyInstance
   let owner = ''
   let admin = ''
@@ -44,28 +37,6 @@ describe('panel ban list', () => {
   const steam = () => {
     steamCounter += 1
     return `7656119800001${String(steamCounter).padStart(4, '0')}`
-  }
-
-  const asUser = async (role: string) => {
-    const email = `${role}@example.com`
-    await createAccount(app, { email, password: PASSWORD, role })
-    const { res, cookie } = await signInAs(app, email, PASSWORD)
-    expect(res.statusCode).toBe(200)
-    return cookie
-  }
-
-  const go = (
-    cookie: string,
-    method: Method,
-    path: string,
-    payload?: object
-  ) => {
-    return app.inject({
-      method,
-      url: `/api/bans${path}`,
-      headers: { cookie },
-      payload,
-    })
   }
 
   const makeServer = async (
@@ -170,7 +141,7 @@ describe('panel ban list', () => {
   }
 
   const placeBan = async (body: object) => {
-    const res = await go(admin, 'POST', '', body)
+    const res = await call(app, admin, 'POST', '/api/bans', body)
     expect(res.statusCode).toBe(201)
     return res.json() as { id: string; serverIds: string[] }
   }
@@ -181,9 +152,9 @@ describe('panel ban list', () => {
 
   beforeAll(async () => {
     app = (await startApp({}, { createRcon: stubs.createRcon })).app
-    owner = await asUser('owner')
-    admin = await asUser('admin')
-    member = await asUser('member')
+    owner = await asUser(app, 'owner')
+    admin = await asUser(app, 'admin')
+    member = await asUser(app, 'member')
     const [org] = await app.db.select().from(organization)
     organizationId = org!.id
   })
@@ -285,7 +256,7 @@ describe('panel ban list', () => {
         { steamId, reason: 'x', scope: 'all', serverIds: [id] },
       ]
       for (const body of bad) {
-        const res = await go(admin, 'POST', '', body)
+        const res = await call(app, admin, 'POST', '/api/bans', body)
         expect(res.statusCode, JSON.stringify(body)).toBe(400)
       }
       expect(await bansOf(steamId)).toHaveLength(0)
@@ -298,7 +269,7 @@ describe('panel ban list', () => {
         .select()
         .from(server)
         .where(inArray(server.name, ['Theirs']))
-      const res = await go(admin, 'POST', '', {
+      const res = await call(app, admin, 'POST', '/api/bans', {
         steamId,
         reason: 'x',
         scope: 'servers',
@@ -323,7 +294,7 @@ describe('panel ban list', () => {
         serverIds: [first.id],
       })
 
-      const res = await go(admin, 'POST', `/${wide.id}/lift`, {
+      const res = await call(app, admin, 'POST', `/api/bans/${wide.id}/lift`, {
         reason: 'appealed',
       })
       expect(res.statusCode).toBe(200)
@@ -338,7 +309,7 @@ describe('panel ban list', () => {
         { cmd: 'unban', data: { steamId } },
       ])
 
-      await go(admin, 'POST', `/${narrow.id}/lift`)
+      await call(app, admin, 'POST', `/api/bans/${narrow.id}/lift`)
       expect(sentTo(first.stub, 'unban', steamId)).toHaveLength(1)
 
       await vi.waitFor(async () => {
@@ -358,13 +329,24 @@ describe('panel ban list', () => {
         reason: 'x',
         scope: 'all',
       })
-      expect((await go(admin, 'POST', `/${created.id}/lift`)).statusCode).toBe(
-        200
+      expect(
+        (await call(app, admin, 'POST', `/api/bans/${created.id}/lift`))
+          .statusCode
+      ).toBe(200)
+      const again = await call(
+        app,
+        admin,
+        'POST',
+        `/api/bans/${created.id}/lift`
       )
-      const again = await go(admin, 'POST', `/${created.id}/lift`)
       expect(again.statusCode).toBe(409)
       expect(again.json().code).toBe('BAN_ALREADY_LIFTED')
-      const missing = await go(admin, 'POST', `/${randomUUIDv7()}/lift`)
+      const missing = await call(
+        app,
+        admin,
+        'POST',
+        `/api/bans/${randomUUIDv7()}/lift`
+      )
       expect(missing.statusCode).toBe(404)
       expect(missing.json().code).toBe('BAN_NOT_FOUND')
     })
@@ -385,7 +367,7 @@ describe('panel ban list', () => {
         reason: 'old',
         scope: 'all',
       })
-      await go(admin, 'POST', `/${liftedBan.id}/lift`)
+      await call(app, admin, 'POST', `/api/bans/${liftedBan.id}/lift`)
       await placeBan({ steamId: missing, reason: 'new', scope: 'all' })
       await placeBan({ steamId: known, reason: 'known', scope: 'all' })
 
@@ -501,9 +483,7 @@ describe('panel ban list', () => {
         { name: 'player.join', steamId, displayName: 'Alex', ip: '1.2.3.4' },
         randomUUIDv7()
       )
-      await new Promise((resolve) => {
-        return setTimeout(resolve, 150)
-      })
+      await sleep(150)
       expect(sentTo(other.stub, 'ban', steamId)).toHaveLength(0)
     })
 
@@ -512,9 +492,7 @@ describe('panel ban list', () => {
       const { stub } = await makeServer()
       await placeBan({ steamId, reason: 'griefing', scope: 'all' })
       gameBan(stub, steamId, 'griefing')
-      await new Promise((resolve) => {
-        return setTimeout(resolve, 150)
-      })
+      await sleep(150)
       expect(await bansOf(steamId)).toHaveLength(1)
     })
 
@@ -578,9 +556,7 @@ describe('panel ban list', () => {
         { name: 'player.unban', steamId, reason: 'unbanned' },
         randomUUIDv7()
       )
-      await new Promise((resolve) => {
-        return setTimeout(resolve, 150)
-      })
+      await sleep(150)
       expect((await bansOf(steamId))[0]!.liftedAt).toBeNull()
     })
   })
@@ -603,10 +579,10 @@ describe('panel ban list', () => {
       await vi.waitFor(async () => {
         expect(await bansOf(three)).toHaveLength(1)
       })
-      await go(admin, 'POST', `/${panel.id}/lift`)
+      await call(app, admin, 'POST', `/api/bans/${panel.id}/lift`)
 
       const list = async (query: string) => {
-        const res = await go(member, 'GET', query)
+        const res = await call(app, member, 'GET', `/api/bans${query}`)
         expect(res.statusCode).toBe(200)
         return (res.json() as { items: { steamId: string }[] }).items.map(
           (item) => {
@@ -635,7 +611,7 @@ describe('panel ban list', () => {
         scope: 'servers',
         serverIds: [first.id],
       })
-      const res = await go(member, 'GET', `/${created.id}`)
+      const res = await call(app, member, 'GET', `/api/bans/${created.id}`)
       expect(res.statusCode).toBe(200)
       expect(res.json()).toMatchObject({
         id: created.id,
@@ -663,12 +639,17 @@ describe('panel ban list', () => {
           source: 'panel',
         })
         .returning()
-      const get = await go(admin, 'GET', `/${theirs!.id}`)
+      const get = await call(app, admin, 'GET', `/api/bans/${theirs!.id}`)
       expect(get.statusCode).toBe(404)
       expect(get.json().code).toBe('BAN_NOT_FOUND')
-      const lift = await go(admin, 'POST', `/${theirs!.id}/lift`)
+      const lift = await call(
+        app,
+        admin,
+        'POST',
+        `/api/bans/${theirs!.id}/lift`
+      )
       expect(lift.statusCode).toBe(404)
-      const list = await go(admin, 'GET', '')
+      const list = await call(app, admin, 'GET', '/api/bans')
       expect(
         (list.json() as { items: { id: string }[] }).items.map((i) => {
           return i.id
@@ -684,15 +665,22 @@ describe('panel ban list', () => {
       const created = await placeBan({ steamId, reason: 'x', scope: 'all' })
       stub.sent.length = 0
 
-      expect((await go(member, 'GET', '')).statusCode).toBe(200)
-      expect((await go(member, 'GET', `/${created.id}`)).statusCode).toBe(200)
-      const ban403 = await go(member, 'POST', '', {
+      expect((await call(app, member, 'GET', '/api/bans')).statusCode).toBe(200)
+      expect(
+        (await call(app, member, 'GET', `/api/bans/${created.id}`)).statusCode
+      ).toBe(200)
+      const ban403 = await call(app, member, 'POST', '/api/bans', {
         steamId: steam(),
         reason: 'x',
         scope: 'all',
       })
       expect(ban403.statusCode).toBe(403)
-      const lift403 = await go(member, 'POST', `/${created.id}/lift`)
+      const lift403 = await call(
+        app,
+        member,
+        'POST',
+        `/api/bans/${created.id}/lift`
+      )
       expect(lift403.statusCode).toBe(403)
       expect(
         stub.sent.filter((c) => {
