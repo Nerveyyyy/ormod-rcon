@@ -17,6 +17,18 @@ const signOutFails = vi.hoisted(() => {
 const signOutPending = vi.hoisted(() => {
   return { value: false }
 })
+const canInvite = vi.hoisted(() => {
+  return { value: false }
+})
+
+vi.mock('@/features/auth/permissions', () => {
+  return {
+    useCan: (): boolean => {
+      return canInvite.value
+    },
+    canInRoute: vi.fn(),
+  }
+})
 
 interface MutateOptions {
   onSuccess?: () => void
@@ -86,6 +98,21 @@ import { DashboardShell } from '@/components/layout/dashboard-shell'
 import { Route } from '@/routes/_app'
 
 describe('DashboardShell', () => {
+  beforeEach(() => {
+    canInvite.value = false
+  })
+
+  it('shows the Members link only when the role can invite', () => {
+    const { unmount } = render(
+      <DashboardShell onSignOut={vi.fn()}>body</DashboardShell>
+    )
+    expect(screen.queryByRole('link', { name: 'Members' })).toBeNull()
+    unmount()
+    canInvite.value = true
+    render(<DashboardShell onSignOut={vi.fn()}>body</DashboardShell>)
+    expect(screen.getByRole('link', { name: 'Members' })).toBeTruthy()
+  })
+
   it('calls onSignOut when the button is clicked', () => {
     const onSignOut = vi.fn()
     render(<DashboardShell onSignOut={onSignOut}>body</DashboardShell>)

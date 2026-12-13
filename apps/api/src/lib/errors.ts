@@ -110,6 +110,11 @@ export const WatchNotFound = createError(
   'that player is not on the watch list',
   404
 )
+export const InvitationNotFound = createError(
+  'INVITATION_NOT_FOUND',
+  'this invitation was cancelled, used or has expired',
+  404
+)
 
 // every error above, so the web cannot miss a message for one
 export type ErrorCode = InstanceType<

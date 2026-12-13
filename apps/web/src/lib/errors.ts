@@ -38,6 +38,7 @@ const API_MESSAGES = {
   NOTE_NOT_YOURS: m.error_note_not_yours,
   PLAYER_ALREADY_WATCHED: m.error_player_already_watched,
   WATCH_NOT_FOUND: m.error_watch_not_found,
+  INVITATION_NOT_FOUND: m.error_invitation_not_found,
 } satisfies Record<ErrorCode, () => string>
 
 const insecureContext = (): string => {
@@ -47,6 +48,14 @@ const insecureContext = (): string => {
 const CODE_MESSAGES = new Map<string, () => string>([
   ...Object.entries(API_MESSAGES),
   ['EMAIL_IN_USE', m.error_email_in_use],
+  ['USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION', m.error_already_invited],
+  ['USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION', m.error_already_member],
+  [
+    'YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE',
+    m.error_invite_role_not_allowed,
+  ],
+  ['INVITATION_LIMIT_REACHED', m.error_invitation_limit],
+  ['USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL', m.error_user_exists],
   ['YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER', m.error_last_owner],
   ['YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER', m.error_last_owner],
   ['INVALID_ORIGIN', wrongAddress],

@@ -19,7 +19,7 @@ describe('auth config', () => {
     })
   }
 
-  it('leaves only member management and renaming routable', () => {
+  it('leaves member management, invitations and renaming routable', () => {
     const plugin = auth().options.plugins.find((p) => {
       return p.id === 'organization'
     })
@@ -42,13 +42,16 @@ describe('auth config', () => {
         '/organization/update-member-role',
         '/organization/remove-member',
         '/organization/get-active-member-role',
+        '/organization/invite-member',
+        '/organization/cancel-invitation',
+        '/organization/list-invitations',
       ])
     )
   })
 
   it('answers 404 on a disabled path through the handler', async () => {
     const res = await auth().handler(
-      new Request('http://localhost/api/auth/organization/invite-member', {
+      new Request('http://localhost/api/auth/organization/accept-invitation', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: '{}',

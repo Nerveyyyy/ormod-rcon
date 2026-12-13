@@ -3,12 +3,14 @@ import {
   IconMenu2,
   IconServer,
   IconUserCircle,
+  IconUsers,
 } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import type { ComponentType, JSX, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { Brand } from '@/components/layout/brand'
 import { Button } from '@/components/ui/button'
+import { useCan } from '@/features/auth/permissions'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
 
@@ -16,6 +18,7 @@ interface NavItem {
   to: string
   label: () => string
   icon: ComponentType<{ size?: number }>
+  permissions?: Parameters<typeof useCan>[0]
 }
 
 const NAV: NavItem[] = [
@@ -30,11 +33,39 @@ const NAV: NavItem[] = [
     icon: IconServer,
   },
   {
+    to: '/members',
+    label: m.members_title,
+    icon: IconUsers,
+    permissions: { invitation: ['create'] },
+  },
+  {
     to: '/account',
     label: m.common_account,
     icon: IconUserCircle,
   },
 ]
+
+interface NavLinkProps {
+  item: NavItem
+  onClick: () => void
+}
+
+const NavLink = ({ item, onClick }: NavLinkProps): JSX.Element | null => {
+  const allowed = useCan(item.permissions ?? {})
+  if (item.permissions && !allowed) return null
+  const Icon = item.icon
+  return (
+    <Link
+      to={item.to}
+      onClick={onClick}
+      activeOptions={{ exact: item.to === '/' }}
+      className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&.active]:bg-accent [&.active]:text-foreground"
+    >
+      <Icon size={16} />
+      {item.label()}
+    </Link>
+  )
+}
 
 interface Props {
   onSignOut: () => void
@@ -121,19 +152,7 @@ export const DashboardShell = ({
           className="flex flex-1 flex-col gap-1 p-3"
         >
           {NAV.map((item) => {
-            const Icon = item.icon
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                onClick={close}
-                activeOptions={{ exact: item.to === '/' }}
-                className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&.active]:bg-accent [&.active]:text-foreground"
-              >
-                <Icon size={16} />
-                {item.label()}
-              </Link>
-            )
+            return <NavLink key={item.to} item={item} onClick={close} />
           })}
         </nav>
         <div className="space-y-1 border-t border-border p-3">

@@ -32,9 +32,9 @@ export const MCP_SCOPE = 'dashboard'
 
 export const authBaseOptions = {
   appName: 'ormod-rcon',
+  // sign-up needs an invitation, which the before hook checks
   emailAndPassword: {
     enabled: true,
-    disableSignUp: true,
   },
   user: {
     additionalFields: {
@@ -52,10 +52,13 @@ export const authBaseOptions = {
     before: beforeHook,
     after: afterHook,
   },
-  // There is one community and sign-up is closed, so organization lifecycle
-  // and invitation paths stay off, as do the email flows (the app sends no
-  // mail) and social account linking (no providers). The rest are paths
-  // neither the dashboard nor an MCP client calls.
+  // There is one community, so organization lifecycle paths stay off. An
+  // invited sign-up joins in the after hook, so accepting, rejecting and
+  // reading an invitation stay off too: an email changes without
+  // verification, and those paths would let any member claim a link. The
+  // email flows (the app sends no mail) and social account linking (no
+  // providers) stay off as well. The rest are paths neither the dashboard nor
+  // an MCP client calls.
   disabledPaths: [
     '/organization/create',
     '/organization/delete',
@@ -63,12 +66,9 @@ export const authBaseOptions = {
     '/organization/get-organization',
     '/organization/get-full-organization',
     '/organization/list',
-    '/organization/invite-member',
-    '/organization/cancel-invitation',
     '/organization/accept-invitation',
     '/organization/get-invitation',
     '/organization/reject-invitation',
-    '/organization/list-invitations',
     '/organization/get-active-member',
     '/organization/check-slug',
     '/organization/leave',

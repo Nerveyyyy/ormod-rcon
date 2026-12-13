@@ -33,7 +33,9 @@ export const refetchUser = (queryClient: QueryClient): Promise<void> => {
 
 // no session right after a successful sign-in means the browser dropped the
 // cookie
-const refetchSession = async (queryClient: QueryClient): Promise<void> => {
+export const refetchSession = async (
+  queryClient: QueryClient
+): Promise<void> => {
   let session: Awaited<ReturnType<typeof authClient.getSession>>['data']
   try {
     session = await queryClient.fetchQuery({

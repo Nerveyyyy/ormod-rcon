@@ -9,6 +9,72 @@ import { can } from './permissions.js'
 
 type HookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0]
 
+interface Invitation {
+  organizationId: string
+  email: string
+  role: string
+  status: string
+  expiresAt: Date
+}
+
+// only someone holding a pending invitation for this email signs up
+const checkInvitation = async (ctx: HookContext): Promise<void> => {
+  const invitationId = ctx.body?.invitationId
+  if (typeof invitationId !== 'string') {
+    throw APIError.from('BAD_REQUEST', {
+      code: 'EMAIL_PASSWORD_SIGN_UP_DISABLED',
+      message: 'sign-up needs an invitation',
+    })
+  }
+  const invitation = await ctx.context.adapter.findOne<Invitation>({
+    model: 'invitation',
+    where: [{ field: 'id', value: invitationId }],
+  })
+  if (
+    invitation?.status !== 'pending' ||
+    invitation.expiresAt < new Date() ||
+    invitation.email !== String(ctx.body?.email).toLowerCase()
+  ) {
+    throw APIError.from('BAD_REQUEST', {
+      code: 'INVITATION_NOT_FOUND',
+      message: 'invitation not found',
+    })
+  }
+}
+
+// what accept-invitation would do, for the account the invitation just made
+const joinInvitedCommunity = async (ctx: HookContext): Promise<void> => {
+  const session = ctx.context.newSession
+  if (!session) {
+    return
+  }
+  // a cancel that lands mid sign-up leaves the account without a community
+  const invitation = await ctx.context.adapter.incrementOne<Invitation>({
+    model: 'invitation',
+    where: [
+      { field: 'id', value: ctx.body.invitationId },
+      { field: 'status', value: 'pending' },
+    ],
+    increment: {},
+    set: { status: 'accepted' },
+  })
+  if (!invitation) {
+    return
+  }
+  await ctx.context.adapter.create({
+    model: 'member',
+    data: {
+      organizationId: invitation.organizationId,
+      userId: session.user.id,
+      role: invitation.role,
+      createdAt: new Date(),
+    },
+  })
+  await ctx.context.internalAdapter.updateSession(session.session.token, {
+    activeOrganizationId: invitation.organizationId,
+  })
+}
+
 // better-auth shows the member list, emails included, to any member
 const refuseMemberList = async (ctx: HookContext): Promise<void> => {
   const session = await getSessionFromCtx(ctx)
@@ -84,6 +150,8 @@ const clearMustChangePassword = async (ctx: HookContext): Promise<void> => {
 
 export const beforeHook = createAuthMiddleware(async (ctx) => {
   switch (ctx.path) {
+    case '/sign-up/email':
+      return checkInvitation(ctx)
     case '/organization/list-members':
       return refuseMemberList(ctx)
     case '/change-password':
@@ -108,6 +176,8 @@ export const afterHook = createAuthMiddleware(async (ctx) => {
     return
   }
   switch (ctx.path) {
+    case '/sign-up/email':
+      return joinInvitedCommunity(ctx)
     case '/organization/remove-member':
       return deleteUserWithoutMembership(ctx)
     case '/change-password':
