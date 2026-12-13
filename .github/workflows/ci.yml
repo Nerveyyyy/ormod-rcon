@@ -76,6 +76,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build api dependencies
+        run: pnpm turbo run build --filter=@ormod/api^...
+
       - name: Integration tests
         run: pnpm test:integration
 
