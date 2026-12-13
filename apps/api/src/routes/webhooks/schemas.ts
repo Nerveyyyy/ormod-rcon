@@ -8,23 +8,13 @@ import {
 } from '../../lib/schemas.js'
 import { ServerIds } from '../servers/schemas.js'
 
-const isRegex = (value: string): boolean => {
-  try {
-    new RegExp(value, 'i')
-    return true
-  } catch {
-    // an invalid pattern is the answer
-    return false
-  }
-}
-
 const NoOptions = z.object({})
 
 export const KindOptions = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('chat'),
     options: z.object({
-      regex: PgText.min(1).max(200).refine(isRegex, 'not a valid regex'),
+      keywords: z.array(PgText.trim().min(1).max(50)).max(20).default([]),
     }),
   }),
   z.object({

@@ -218,8 +218,24 @@ describe('/api/webhooks', () => {
     })
 
     it.each([
-      ['an invalid regex', { kind: 'chat', options: { regex: '(' } }],
-      ['a missing regex', { kind: 'chat', options: {} }],
+      ['a non-list keywords', { kind: 'chat', options: { keywords: 'x' } }],
+      ['an empty keyword', { kind: 'chat', options: { keywords: [''] } }],
+      ['a blank keyword', { kind: 'chat', options: { keywords: ['  '] } }],
+      [
+        'a keyword over 50 characters',
+        { kind: 'chat', options: { keywords: ['a'.repeat(51)] } },
+      ],
+      [
+        'more than 20 keywords',
+        {
+          kind: 'chat',
+          options: {
+            keywords: Array.from({ length: 21 }, (_, index) => {
+              return `k${index}`
+            }),
+          },
+        },
+      ],
       ['no options', { kind: 'death', options: undefined }],
       ['no flags', { kind: 'flagged_join', options: { flags: [] } }],
       ['an unknown flag', { kind: 'flagged_join', options: { flags: ['x'] } }],
@@ -229,7 +245,7 @@ describe('/api/webhooks', () => {
         { kind: 'anticheat_burst', options: { count: 3 } },
       ],
       ['a NUL in the name', { name: 'a\0b' }],
-      ['a NUL in the regex', { kind: 'chat', options: { regex: 'a\0b' } }],
+      ['a NUL in a keyword', { kind: 'chat', options: { keywords: ['a\0b'] } }],
       [
         'a NUL in a violation',
         { kind: 'anticheat', options: { violations: ['a\0b'] } },
@@ -302,9 +318,9 @@ describe('/api/webhooks', () => {
     })
 
     it('replaces kind and options together and refuses one without the other', async () => {
-      const id = await makeRule('chat', { regex: 'hello' })
+      const id = await makeRule('chat', { keywords: ['hello'] })
       const only = await call(app, owner, 'PATCH', `/api/webhooks/${id}`, {
-        options: { regex: 'x' },
+        options: { keywords: ['x'] },
       })
       expect(only.statusCode).toBe(400)
       const both = await call(app, owner, 'PATCH', `/api/webhooks/${id}`, {
@@ -423,7 +439,7 @@ describe('/api/webhooks', () => {
       const b = await makeServer()
       const rule = await makeRule(
         'chat',
-        { regex: 'grief' },
+        { keywords: ['grief', 'cheat'] },
         { serverIds: [a.id] }
       )
       const chat = (message: string) => {
@@ -444,9 +460,60 @@ describe('/api/webhooks', () => {
       await expectQuiet(rule, 1)
     })
 
+    it('matches any keyword without regard to case and treats symbols literally', async () => {
+      const { stub } = await makeServer()
+      const rule = await makeRule('chat', { keywords: [' Grief ', 'a.b('] })
+      const say = (message: string) => {
+        stub.gameEvent(
+          {
+            name: 'player.chat',
+            steamId: STEAM,
+            displayName: 'Alex',
+            channel: 'global',
+            message,
+          },
+          randomUUIDv7()
+        )
+      }
+
+      say('nothing here')
+      say('axb(')
+      await expectQuiet(rule)
+      say('so much GRIEFING')
+      await expectPosts(rule, 1)
+      say('is a.b( bad')
+      await expectPosts(rule, 2)
+    })
+
+    it('forwards every chat message when the keyword list is empty', async () => {
+      const { stub } = await makeServer()
+      const rule = await makeRule('chat', { keywords: [] })
+      stub.gameEvent(
+        {
+          name: 'player.chat',
+          steamId: STEAM,
+          displayName: 'Alex',
+          channel: 'global',
+          message: 'anything',
+        },
+        randomUUIDv7()
+      )
+      await expectPosts(rule, 1)
+    })
+
+    it('stores trimmed keywords and defaults them to none', async () => {
+      const trimmed = await makeRule('chat', { keywords: ['  grief '] })
+      const bare = await makeRule('chat', {})
+      const get = async (id: string) => {
+        return (await call(app, owner, 'GET', `/api/webhooks/${id}`)).json()
+      }
+      expect((await get(trimmed)).options).toEqual({ keywords: ['grief'] })
+      expect((await get(bare)).options).toEqual({ keywords: [] })
+    })
+
     it('sends one embed, with no mentions and escaped markdown', async () => {
       const { stub, name } = await makeServer()
-      const rule = await makeRule('chat', { regex: '.' })
+      const rule = await makeRule('chat', {})
       stub.gameEvent(
         {
           name: 'player.chat',
@@ -707,7 +774,7 @@ describe('/api/webhooks', () => {
 
     it('retries a delivery that Discord rate limits', async () => {
       const { stub } = await makeServer()
-      const rule = await makeRule('chat', { regex: '.' })
+      const rule = await makeRule('chat', {})
       failNext = 1
       failUrl = await tokenOf(rule)
       stub.gameEvent(

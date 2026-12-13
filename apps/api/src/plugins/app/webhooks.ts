@@ -123,7 +123,14 @@ export default fp<WebhooksPluginOptions>(
     const chat = async (record: RecordOf<'chat'>) => {
       const { data } = record
       const matching = (await rulesOf(record, 'chat')).filter((rule) => {
-        return new RegExp(rule.options.regex, 'i').test(data.message)
+        const { keywords } = rule.options
+        const message = data.message.toLowerCase()
+        return (
+          keywords.length === 0 ||
+          keywords.some((keyword) => {
+            return message.includes(keyword.toLowerCase())
+          })
+        )
       })
       await send(matching, record.serverId, {
         title: 'Chat message',
