@@ -89,6 +89,17 @@ export const InvalidCron = createError(
   'not a valid cron pattern or time zone',
   400
 )
+export const PlayerNotFound = createError(
+  'PLAYER_NOT_FOUND',
+  'no server in this community has seen that player',
+  404
+)
+export const NoteNotFound = createError('NOTE_NOT_FOUND', 'note not found', 404)
+export const NoteNotYours = createError(
+  'NOTE_NOT_YOURS',
+  'only the author can change a note',
+  403
+)
 
 // every error above, so the web cannot miss a message for one
 export type ErrorCode = InstanceType<

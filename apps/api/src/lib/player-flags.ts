@@ -13,18 +13,9 @@ import {
   sql,
   steamProfile,
 } from '@ormod/database'
-import { z } from 'zod'
 import { orgServers } from './assert-server.js'
 import type { PlayerFlag } from './schemas.js'
-import { DAY_MS } from './schemas.js'
-
-const FlagSettings = z.object({
-  newAccountDays: z.int().min(1).max(3650).default(30),
-  alertCount: z.int().min(1).max(1000).default(3),
-  alertWindowDays: z.int().min(1).max(365).default(7),
-})
-
-type FlagSettings = z.output<typeof FlagSettings>
+import { DAY_MS, FlagSettings } from './schemas.js'
 
 export const loadFlagSettings = async (
   db: DbClient,

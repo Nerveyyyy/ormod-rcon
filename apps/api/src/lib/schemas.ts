@@ -25,6 +25,14 @@ export const PlayerFlag = z.enum([
 
 export type PlayerFlag = z.output<typeof PlayerFlag>
 
+export const FlagSettings = z.object({
+  newAccountDays: z.int().min(1).max(3650).default(30),
+  alertCount: z.int().min(1).max(1000).default(3),
+  alertWindowDays: z.int().min(1).max(365).default(7),
+})
+
+export type FlagSettings = z.output<typeof FlagSettings>
+
 export const ConnectionStatus = z.object({
   state: z.enum([
     'disabled',
@@ -60,21 +68,23 @@ interface ListQueryOptions<S extends string, F extends z.ZodRawShape> {
   // only NOT NULL columns, a NULL breaks the keyset comparison
   sort: readonly [S, ...S[]]
   defaultSort: NoInfer<S>
+  defaultOrder?: 'asc' | 'desc'
   filters: F
 }
 
-// q is the free-text search on every list, each resource decides what it
-// matches
+// q is the free-text search, each resource decides what it matches and a list
+// without text to search omits it
 export const listQuery = <const S extends string, F extends z.ZodRawShape>({
   sort,
   defaultSort,
+  defaultOrder = 'asc',
   filters,
 }: ListQueryOptions<S, F>) => {
   return z.object({
     limit: z.coerce.number().int().min(1).max(100).default(50),
     cursor: z.string().max(1024).optional(),
     sort: z.enum(sort).default(defaultSort),
-    order: z.enum(['asc', 'desc']).default('asc'),
+    order: z.enum(['asc', 'desc']).default(defaultOrder),
     q: PgText.trim().max(100).optional(),
     ...filters,
   })

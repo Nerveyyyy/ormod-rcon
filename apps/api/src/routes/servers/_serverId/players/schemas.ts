@@ -7,7 +7,7 @@ import type {
 } from 'ormod-rcon'
 import { z } from 'zod'
 import { NoContent, PgText, SteamId } from '../../../../lib/schemas.js'
-import { PlayerParams } from '../../schemas.js'
+import { PlayerParams, ServerParams } from '../../schemas.js'
 
 export const KickBody = z.object({ reason: PgText.max(200).optional() })
 
@@ -81,6 +81,22 @@ export const PlayerDataSnapshot = snapshot(PlayerDataFields)
 export const CombatLogSnapshot = snapshot(CombatLogFields)
 export const InventorySnapshot = snapshot(InventoryFields)
 export const PartySnapshot = snapshot(PartyFields)
+
+export const OnlinePlayers = z.object({
+  items: z.array(
+    z.object({
+      steamId: z.string(),
+      name: z.string(),
+      ip: z.string().nullable(),
+      joinedAt: z.iso.datetime(),
+    })
+  ),
+})
+
+export const listOnlinePlayersSchema = {
+  params: ServerParams,
+  response: { 200: OnlinePlayers },
+}
 
 export const kickPlayerSchema = {
   params: PlayerParams,

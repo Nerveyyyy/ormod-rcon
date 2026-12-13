@@ -33,6 +33,9 @@ const API_MESSAGES = {
   WEBHOOK_TEST_FAILED: m.error_webhook_test_failed,
   SCHEDULE_NOT_FOUND: m.error_schedule_not_found,
   INVALID_CRON: m.error_invalid_cron,
+  PLAYER_NOT_FOUND: m.error_player_not_found,
+  NOTE_NOT_FOUND: m.error_note_not_found,
+  NOTE_NOT_YOURS: m.error_note_not_yours,
 } satisfies Record<ErrorCode, () => string>
 
 const insecureContext = (): string => {

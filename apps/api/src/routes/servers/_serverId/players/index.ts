@@ -5,6 +5,7 @@ import {
   getPlayerInventorySchema,
   getPlayerPartySchema,
   kickPlayerSchema,
+  listOnlinePlayersSchema,
   messagePlayerSchema,
   teleportPlayerSchema,
 } from './schemas.js'
@@ -14,11 +15,26 @@ import {
   getPlayerInventory,
   getPlayerParty,
   kickPlayer,
+  listOnlinePlayers,
   messagePlayer,
   teleportPlayer,
 } from './service.js'
 
 const players: FastifyPluginAsyncZod = async (fastify) => {
+  fastify.get(
+    '',
+    {
+      config: { permissions: { server: ['read'] } },
+      schema: {
+        operationId: 'listOnlinePlayers',
+        tags: ['players'],
+        summary: 'List the players online now',
+        ...listOnlinePlayersSchema,
+      },
+    },
+    listOnlinePlayers
+  )
+
   fastify.post(
     '/:steamId/kick',
     {

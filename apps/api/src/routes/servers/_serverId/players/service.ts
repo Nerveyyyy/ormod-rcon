@@ -1,16 +1,40 @@
 import type { DbClient } from '@ormod/database'
-import { playerSnapshot } from '@ormod/database'
+import { and, eq, isNull, playerSession, playerSnapshot } from '@ormod/database'
 import type { Redis } from '@ormod/redis'
+import { assertServer } from '../../../../lib/assert-server.js'
 import type { Handler } from '../../../../lib/server.js'
+import { toWire } from '../../../../lib/wire.js'
 import type {
   getPlayerCombatLogSchema,
   getPlayerDataSchema,
   getPlayerInventorySchema,
   getPlayerPartySchema,
   kickPlayerSchema,
+  listOnlinePlayersSchema,
   messagePlayerSchema,
   teleportPlayerSchema,
 } from './schemas.js'
+
+export const listOnlinePlayers: Handler<
+  typeof listOnlinePlayersSchema
+> = async (request) => {
+  const { db } = request.server
+  const { serverId } = request.params
+  await assertServer(db, request.member.organizationId, serverId)
+  const rows = await db
+    .select({
+      steamId: playerSession.steamId,
+      name: playerSession.name,
+      ip: playerSession.ip,
+      joinedAt: playerSession.joinedAt,
+    })
+    .from(playerSession)
+    .where(
+      and(eq(playerSession.serverId, serverId), isNull(playerSession.leftAt))
+    )
+    .orderBy(playerSession.name)
+  return { items: rows.map(toWire) }
+}
 
 export const kickPlayer: Handler<typeof kickPlayerSchema> = async (
   request,

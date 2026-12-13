@@ -80,6 +80,22 @@ const TABLE: Record<string, string[]> = {
   'POST /api/schedules': ['owner', 'admin'],
   'PATCH /api/schedules/:scheduleId': ['owner', 'admin'],
   'DELETE /api/schedules/:scheduleId': ['owner', 'admin'],
+  'GET /api/players': ['owner', 'admin', 'member'],
+  'GET /api/players/:steamId': ['owner', 'admin', 'member'],
+  'GET /api/players/:steamId/notes': ['owner', 'admin', 'member'],
+  'POST /api/players/:steamId/notes': ['owner', 'admin', 'member'],
+  'PATCH /api/players/:steamId/notes/:noteId': ['owner', 'admin', 'member'],
+  'DELETE /api/players/:steamId/notes/:noteId': ['owner', 'admin', 'member'],
+  'GET /api/servers/:serverId/players': ['owner', 'admin', 'member'],
+  'GET /api/servers/:serverId/logs/chat': ['owner', 'admin', 'member'],
+  'GET /api/servers/:serverId/logs/deaths': ['owner', 'admin', 'member'],
+  'GET /api/servers/:serverId/logs/alerts': ['owner', 'admin', 'member'],
+  'GET /api/servers/:serverId/logs/game-audit': ['owner', 'admin', 'member'],
+  'GET /api/servers/:serverId/logs/gaps': ['owner', 'admin', 'member'],
+  'GET /api/servers/:serverId/logs/timeline': ['owner', 'admin', 'member'],
+  'GET /api/audit': ['owner', 'admin', 'member'],
+  'GET /api/community': ['owner', 'admin', 'member'],
+  'PATCH /api/community': ['owner', 'admin'],
 }
 
 const routes = new Map<string, RouteOptions>()

@@ -1,0 +1,271 @@
+import type { DbClient, SQL } from '@ormod/database'
+import {
+  and,
+  anticheatAlert,
+  ban,
+  banServer,
+  chatMessage,
+  desc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  ipInfo,
+  isNotNull,
+  isNull,
+  or,
+  player,
+  playerDeath,
+  playerSession,
+  server,
+  sql,
+  steamProfile,
+} from '@ormod/database'
+import { orgServers } from '../../lib/assert-server.js'
+import { PlayerNotFound } from '../../lib/errors.js'
+import { escapeLike, paginate } from '../../lib/paginate.js'
+import { computeFlags } from '../../lib/player-flags.js'
+import type { Handler } from '../../lib/server.js'
+import { toWire } from '../../lib/wire.js'
+import type { getPlayerSchema, listPlayersSchema } from './schemas.js'
+
+const hasSession = (
+  db: DbClient,
+  organizationId: string,
+  where: SQL | undefined
+) => {
+  return sql<boolean>`exists (${db
+    .select({ one: sql`1` })
+    .from(playerSession)
+    .where(
+      and(
+        eq(playerSession.steamId, player.steamId),
+        inArray(playerSession.serverId, orgServers(db, organizationId)),
+        where
+      )
+    )})`
+}
+
+const playerColumns = (db: DbClient, organizationId: string) => {
+  return {
+    steamId: player.steamId,
+    name: player.name,
+    firstSeenAt: player.firstSeenAt,
+    lastSeenAt: player.lastSeenAt,
+    online: hasSession(db, organizationId, isNull(playerSession.leftAt)),
+  }
+}
+
+export const listPlayers: Handler<typeof listPlayersSchema> = async (
+  request
+) => {
+  const { db } = request.server
+  const { organizationId } = request.member
+  const { q } = request.query
+  const text = q && escapeLike(q)
+
+  const page = await paginate(
+    request.query,
+    {
+      sortColumns: {
+        lastSeenAt: player.lastSeenAt,
+        firstSeenAt: player.firstSeenAt,
+        name: player.name,
+      },
+      idColumn: player.id,
+      where: and(
+        eq(player.organizationId, organizationId),
+        q
+          ? or(
+              ilike(player.name, `%${text}%`),
+              ilike(player.steamId, `${text}%`),
+              hasSession(
+                db,
+                organizationId,
+                or(
+                  ilike(playerSession.name, `%${text}%`),
+                  eq(playerSession.ip, q)
+                )
+              )
+            )
+          : undefined
+      ),
+    },
+    ({ where, orderBy, limit }) => {
+      return db
+        .select({ id: player.id, ...playerColumns(db, organizationId) })
+        .from(player)
+        .where(where)
+        .orderBy(...orderBy)
+        .limit(limit)
+    }
+  )
+
+  const flagged = await computeFlags(
+    db,
+    organizationId,
+    page.items.map(({ steamId }) => {
+      return steamId
+    })
+  )
+  return {
+    items: page.items.map((row) => {
+      return { ...toWire(row), flags: flagged.get(row.steamId) ?? [] }
+    }),
+    nextCursor: page.nextCursor,
+  }
+}
+
+export const getPlayer: Handler<typeof getPlayerSchema> = async (request) => {
+  const { db } = request.server
+  const { organizationId } = request.member
+  const { steamId } = request.params
+  const servers = orgServers(db, organizationId)
+  const playedHere = and(
+    eq(playerSession.steamId, steamId),
+    inArray(playerSession.serverId, servers)
+  )
+  const firstSeenAt = sql<Date>`min(${playerSession.joinedAt})`.mapWith(
+    playerSession.joinedAt
+  )
+  const lastSeenAt = sql<Date>`max(${playerSession.joinedAt})`.mapWith(
+    playerSession.joinedAt
+  )
+
+  const [row] = await db
+    .select({
+      ...playerColumns(db, organizationId),
+      counts: {
+        sessions: db.$count(playerSession, playedHere),
+        kills: db.$count(
+          playerDeath,
+          and(
+            eq(playerDeath.killerSteamId, steamId),
+            inArray(playerDeath.serverId, servers)
+          )
+        ),
+        deaths: db.$count(
+          playerDeath,
+          and(
+            eq(playerDeath.steamId, steamId),
+            inArray(playerDeath.serverId, servers)
+          )
+        ),
+        chatMessages: db.$count(
+          chatMessage,
+          and(
+            eq(chatMessage.steamId, steamId),
+            inArray(chatMessage.serverId, servers)
+          )
+        ),
+        anticheatAlerts: db.$count(
+          anticheatAlert,
+          and(
+            eq(anticheatAlert.steamId, steamId),
+            inArray(anticheatAlert.serverId, servers)
+          )
+        ),
+      },
+    })
+    .from(player)
+    .where(
+      and(
+        eq(player.organizationId, organizationId),
+        eq(player.steamId, steamId)
+      )
+    )
+  if (!row) throw new PlayerNotFound()
+
+  const [flagged, sessions, names, ips, [profile], bans] = await Promise.all([
+    computeFlags(db, organizationId, [steamId]),
+    db
+      .select({
+        id: playerSession.id,
+        serverId: playerSession.serverId,
+        serverName: server.name,
+        name: playerSession.name,
+        ip: playerSession.ip,
+        joinedAt: playerSession.joinedAt,
+        leftAt: playerSession.leftAt,
+        leaveReason: playerSession.leaveReason,
+        inferred: playerSession.inferred,
+      })
+      .from(playerSession)
+      .innerJoin(server, eq(server.id, playerSession.serverId))
+      .where(
+        and(
+          eq(playerSession.steamId, steamId),
+          eq(server.organizationId, organizationId)
+        )
+      )
+      .orderBy(desc(playerSession.joinedAt))
+      .limit(50),
+    db
+      .select({ name: playerSession.name, firstSeenAt, lastSeenAt })
+      .from(playerSession)
+      .where(playedHere)
+      .groupBy(playerSession.name)
+      .orderBy(desc(lastSeenAt)),
+    db
+      .select({
+        ip: sql<string>`${playerSession.ip}`,
+        firstSeenAt,
+        lastSeenAt,
+      })
+      .from(playerSession)
+      .where(and(playedHere, isNotNull(playerSession.ip)))
+      .groupBy(playerSession.ip)
+      .orderBy(desc(lastSeenAt)),
+    db.select().from(steamProfile).where(eq(steamProfile.steamId, steamId)),
+    db
+      .select({
+        id: ban.id,
+        type: ban.type,
+        reason: ban.reason,
+        scope: ban.scope,
+        source: ban.source,
+        // drizzle drops the table from columns here, and ban_server has an id too
+        servers: sql<
+          { serverId: string; status: 'active' | 'lifted' }[]
+        >`coalesce((select json_agg(json_build_object('serverId', ${banServer.serverId}, 'status', case when ${banServer.liftedAt} is null then 'active' else 'lifted' end) order by ${banServer.bannedAt}) from ${banServer} where ${banServer.banId} = "ban"."id"), '[]')`,
+        expiresAt: ban.expiresAt,
+        createdAt: ban.createdAt,
+      })
+      .from(ban)
+      .where(
+        and(
+          eq(ban.organizationId, organizationId),
+          eq(ban.steamId, steamId),
+          isNull(ban.liftedAt),
+          or(isNull(ban.expiresAt), gt(ban.expiresAt, new Date()))
+        )
+      ),
+  ])
+  const infos = await db
+    .select()
+    .from(ipInfo)
+    .where(
+      inArray(
+        ipInfo.ip,
+        ips.map(({ ip }) => {
+          return ip
+        })
+      )
+    )
+
+  return {
+    ...toWire(row),
+    flags: flagged.get(steamId) ?? [],
+    sessions: sessions.map(toWire),
+    names: names.map(toWire),
+    ips: ips.map((entry) => {
+      const info =
+        infos.find(({ ip }) => {
+          return ip === entry.ip
+        }) ?? null
+      return { ...toWire(entry), info }
+    }),
+    steamProfile: profile ? toWire(profile) : null,
+    bans: bans.map(toWire),
+  }
+}

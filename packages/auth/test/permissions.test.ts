@@ -19,6 +19,12 @@ describe('organization roles', () => {
     )
   })
 
+  it('lets the owner and admin change the community settings', () => {
+    expect(can('owner', { community: ['update'] })).toBe(true)
+    expect(can('admin', { community: ['update'] })).toBe(true)
+    expect(can('member', { community: ['update'] })).toBe(false)
+  })
+
   it('gives each role its server actions', () => {
     const actions = [
       'create',
@@ -48,14 +54,12 @@ describe('organization roles', () => {
   it('gives each role its moderation and config access', () => {
     expect(can('admin', { ban: ['lift'], webhook: ['delete'] })).toBe(true)
     expect(can('admin', { schedule: ['create'], player: ['note'] })).toBe(true)
-    expect(can('admin', { orgSettings: ['update'] })).toBe(true)
+    expect(can('admin', { player: ['moderate'] })).toBe(true)
     expect(can('member', { ban: ['read'], schedule: ['read'] })).toBe(true)
-    expect(can('member', { orgSettings: ['read'], player: ['note'] })).toBe(
-      true
-    )
+    expect(can('member', { player: ['note'] })).toBe(true)
     expect(can('member', { ban: ['create'] })).toBe(false)
     expect(can('member', { schedule: ['update'] })).toBe(false)
-    expect(can('member', { orgSettings: ['update'] })).toBe(false)
+    expect(can('member', { player: ['moderate'] })).toBe(false)
     expect(can('member', { webhook: ['read'] })).toBe(false)
     expect(can('owner', { webhook: ['create'], ban: ['create'] })).toBe(true)
   })

@@ -20,8 +20,8 @@ const APP_STATEMENT = {
   ban: ['read', 'create', 'lift'],
   webhook: ['read', 'create', 'update', 'delete'],
   schedule: ['read', 'create', 'update', 'delete'],
-  orgSettings: ['read', 'update'],
-  player: ['read', 'note'],
+  player: ['read', 'note', 'moderate'],
+  community: ['update'],
 } as const
 
 const STATEMENT = { ...defaultStatements, ...APP_STATEMENT }
@@ -43,15 +43,14 @@ export const roles = {
     ban: ['read', 'create', 'lift'],
     webhook: ['read', 'create', 'update', 'delete'],
     schedule: ['read', 'create', 'update', 'delete'],
-    orgSettings: ['read', 'update'],
-    player: ['read', 'note'],
+    player: ['read', 'note', 'moderate'],
+    community: ['update'],
   }),
   member: ac.newRole({
     ...memberAc.statements,
     server: ['read'],
     ban: ['read'],
     schedule: ['read'],
-    orgSettings: ['read'],
     player: ['read', 'note'],
   }),
 } satisfies Record<string, Role>
