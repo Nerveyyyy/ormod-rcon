@@ -21,6 +21,7 @@ export const PlayerFlag = z.enum([
   'game_bans',
   'shared_ip_with_banned',
   'anticheat',
+  'watched',
 ])
 
 export type PlayerFlag = z.output<typeof PlayerFlag>
@@ -29,6 +30,8 @@ export const FlagSettings = z.object({
   newAccountDays: z.int().min(1).max(3650).default(30),
   alertCount: z.int().min(1).max(1000).default(3),
   alertWindowDays: z.int().min(1).max(365).default(7),
+  // how often the panel snapshots a watched player who is online
+  watchIntervalMinutes: z.int().min(1).max(1440).default(15),
 })
 
 export type FlagSettings = z.output<typeof FlagSettings>

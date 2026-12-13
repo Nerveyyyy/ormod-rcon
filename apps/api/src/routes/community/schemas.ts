@@ -9,7 +9,8 @@ export const Community = z.object({
 })
 
 // no defaults here, a field left out of the PATCH stays as stored
-const { newAccountDays, alertCount, alertWindowDays } = FlagSettings.shape
+const { newAccountDays, alertCount, alertWindowDays, watchIntervalMinutes } =
+  FlagSettings.shape
 
 export const getCommunitySchema = {
   response: { 200: Community },
@@ -26,6 +27,7 @@ export const updateCommunitySchema = {
     newAccountDays: newAccountDays.unwrap().optional(),
     alertCount: alertCount.unwrap().optional(),
     alertWindowDays: alertWindowDays.unwrap().optional(),
+    watchIntervalMinutes: watchIntervalMinutes.unwrap().optional(),
   }),
   response: { 200: Community },
 }

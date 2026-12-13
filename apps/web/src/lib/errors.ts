@@ -36,6 +36,8 @@ const API_MESSAGES = {
   PLAYER_NOT_FOUND: m.error_player_not_found,
   NOTE_NOT_FOUND: m.error_note_not_found,
   NOTE_NOT_YOURS: m.error_note_not_yours,
+  PLAYER_ALREADY_WATCHED: m.error_player_already_watched,
+  WATCH_NOT_FOUND: m.error_watch_not_found,
 } satisfies Record<ErrorCode, () => string>
 
 const insecureContext = (): string => {

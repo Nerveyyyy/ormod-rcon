@@ -12,6 +12,7 @@ import {
   playerSession,
   sql,
   steamProfile,
+  watchedPlayer,
 } from '@ormod/database'
 import { orgServers } from './assert-server.js'
 import type { PlayerFlag } from './schemas.js'
@@ -157,6 +158,17 @@ export const computeFlags = async (
   for (const { steamId, total } of alerts) {
     if (total >= alertCount) raise(steamId, 'anticheat')
   }
+
+  const watched = await db
+    .select({ steamId: watchedPlayer.steamId })
+    .from(watchedPlayer)
+    .where(
+      and(
+        eq(watchedPlayer.organizationId, organizationId),
+        inArray(watchedPlayer.steamId, steamIds)
+      )
+    )
+  for (const { steamId } of watched) raise(steamId, 'watched')
 
   return new Map(
     [...flags].map(([steamId, set]) => {

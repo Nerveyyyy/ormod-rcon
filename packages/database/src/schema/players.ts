@@ -119,6 +119,37 @@ export const playerNote = pgTable(
   }
 )
 
+export const watchedPlayer = pgTable(
+  'watched_player',
+  {
+    id: text('id').primaryKey().$defaultFn(randomUUIDv7),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(
+        () => {
+          return organization.id
+        },
+        { onDelete: 'cascade' }
+      ),
+    steamId: text('steam_id').notNull(),
+    reason: text('reason').notNull(),
+    addedByUserId: text('added_by_user_id').references(
+      () => {
+        return user.id
+      },
+      {
+        onDelete: 'set null',
+      }
+    ),
+    // empty means every server of the community
+    serverIds: text('server_ids').array().default([]).notNull(),
+    createdAt: timestamp('created_at', { precision: 3 }).defaultNow().notNull(),
+  },
+  (table) => {
+    return [unique().on(table.organizationId, table.steamId)]
+  }
+)
+
 export const playerSnapshot = pgTable(
   'player_snapshot',
   {
@@ -142,6 +173,8 @@ export const playerSnapshot = pgTable(
         onDelete: 'set null',
       }
     ),
+    // taken by the watch timer, not on request
+    polled: boolean('polled').default(false).notNull(),
     createdAt: timestamp('created_at', { precision: 3 }).defaultNow().notNull(),
   },
   (table) => {

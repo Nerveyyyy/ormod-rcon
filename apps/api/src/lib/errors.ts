@@ -100,6 +100,16 @@ export const NoteNotYours = createError(
   'only the author can change a note',
   403
 )
+export const PlayerAlreadyWatched = createError(
+  'PLAYER_ALREADY_WATCHED',
+  'that player is already on the watch list',
+  409
+)
+export const WatchNotFound = createError(
+  'WATCH_NOT_FOUND',
+  'that player is not on the watch list',
+  404
+)
 
 // every error above, so the web cannot miss a message for one
 export type ErrorCode = InstanceType<

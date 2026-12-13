@@ -880,7 +880,12 @@ describe('players, notes, logs and audit', () => {
   })
 
   describe('community', () => {
-    const FLAGS = { newAccountDays: 30, alertCount: 3, alertWindowDays: 7 }
+    const FLAGS = {
+      newAccountDays: 30,
+      alertCount: 3,
+      alertWindowDays: 7,
+      watchIntervalMinutes: 15,
+    }
 
     it('lets any member read the name, logo and thresholds', async () => {
       const res = await call(app, member, 'GET', '/api/community')

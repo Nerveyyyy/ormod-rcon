@@ -13,6 +13,7 @@ export const organizationSettings = pgTable('organization_settings', {
   newAccountDays: integer('new_account_days').notNull(),
   alertCount: integer('alert_count').notNull(),
   alertWindowDays: integer('alert_window_days').notNull(),
+  watchIntervalMinutes: integer('watch_interval_minutes').default(15).notNull(),
   updatedAt: timestamp('updated_at', { precision: 3 })
     .defaultNow()
     .$onUpdate(() => {

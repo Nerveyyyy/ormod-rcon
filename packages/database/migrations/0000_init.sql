@@ -305,6 +305,7 @@ CREATE TABLE "player_snapshot" (
 	"kind" "snapshot_kind" NOT NULL,
 	"data" jsonb NOT NULL,
 	"requested_by_user_id" text,
+	"polled" boolean DEFAULT false NOT NULL,
 	"created_at" timestamp (3) DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
@@ -450,6 +451,17 @@ CREATE TABLE "game_audit" (
 	CONSTRAINT "game_audit_server_id_event_id_unique" UNIQUE("server_id","event_id")
 );
 --> statement-breakpoint
+CREATE TABLE "watched_player" (
+	"id" text PRIMARY KEY NOT NULL,
+	"organization_id" text NOT NULL,
+	"steam_id" text NOT NULL,
+	"reason" text NOT NULL,
+	"added_by_user_id" text,
+	"server_ids" text[] DEFAULT '{}' NOT NULL,
+	"created_at" timestamp (3) DEFAULT now() NOT NULL,
+	CONSTRAINT "watched_player_organization_id_steam_id_unique" UNIQUE("organization_id","steam_id")
+);
+--> statement-breakpoint
 CREATE TABLE "schedule" (
 	"id" text PRIMARY KEY NOT NULL,
 	"organization_id" text NOT NULL,
@@ -485,6 +497,7 @@ CREATE TABLE "organization_settings" (
 	"new_account_days" integer NOT NULL,
 	"alert_count" integer NOT NULL,
 	"alert_window_days" integer NOT NULL,
+	"watch_interval_minutes" integer DEFAULT 15 NOT NULL,
 	"updated_at" timestamp (3) DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
@@ -529,6 +542,8 @@ ALTER TABLE "player_death" ADD CONSTRAINT "player_death_server_id_server_id_fk" 
 ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "game_audit" ADD CONSTRAINT "game_audit_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "game_audit" ADD CONSTRAINT "game_audit_audit_log_id_audit_log_id_fk" FOREIGN KEY ("audit_log_id") REFERENCES "public"."audit_log"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "watched_player" ADD CONSTRAINT "watched_player_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "watched_player" ADD CONSTRAINT "watched_player_added_by_user_id_user_id_fk" FOREIGN KEY ("added_by_user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "schedule" ADD CONSTRAINT "schedule_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "schedule" ADD CONSTRAINT "schedule_created_by_user_id_user_id_fk" FOREIGN KEY ("created_by_user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "webhook_rule" ADD CONSTRAINT "webhook_rule_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
