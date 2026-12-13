@@ -139,15 +139,14 @@ export const updateWebhook: Handler<typeof updateWebhookSchema> = async (
 }
 
 export const deleteWebhook: Handler<typeof deleteWebhookSchema> = async (
-  request,
-  reply
+  request
 ) => {
   const rows = await request.server.db
     .delete(webhookRule)
     .where(ownRule(request.member.organizationId, request.params.webhookId))
-    .returning({ id: webhookRule.id })
+    .returning()
   if (!rows[0]) throw new WebhookNotFound()
-  return reply.code(204).send()
+  return toWebhook(rows[0])
 }
 
 export const testWebhook: Handler<typeof testWebhookSchema> = async (

@@ -91,7 +91,7 @@ export const useDeleteServer = (id: string) => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => {
-      return api<undefined>(serverPath(id), { method: 'DELETE' })
+      return api<Server>(serverPath(id), { method: 'DELETE' })
     },
     // marks only, an active refetch would 404 on the page being left
     onSuccess: (): Promise<void> => {

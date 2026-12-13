@@ -113,14 +113,15 @@ describe('audit hook and rcon client', () => {
     })
   })
 
-  it('audits a delete with the deleted server id and no label', async () => {
+  it('audits a delete with the deleted server id and name', async () => {
     const { id } = (await create(owner, { name: 'Doomed' })).json()
     const res = await call(app, owner, 'DELETE', `/api/servers/${id}`)
-    expect(res.statusCode).toBe(204)
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toMatchObject({ id, name: 'Doomed' })
     const row = await rowFor('server.delete', id)
     expect(row).toMatchObject({
       serverId: id,
-      targetLabel: null,
+      targetLabel: 'Doomed',
       channel: 'web',
     })
   })

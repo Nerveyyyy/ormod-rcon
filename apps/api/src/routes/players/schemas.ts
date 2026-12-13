@@ -29,6 +29,7 @@ export const Player = z.object({
   firstSeenAt: z.iso.datetime(),
   lastSeenAt: z.iso.datetime(),
   online: z.boolean(),
+  onlineServerIds: z.array(z.string()),
   flags: z.array(PlayerFlag),
 })
 

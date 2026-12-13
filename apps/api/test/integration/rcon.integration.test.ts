@@ -481,7 +481,7 @@ describe('RconManager', () => {
       const stub = stubs.latest(made.host)!
       expect(await exists(`ts:${made.id}:frames`)).toBe(true)
       const res = await api('DELETE', `/api/servers/${made.id}`)
-      expect(res.statusCode).toBe(204)
+      expect(res.statusCode).toBe(200)
       expect(stub.disconnected).toBe(true)
       expect(app.rcon.statuses().has(made.id)).toBe(false)
       expect(await redisHandle.client.keys(`ts:${made.id}:*`)).toEqual([])

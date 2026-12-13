@@ -1,6 +1,7 @@
 import { randomUUIDv7 } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 import {
+  and,
   auditLog,
   ban,
   banServer,
@@ -337,9 +338,19 @@ describe('/api/webhooks', () => {
 
     it('deletes a rule and answers 404 afterwards', async () => {
       const id = await makeRule('restart', {})
-      expect(
-        (await call(app, owner, 'DELETE', `/api/webhooks/${id}`)).statusCode
-      ).toBe(204)
+      const removed = await call(app, owner, 'DELETE', `/api/webhooks/${id}`)
+      expect(removed.statusCode).toBe(200)
+      expect(removed.json().id).toBe(id)
+      expect(removed.json().url).toBeUndefined()
+      await vi.waitFor(async () => {
+        const [row] = await app.db
+          .select()
+          .from(auditLog)
+          .where(
+            and(eq(auditLog.action, 'webhook.delete'), eq(auditLog.target, id))
+          )
+        expect(row?.targetLabel).toBe(removed.json().name)
+      })
       const res = await call(app, owner, 'GET', `/api/webhooks/${id}`)
       expect(res.statusCode).toBe(404)
       expect(res.json().code).toBe('WEBHOOK_NOT_FOUND')

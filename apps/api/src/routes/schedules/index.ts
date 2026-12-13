@@ -86,7 +86,11 @@ const schedules: FastifyPluginAsyncZod = async (fastify) => {
     {
       config: {
         permissions: { schedule: ['delete'] },
-        audit: { action: 'schedule.delete', target: 'scheduleId' },
+        audit: {
+          action: 'schedule.delete',
+          target: 'scheduleId',
+          label: 'name',
+        },
       },
       schema: {
         operationId: 'deleteSchedule',

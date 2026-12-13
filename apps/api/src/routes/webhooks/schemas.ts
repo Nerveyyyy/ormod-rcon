@@ -159,7 +159,7 @@ export const updateWebhookSchema = {
 
 export const deleteWebhookSchema = {
   params: WebhookParams,
-  response: { 204: NoContent },
+  response: { 200: Webhook },
 }
 
 export const testWebhookSchema = {

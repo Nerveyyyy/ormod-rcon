@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { listQuery, NoContent, Page, PgText, SteamId } from '#lib/schemas.js'
+import { listQuery, Page, PgText, SteamId } from '#lib/schemas.js'
 import { AdminBody } from '../servers/_serverId/admins/schemas.js'
 import {
   KickBody,
@@ -176,5 +176,5 @@ export const updateScheduleSchema = {
 
 export const deleteScheduleSchema = {
   params: ScheduleParams,
-  response: { 204: NoContent },
+  response: { 200: Schedule },
 }

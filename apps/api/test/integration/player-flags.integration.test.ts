@@ -16,7 +16,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { computeFlags, loadFlagSettings } from '#lib/player-flags.js'
 import type { PlayerFlag } from '#lib/schemas.js'
 import { DAY_MS } from '#lib/schemas.js'
-import { asUser, call, insertServer, startApp } from '../helpers/integration.js'
+import {
+  asMember,
+  call,
+  insertServer,
+  startApp,
+} from '../helpers/integration.js'
 
 const ago = (days: number) => {
   return new Date(Date.now() - days * DAY_MS)
@@ -399,7 +404,9 @@ describe('player flags', () => {
     }
 
     beforeAll(async () => {
-      cookie = await asUser(app, 'member')
+      cookie = await asMember(app, 'member', [
+        { serverId: null, role: 'viewer' },
+      ])
       const orgs = await app.db.select().from(organization)
       hubOrganizationId = orgs.find(({ id }) => {
         return id !== organizationId && id !== otherOrganizationId

@@ -1,4 +1,6 @@
+export { getTableColumns } from 'drizzle-orm'
 export type { PgColumn } from 'drizzle-orm/pg-core'
+export { alias } from 'drizzle-orm/pg-core'
 export * from 'drizzle-orm/sql'
 export * from './client.js'
 export * from './crypto.js'

@@ -20,6 +20,7 @@ import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loadFlagSettings } from '#lib/player-flags.js'
 import {
+  asMember,
   asUser,
   call,
   createAccount,
@@ -118,7 +119,7 @@ describe('players, notes, logs and audit', () => {
     })
     owner = (await signIn(app, 'owner@example.com', TEST_PASSWORD)).cookie
     admin = await asUser(app, 'admin')
-    member = await asUser(app, 'member')
+    member = await asMember(app, 'member', [{ serverId: null, role: 'viewer' }])
     const [org] = await app.db.select().from(organization)
     organizationId = org!.id
     otherOrganizationId = randomUUIDv7()
@@ -226,10 +227,38 @@ describe('players, notes, logs and audit', () => {
       expect(row(ALEX)).toMatchObject({
         name: 'Alex',
         online: true,
+        onlineServerIds: [serverB],
         flags: ['private_profile'],
       })
-      expect(row(BO)).toMatchObject({ online: false, flags: ['anticheat'] })
+      expect(row(BO)).toMatchObject({
+        online: false,
+        onlineServerIds: [],
+        flags: ['anticheat'],
+      })
       expect(row(CY)).toMatchObject({ online: false, flags: ['vpn'] })
+    })
+
+    it('hides open sessions on servers the caller cannot read', async () => {
+      const onlyA = await asMember(app, 'only-a', [
+        { serverId: serverA, role: 'viewer' },
+      ])
+      const list = await call(app, onlyA, 'GET', '/api/players?limit=100')
+      const alex = list.json().items.find((item: { steamId: string }) => {
+        return item.steamId === ALEX
+      })
+      expect(alex).toMatchObject({ online: false, onlineServerIds: [] })
+      const profile = await call(app, onlyA, 'GET', `/api/players/${ALEX}`)
+      expect(profile.json()).toMatchObject({
+        online: false,
+        onlineServerIds: [],
+      })
+      const filtered = await call(app, onlyA, 'GET', '/api/players?online=true')
+      expect(steamIds(filtered.json())).toEqual([])
+      const owned = await call(app, owner, 'GET', `/api/players/${ALEX}`)
+      expect(owned.json()).toMatchObject({
+        online: true,
+        onlineServerIds: [serverB],
+      })
     })
 
     it('pages through the results', async () => {
@@ -456,7 +485,7 @@ describe('players, notes, logs and audit', () => {
       expect(created.json()).toMatchObject({
         steamId: BO,
         body: 'watch this one',
-        author: { name: 'member@example.com' },
+        author: { name: 'member' },
       })
       await post(admin)
       await post(owner)
@@ -567,7 +596,7 @@ describe('players, notes, logs and audit', () => {
         expect.objectContaining({
           action: 'note.create',
           targetLabel: BO,
-          actorLabel: 'member@example.com',
+          actorLabel: 'member',
         })
       )
     })
@@ -743,6 +772,7 @@ describe('players, notes, logs and audit', () => {
         `/api/servers/${serverA}/logs/deaths?steamId=${ALEX}`
       )
       expect(killer.json().items).toHaveLength(2)
+      expect(victim.json().items[0].name).toBe('Bo')
 
       const all = await call(
         app,
@@ -751,6 +781,7 @@ describe('players, notes, logs and audit', () => {
         `/api/servers/${serverA}/logs/alerts`
       )
       expect(all.json().items).toHaveLength(3)
+      expect(all.json().items[0].name).toBe('Bo')
       const page = await call(
         app,
         member,
@@ -794,6 +825,20 @@ describe('players, notes, logs and audit', () => {
         `/api/servers/${serverA}/logs/game-audit?kind=kick`
       )
       expect(kicks.json().items).toHaveLength(1)
+      const byPlayer = await call(
+        app,
+        member,
+        'GET',
+        `/api/servers/${serverA}/logs/game-audit?steamId=${BO}`
+      )
+      expect(byPlayer.json().items).toHaveLength(2)
+      const none = await call(
+        app,
+        member,
+        'GET',
+        `/api/servers/${serverA}/logs/game-audit?steamId=${ALEX}`
+      )
+      expect(none.json().items).toEqual([])
       expect(
         (
           await call(
@@ -965,19 +1010,21 @@ describe('players, notes, logs and audit', () => {
       expect(await flagsOf(BO)).toEqual(['anticheat'])
     })
 
-    it('keeps the update to owners and admins', async () => {
-      const denied = await call(app, member, 'PATCH', '/api/community', {
-        alertCount: 5,
-      })
-      expect(denied.statusCode).toBe(403)
+    it('keeps the update to the owner', async () => {
+      for (const who of [admin, member]) {
+        const denied = await call(app, who, 'PATCH', '/api/community', {
+          alertCount: 5,
+        })
+        expect(denied.statusCode).toBe(403)
+      }
       expect(
         (await call(app, member, 'GET', '/api/community')).json().alertCount
       ).toBe(3)
 
-      const byAdmin = await call(app, admin, 'PATCH', '/api/community', {
+      const changed = await call(app, owner, 'PATCH', '/api/community', {
         alertCount: 5,
       })
-      expect(byAdmin.statusCode).toBe(200)
+      expect(changed.statusCode).toBe(200)
       expect(await flagsOf(BO)).toEqual([])
 
       const byOwner = await call(app, owner, 'PATCH', '/api/community', {
@@ -988,11 +1035,11 @@ describe('players, notes, logs and audit', () => {
     })
 
     it('changes only the thresholds that were sent', async () => {
-      const first = await call(app, admin, 'PATCH', '/api/community', {
+      const first = await call(app, owner, 'PATCH', '/api/community', {
         newAccountDays: 10,
       })
       expect(first.json()).toMatchObject({ ...FLAGS, newAccountDays: 10 })
-      const second = await call(app, admin, 'PATCH', '/api/community', {
+      const second = await call(app, owner, 'PATCH', '/api/community', {
         alertWindowDays: 14,
       })
       expect(second.json()).toMatchObject({
@@ -1001,7 +1048,7 @@ describe('players, notes, logs and audit', () => {
         alertWindowDays: 14,
         name: 'Ormod',
       })
-      await call(app, admin, 'PATCH', '/api/community', FLAGS)
+      await call(app, owner, 'PATCH', '/api/community', FLAGS)
     })
 
     it('changes the name and logo through better-auth', async () => {
@@ -1062,7 +1109,7 @@ describe('players, notes, logs and audit', () => {
         { logo: 'javascript:alert(1)' },
         { logo: 'not a url' },
       ]) {
-        const res = await call(app, admin, 'PATCH', '/api/community', body)
+        const res = await call(app, owner, 'PATCH', '/api/community', body)
         expect(res.statusCode, JSON.stringify(body)).toBe(400)
       }
     })
@@ -1087,7 +1134,7 @@ describe('players, notes, logs and audit', () => {
     it('audits the update', async () => {
       const audit = await call(
         app,
-        member,
+        owner,
         'GET',
         '/api/audit?action=community.update'
       )

@@ -248,7 +248,7 @@ describe('server access gate', () => {
       await denied(admin, 'DELETE', `/api/servers/${id}`)
       await denied(cookies.manager!, 'DELETE', `/api/servers/${id}`)
       const removed = await call(app, owner, 'DELETE', `/api/servers/${id}`)
-      expect(removed.statusCode).toBe(204)
+      expect(removed.statusCode).toBe(200)
     })
 
     it('lets the owner and admin update a server, not a manager', async () => {

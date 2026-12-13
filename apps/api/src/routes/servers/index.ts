@@ -82,7 +82,11 @@ const servers: FastifyPluginAsyncZod = async (fastify) => {
     {
       config: {
         permissions: { server: ['delete'] },
-        audit: { action: 'server.delete', target: 'serverId' },
+        audit: {
+          action: 'server.delete',
+          target: 'serverId',
+          label: 'name',
+        },
       },
       schema: {
         tags: ['servers'],

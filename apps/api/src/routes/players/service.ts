@@ -1,3 +1,4 @@
+import { serversWhere } from '@ormod/auth'
 import type { DbClient, SQL } from '@ormod/database'
 import {
   and,
@@ -79,21 +80,47 @@ const hasSession = (
     )})`
 }
 
-const playerColumns = (db: DbClient, organizationId: string) => {
-  return {
-    steamId: player.steamId,
-    name: player.name,
-    firstSeenAt: player.firstSeenAt,
-    lastSeenAt: player.lastSeenAt,
-    online: hasSession(db, organizationId, isNull(playerSession.leftAt)),
+const playerColumns = {
+  steamId: player.steamId,
+  name: player.name,
+  firstSeenAt: player.firstSeenAt,
+  lastSeenAt: player.lastSeenAt,
+}
+
+// the open sessions on servers the caller can read, by player
+const onlineServers = async (
+  db: DbClient,
+  organizationId: string,
+  visible: string[] | null,
+  steamIds: string[]
+): Promise<Map<string, string[]>> => {
+  const rows = await db
+    .select({
+      steamId: playerSession.steamId,
+      serverId: playerSession.serverId,
+    })
+    .from(playerSession)
+    .where(
+      and(
+        inArray(playerSession.steamId, steamIds),
+        isNull(playerSession.leftAt),
+        inArray(playerSession.serverId, orgServers(db, organizationId)),
+        visible ? inArray(playerSession.serverId, visible) : undefined
+      )
+    )
+  const byPlayer = new Map<string, string[]>()
+  for (const { steamId, serverId } of rows) {
+    byPlayer.set(steamId, [...(byPlayer.get(steamId) ?? []), serverId])
   }
+  return byPlayer
 }
 
 export const listPlayers: Handler<typeof listPlayersSchema> = async (
   request
 ) => {
   const { db } = request.server
-  const { organizationId } = request.member
+  const { organizationId, grants } = request.member
+  const visible = serversWhere(grants, { server: ['read'] })
   const { q, flag, online, serverId } = request.query
   const text = q && escapeLike(q)
   if (serverId) await assertServer(db, organizationId, serverId)
@@ -111,6 +138,7 @@ export const listPlayers: Handler<typeof listPlayersSchema> = async (
     organizationId,
     and(
       onServer,
+      visible ? inArray(playerSession.serverId, visible) : undefined,
       online === undefined ? undefined : isNull(playerSession.leftAt)
     )
   )
@@ -155,7 +183,7 @@ export const listPlayers: Handler<typeof listPlayersSchema> = async (
     },
     ({ where, orderBy, limit }) => {
       return db
-        .select({ id: player.id, ...playerColumns(db, organizationId) })
+        .select({ id: player.id, ...playerColumns })
         .from(player)
         .where(where)
         .orderBy(...orderBy)
@@ -163,16 +191,22 @@ export const listPlayers: Handler<typeof listPlayersSchema> = async (
     }
   )
 
-  const flagged = await computeFlags(
-    db,
-    organizationId,
-    page.items.map(({ steamId }) => {
-      return steamId
-    })
-  )
+  const steamIds = page.items.map((row) => {
+    return row.steamId
+  })
+  const [flagged, onlineIds] = await Promise.all([
+    computeFlags(db, organizationId, steamIds),
+    onlineServers(db, organizationId, visible, steamIds),
+  ])
   return {
     items: page.items.map((row) => {
-      return { ...toWire(row), flags: flagged.get(row.steamId) ?? [] }
+      const onlineServerIds = onlineIds.get(row.steamId) ?? []
+      return {
+        ...toWire(row),
+        online: onlineServerIds.length > 0,
+        onlineServerIds,
+        flags: flagged.get(row.steamId) ?? [],
+      }
     }),
     nextCursor: page.nextCursor,
   }
@@ -180,7 +214,7 @@ export const listPlayers: Handler<typeof listPlayersSchema> = async (
 
 export const getPlayer: Handler<typeof getPlayerSchema> = async (request) => {
   const { db } = request.server
-  const { organizationId } = request.member
+  const { organizationId, grants } = request.member
   const { steamId } = request.params
   const servers = orgServers(db, organizationId)
   const playedHere = and(
@@ -196,7 +230,7 @@ export const getPlayer: Handler<typeof getPlayerSchema> = async (request) => {
 
   const [row] = await db
     .select({
-      ...playerColumns(db, organizationId),
+      ...playerColumns,
       counts: {
         sessions: db.$count(playerSession, playedHere),
         kills: db.$count(
@@ -238,71 +272,78 @@ export const getPlayer: Handler<typeof getPlayerSchema> = async (request) => {
     )
   if (!row) throw new PlayerNotFound()
 
-  const [flagged, sessions, names, ips, [profile], bans] = await Promise.all([
-    computeFlags(db, organizationId, [steamId]),
-    db
-      .select({
-        id: playerSession.id,
-        serverId: playerSession.serverId,
-        serverName: server.name,
-        name: playerSession.name,
-        ip: playerSession.ip,
-        joinedAt: playerSession.joinedAt,
-        leftAt: playerSession.leftAt,
-        leaveReason: playerSession.leaveReason,
-        inferred: playerSession.inferred,
-      })
-      .from(playerSession)
-      .innerJoin(server, eq(server.id, playerSession.serverId))
-      .where(
-        and(
-          eq(playerSession.steamId, steamId),
-          eq(server.organizationId, organizationId)
-        )
-      )
-      .orderBy(desc(playerSession.joinedAt))
-      .limit(50),
-    db
-      .select({ name: playerSession.name, firstSeenAt, lastSeenAt })
-      .from(playerSession)
-      .where(playedHere)
-      .groupBy(playerSession.name)
-      .orderBy(desc(lastSeenAt)),
-    db
-      .select({
-        ip: sql<string>`${playerSession.ip}`,
-        firstSeenAt,
-        lastSeenAt,
-      })
-      .from(playerSession)
-      .where(and(playedHere, isNotNull(playerSession.ip)))
-      .groupBy(playerSession.ip)
-      .orderBy(desc(lastSeenAt)),
-    db.select().from(steamProfile).where(eq(steamProfile.steamId, steamId)),
-    db
-      .select({
-        id: ban.id,
-        type: ban.type,
-        reason: ban.reason,
-        scope: ban.scope,
-        source: ban.source,
-        // drizzle drops the table from columns here, and ban_server has an id too
-        servers: sql<
-          { serverId: string; status: 'active' | 'lifted' }[]
-        >`coalesce((select json_agg(json_build_object('serverId', ${banServer.serverId}, 'status', case when ${banServer.liftedAt} is null then 'active' else 'lifted' end) order by ${banServer.bannedAt}) from ${banServer} where ${banServer.banId} = "ban"."id"), '[]')`,
-        expiresAt: ban.expiresAt,
-        createdAt: ban.createdAt,
-      })
-      .from(ban)
-      .where(
-        and(
-          eq(ban.organizationId, organizationId),
-          eq(ban.steamId, steamId),
-          isNull(ban.liftedAt),
-          or(isNull(ban.expiresAt), gt(ban.expiresAt, new Date()))
-        )
+  const [flagged, onlineIds, sessions, names, ips, [profile], bans] =
+    await Promise.all([
+      computeFlags(db, organizationId, [steamId]),
+      onlineServers(
+        db,
+        organizationId,
+        serversWhere(grants, { server: ['read'] }),
+        [steamId]
       ),
-  ])
+      db
+        .select({
+          id: playerSession.id,
+          serverId: playerSession.serverId,
+          serverName: server.name,
+          name: playerSession.name,
+          ip: playerSession.ip,
+          joinedAt: playerSession.joinedAt,
+          leftAt: playerSession.leftAt,
+          leaveReason: playerSession.leaveReason,
+          inferred: playerSession.inferred,
+        })
+        .from(playerSession)
+        .innerJoin(server, eq(server.id, playerSession.serverId))
+        .where(
+          and(
+            eq(playerSession.steamId, steamId),
+            eq(server.organizationId, organizationId)
+          )
+        )
+        .orderBy(desc(playerSession.joinedAt))
+        .limit(50),
+      db
+        .select({ name: playerSession.name, firstSeenAt, lastSeenAt })
+        .from(playerSession)
+        .where(playedHere)
+        .groupBy(playerSession.name)
+        .orderBy(desc(lastSeenAt)),
+      db
+        .select({
+          ip: sql<string>`${playerSession.ip}`,
+          firstSeenAt,
+          lastSeenAt,
+        })
+        .from(playerSession)
+        .where(and(playedHere, isNotNull(playerSession.ip)))
+        .groupBy(playerSession.ip)
+        .orderBy(desc(lastSeenAt)),
+      db.select().from(steamProfile).where(eq(steamProfile.steamId, steamId)),
+      db
+        .select({
+          id: ban.id,
+          type: ban.type,
+          reason: ban.reason,
+          scope: ban.scope,
+          source: ban.source,
+          // drizzle drops the table from columns here, and ban_server has an id too
+          servers: sql<
+            { serverId: string; status: 'active' | 'lifted' }[]
+          >`coalesce((select json_agg(json_build_object('serverId', ${banServer.serverId}, 'status', case when ${banServer.liftedAt} is null then 'active' else 'lifted' end) order by ${banServer.bannedAt}) from ${banServer} where ${banServer.banId} = "ban"."id"), '[]')`,
+          expiresAt: ban.expiresAt,
+          createdAt: ban.createdAt,
+        })
+        .from(ban)
+        .where(
+          and(
+            eq(ban.organizationId, organizationId),
+            eq(ban.steamId, steamId),
+            isNull(ban.liftedAt),
+            or(isNull(ban.expiresAt), gt(ban.expiresAt, new Date()))
+          )
+        ),
+    ])
   const infos = await db
     .select()
     .from(ipInfo)
@@ -315,8 +356,11 @@ export const getPlayer: Handler<typeof getPlayerSchema> = async (request) => {
       )
     )
 
+  const onlineServerIds = onlineIds.get(steamId) ?? []
   return {
     ...toWire(row),
+    online: onlineServerIds.length > 0,
+    onlineServerIds,
     flags: flagged.get(steamId) ?? [],
     sessions: sessions.map(toWire),
     names: names.map(toWire),

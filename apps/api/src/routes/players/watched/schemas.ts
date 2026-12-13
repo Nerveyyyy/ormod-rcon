@@ -39,6 +39,11 @@ export const listWatchedPlayersSchema = {
   response: { 200: WatchedPage },
 }
 
+export const getWatchedPlayerSchema = {
+  params: SteamIdParams,
+  response: { 200: WatchedPlayer },
+}
+
 export const watchPlayerSchema = {
   body: WatchBody,
   response: { 201: WatchedPlayer },

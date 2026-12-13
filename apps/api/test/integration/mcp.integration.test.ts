@@ -18,6 +18,7 @@ import {
   bootApp,
   cookieOf,
   createAccount,
+  grant,
   setAppEnv,
   signIn,
   startContainers,
@@ -190,12 +191,13 @@ describe('mcp', () => {
       email: 'admin@ormod.local',
       password: TEST_PASSWORD,
     })
-    await createAccount(app, {
+    const memberId = await createAccount(app, {
       email: 'mcp.member@example.com',
       password: 'member-pass-123',
       role: 'member',
       name: 'Mcp Member',
     })
+    await grant(app, memberId, [{ serverId: null, role: 'viewer' }])
     ownerCookie = await cookieFor('admin@ormod.local', TEST_PASSWORD)
   }, 180_000)
 

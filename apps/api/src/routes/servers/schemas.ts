@@ -2,7 +2,6 @@ import { z } from 'zod'
 import {
   ConnectionStatus,
   listQuery,
-  NoContent,
   Page,
   PgText,
   SteamId,
@@ -96,5 +95,5 @@ export const updateServerSchema = {
 
 export const deleteServerSchema = {
   params: ServerParams,
-  response: { 204: NoContent },
+  response: { 200: Server },
 }

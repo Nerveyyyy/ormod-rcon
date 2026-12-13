@@ -89,6 +89,7 @@ const TABLE: Record<string, string[]> = {
   'GET /api/players': READ,
   'GET /api/players/:steamId': READ,
   'GET /api/players/watched': READ,
+  'GET /api/players/watched/:steamId': READ,
   'POST /api/players/watched': MODERATE,
   'PATCH /api/players/watched/:steamId': MODERATE,
   'DELETE /api/players/watched/:steamId': MODERATE,

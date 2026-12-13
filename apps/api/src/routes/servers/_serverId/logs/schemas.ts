@@ -41,6 +41,7 @@ export const Death = z.object({
   occurredAt: z.iso.datetime(),
   eventId: z.string(),
   steamId: z.string(),
+  name: z.string().nullable(),
   killerSteamId: z.string().nullable(),
   killerName: z.string().nullable(),
   killer: z.string().nullable(),
@@ -59,6 +60,7 @@ export const AnticheatAlert = z.object({
   occurredAt: z.iso.datetime(),
   eventId: z.string(),
   steamId: z.string(),
+  name: z.string().nullable(),
   violation: z.string(),
   x: z.number(),
   y: z.number(),
@@ -89,6 +91,7 @@ export const GameAuditEntry = z.object({
 })
 
 export const ListGameAuditQuery = byTime('occurredAt', {
+  steamId: SteamId.optional(),
   kind: GameAuditEntry.shape.kind.optional(),
 })
 

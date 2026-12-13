@@ -219,8 +219,7 @@ export const updateSchedule: Handler<typeof updateScheduleSchema> = async (
 }
 
 export const deleteSchedule: Handler<typeof deleteScheduleSchema> = async (
-  request,
-  reply
+  request
 ) => {
   const { db, schedules } = request.server
   const { organizationId, role } = request.member
@@ -230,7 +229,8 @@ export const deleteSchedule: Handler<typeof deleteScheduleSchema> = async (
     request.params.scheduleId
   )
   checkJobs(role, current)
+  const deleted = toSchedule(current, await schedules.nextRuns())
   await db.delete(schedule).where(eq(schedule.id, current.id))
   await schedules.remove(current.id)
-  return reply.code(204).send()
+  return deleted
 }

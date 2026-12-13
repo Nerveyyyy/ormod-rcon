@@ -199,12 +199,12 @@ export const updateServer: Handler<typeof updateServerSchema> = async (
 }
 
 export const deleteServer: Handler<typeof deleteServerSchema> = async (
-  request,
-  reply
+  request
 ) => {
   const { db, rcon } = request.server
-  const { organizationId } = request.member
+  const { organizationId, grants } = request.member
   const { serverId } = request.params
+  const current = await findServer(db, rcon, organizationId, serverId, grants)
   const rows = await db.transaction(async (tx) => {
     const deleted = await tx
       .delete(server)
@@ -224,5 +224,5 @@ export const deleteServer: Handler<typeof deleteServerSchema> = async (
   })
   if (!rows[0]) throw new ServerNotFound()
   await rcon.delete(serverId)
-  return reply.code(204).send()
+  return current
 }

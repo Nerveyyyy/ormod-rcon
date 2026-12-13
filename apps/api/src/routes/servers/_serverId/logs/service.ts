@@ -1,3 +1,4 @@
+import type { PgColumn } from '@ormod/database'
 import {
   and,
   anticheatAlert,
@@ -5,8 +6,10 @@ import {
   connectionGap,
   eq,
   gameAudit,
+  getTableColumns,
   ilike,
   or,
+  player,
   playerDeath,
   serverTimeline,
 } from '@ormod/database'
@@ -23,6 +26,14 @@ import type {
   listServerTimelineSchema,
   TimelineKind,
 } from './schemas.js'
+
+// names are not on the events, the player table keeps the last known one
+const nameOf = (organizationId: string, steamId: PgColumn) => {
+  return and(
+    eq(player.organizationId, organizationId),
+    eq(player.steamId, steamId)
+  )
+}
 
 export const listChat: Handler<typeof listChatSchema> = async (request) => {
   const { db } = request.server
@@ -56,7 +67,8 @@ export const listDeaths: Handler<typeof listDeathsSchema> = async (request) => {
   const { db } = request.server
   const { serverId } = request.params
   const { steamId } = request.query
-  await assertServer(db, request.member.organizationId, serverId)
+  const { organizationId } = request.member
+  await assertServer(db, organizationId, serverId)
   const { items, nextCursor } = await paginate(
     request.query,
     {
@@ -75,8 +87,9 @@ export const listDeaths: Handler<typeof listDeathsSchema> = async (request) => {
     },
     ({ where, orderBy, limit }) => {
       return db
-        .select()
+        .select({ ...getTableColumns(playerDeath), name: player.name })
         .from(playerDeath)
+        .leftJoin(player, nameOf(organizationId, playerDeath.steamId))
         .where(where)
         .orderBy(...orderBy)
         .limit(limit)
@@ -91,7 +104,8 @@ export const listAnticheatAlerts: Handler<
   const { db } = request.server
   const { serverId } = request.params
   const { steamId } = request.query
-  await assertServer(db, request.member.organizationId, serverId)
+  const { organizationId } = request.member
+  await assertServer(db, organizationId, serverId)
   const { items, nextCursor } = await paginate(
     request.query,
     {
@@ -104,8 +118,9 @@ export const listAnticheatAlerts: Handler<
     },
     ({ where, orderBy, limit }) => {
       return db
-        .select()
+        .select({ ...getTableColumns(anticheatAlert), name: player.name })
         .from(anticheatAlert)
+        .leftJoin(player, nameOf(organizationId, anticheatAlert.steamId))
         .where(where)
         .orderBy(...orderBy)
         .limit(limit)
@@ -119,7 +134,7 @@ export const listGameAudit: Handler<typeof listGameAuditSchema> = async (
 ) => {
   const { db } = request.server
   const { serverId } = request.params
-  const { kind } = request.query
+  const { kind, steamId } = request.query
   await assertServer(db, request.member.organizationId, serverId)
   const { items, nextCursor } = await paginate(
     request.query,
@@ -128,6 +143,7 @@ export const listGameAudit: Handler<typeof listGameAuditSchema> = async (
       idColumn: gameAudit.id,
       where: and(
         eq(gameAudit.serverId, serverId),
+        steamId ? eq(gameAudit.steamId, steamId) : undefined,
         kind ? eq(gameAudit.kind, kind) : undefined
       ),
     },

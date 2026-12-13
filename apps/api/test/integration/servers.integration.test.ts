@@ -141,8 +141,8 @@ describe('/api/servers', () => {
         'DELETE',
         `/api/servers/${made.id}`
       )
-      expect(removed.statusCode).toBe(204)
-      expect(removed.body).toBe('')
+      expect(removed.statusCode).toBe(200)
+      expect(removed.json()).toMatchObject({ id: made.id, name: 'Renamed' })
       const gone = await call(app, owner, 'GET', `/api/servers/${made.id}`)
       expect(gone.statusCode).toBe(404)
       expect(gone.json().code).toBe('SERVER_NOT_FOUND')
@@ -219,7 +219,7 @@ describe('/api/servers', () => {
         .returning()
 
       const res = await call(app, owner, 'DELETE', `/api/servers/${gone.id}`)
-      expect(res.statusCode).toBe(204)
+      expect(res.statusCode).toBe(200)
 
       const [ruleAfter] = await app.db
         .select()
@@ -306,7 +306,7 @@ describe('/api/servers', () => {
       const made = await add()
       expect(
         (await call(app, owner, 'DELETE', `/api/servers/${made.id}`)).statusCode
-      ).toBe(204)
+      ).toBe(200)
     })
   })
 

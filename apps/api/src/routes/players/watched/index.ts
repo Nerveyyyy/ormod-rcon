@@ -1,11 +1,13 @@
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod'
 import {
+  getWatchedPlayerSchema,
   listWatchedPlayersSchema,
   unwatchPlayerSchema,
   updateWatchedPlayerSchema,
   watchPlayerSchema,
 } from './schemas.js'
 import {
+  getWatchedPlayer,
   listWatchedPlayers,
   unwatchPlayer,
   updateWatchedPlayer,
@@ -25,6 +27,20 @@ const watched: FastifyPluginAsyncZod = async (fastify) => {
       },
     },
     listWatchedPlayers
+  )
+
+  fastify.get(
+    '/:steamId',
+    {
+      config: { permissions: { player: ['read'] } },
+      schema: {
+        operationId: 'getWatchedPlayer',
+        tags: ['players'],
+        summary: 'Get a watched player',
+        ...getWatchedPlayerSchema,
+      },
+    },
+    getWatchedPlayer
   )
 
   fastify.post(

@@ -1,16 +1,20 @@
 import { canOnServer, serversWhere } from '@ormod/auth'
 import type { DbClient, SQL } from '@ormod/database'
 import {
+  alias,
   and,
   ban,
   banServer,
   eq,
+  getTableColumns,
   ilike,
   inArray,
   isNotNull,
   isNull,
+  player,
   server,
   sql,
+  user,
 } from '@ormod/database'
 import type { FastifyBaseLogger } from 'fastify'
 import type { Rcon } from 'ormod-rcon'
@@ -35,7 +39,11 @@ import type {
   listBansSchema,
 } from './schemas.js'
 
-type BanRow = typeof ban.$inferSelect
+type BanRow = typeof ban.$inferSelect & {
+  name: string | null
+  bannedByName: string | null
+  liftedByName: string | null
+}
 type BanServerRow = typeof banServer.$inferSelect
 
 const withServers = async (db: DbClient, rows: BanRow[]): Promise<Ban[]> => {
@@ -59,6 +67,7 @@ const withServers = async (db: DbClient, rows: BanRow[]): Promise<Ban[]> => {
       id: row.id,
       type: row.type,
       steamId: row.steamId,
+      name: row.name,
       reason: row.reason,
       scope: row.scope,
       source: row.source,
@@ -81,12 +90,37 @@ const withServers = async (db: DbClient, rows: BanRow[]): Promise<Ban[]> => {
           }
         }),
       createdByUserId: row.createdByUserId,
+      bannedByName: row.bannedByName,
       liftedAt: row.liftedAt?.toISOString() ?? null,
       liftedByUserId: row.liftedByUserId,
+      liftedByName: row.liftedByName,
       liftReason: row.liftReason,
       createdAt: row.createdAt.toISOString(),
     }
   })
+}
+
+const bannedBy = alias(user, 'banned_by')
+const liftedBy = alias(user, 'lifted_by')
+
+const selectBans = (db: DbClient) => {
+  return db
+    .select({
+      ...getTableColumns(ban),
+      name: player.name,
+      bannedByName: bannedBy.name,
+      liftedByName: liftedBy.name,
+    })
+    .from(ban)
+    .leftJoin(
+      player,
+      and(
+        eq(player.organizationId, ban.organizationId),
+        eq(player.steamId, ban.steamId)
+      )
+    )
+    .leftJoin(bannedBy, eq(bannedBy.id, ban.createdByUserId))
+    .leftJoin(liftedBy, eq(liftedBy.id, ban.liftedByUserId))
 }
 
 const onServers = (db: DbClient, serverIds: string[]) => {
@@ -100,7 +134,7 @@ const onServers = (db: DbClient, serverIds: string[]) => {
 }
 
 const loadBan = async (db: DbClient, banId: string): Promise<Ban> => {
-  const [row] = await db.select().from(ban).where(eq(ban.id, banId))
+  const [row] = await selectBans(db).where(eq(ban.id, banId))
   const [loaded] = await withServers(db, [row!])
   return loaded!
 }
@@ -167,9 +201,7 @@ export const listBans: Handler<typeof listBansSchema> = async (request) => {
       where: and(...filters),
     },
     ({ where, orderBy, limit }) => {
-      return db
-        .select()
-        .from(ban)
+      return selectBans(db)
         .where(where)
         .orderBy(...orderBy)
         .limit(limit)
@@ -181,16 +213,13 @@ export const listBans: Handler<typeof listBansSchema> = async (request) => {
 export const getBan: Handler<typeof getBanSchema> = async (request) => {
   const { db } = request.server
   const visible = serversWhere(request.member.grants, { ban: ['read'] })
-  const [row] = await db
-    .select()
-    .from(ban)
-    .where(
-      and(
-        eq(ban.id, request.params.banId),
-        eq(ban.organizationId, request.member.organizationId),
-        visible ? onServers(db, visible) : undefined
-      )
+  const [row] = await selectBans(db).where(
+    and(
+      eq(ban.id, request.params.banId),
+      eq(ban.organizationId, request.member.organizationId),
+      visible ? onServers(db, visible) : undefined
     )
+  )
   if (!row) throw new BanNotFound()
   const [loaded] = await withServers(db, [row])
   return loaded!

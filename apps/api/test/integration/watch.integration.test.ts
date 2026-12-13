@@ -310,6 +310,22 @@ describe('watched players', () => {
       expect(ids).not.toContain(theirs)
     })
 
+    it('gets one entry and answers 404 for an unwatched player', async () => {
+      const id = await seen(steamId())
+      await watch(id)
+      const found = await call(app, member, 'GET', `/api/players/watched/${id}`)
+      expect(found.statusCode).toBe(200)
+      expect(found.json()).toMatchObject({ steamId: id, reason: 'x' })
+      const missing = await call(
+        app,
+        member,
+        'GET',
+        `/api/players/watched/${steamId()}`
+      )
+      expect(missing.statusCode).toBe(404)
+      expect(missing.json().code).toBe('WATCH_NOT_FOUND')
+    })
+
     it('updates the reason and servers and audits it', async () => {
       const id = steamId()
       await watch(id)

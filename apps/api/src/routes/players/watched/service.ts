@@ -13,6 +13,7 @@ import { escapeLike, paginate } from '#lib/paginate.js'
 import type { Handler } from '#lib/server.js'
 import { toWire } from '#lib/wire.js'
 import type {
+  getWatchedPlayerSchema,
   listWatchedPlayersSchema,
   unwatchPlayerSchema,
   updateWatchedPlayerSchema,
@@ -96,6 +97,17 @@ export const listWatchedPlayers: Handler<
     }
   )
   return { items: items.map(toWire), nextCursor }
+}
+
+export const getWatchedPlayer: Handler<typeof getWatchedPlayerSchema> = async (
+  request
+) => {
+  const [row] = await request.server.db
+    .select(columns)
+    .from(watchedPlayer)
+    .where(ownWatch(request.member.organizationId, request.params.steamId))
+  if (!row) throw new WatchNotFound()
+  return toWire(row)
 }
 
 export const watchPlayer: Handler<typeof watchPlayerSchema> = async (

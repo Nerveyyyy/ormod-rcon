@@ -189,6 +189,9 @@ describe('/api/schedules', () => {
     stub.handlers.set('getplayers', () => {
       return { players: [] }
     })
+    stub.handlers.set('getadmins', () => {
+      return { admins: [] }
+    })
     if (online) {
       stub.becomeReady()
       await vi.waitFor(() => {
@@ -303,9 +306,9 @@ describe('/api/schedules', () => {
         everyMs: 3_600_000,
       })
 
-      expect(
-        (await call(app, admin, 'DELETE', `/api/schedules/${id}`)).statusCode
-      ).toBe(204)
+      const removed = await call(app, admin, 'DELETE', `/api/schedules/${id}`)
+      expect(removed.statusCode).toBe(200)
+      expect(removed.json()).toMatchObject({ id, name: 'Renamed' })
       expect(
         (await call(app, admin, 'GET', `/api/schedules/${id}`)).statusCode
       ).toBe(404)
@@ -324,6 +327,9 @@ describe('/api/schedules', () => {
             .from(auditLog)
             .where(and(eq(auditLog.action, action), eq(auditLog.target, id)))
           expect(rows, action).toHaveLength(1)
+          if (action === 'schedule.delete') {
+            expect(rows[0]?.targetLabel).toBe('Renamed')
+          }
         })
       }
     })
@@ -494,7 +500,7 @@ describe('/api/schedules', () => {
       expect(out.statusCode).toBe(403)
       expect(
         (await call(app, owner, 'DELETE', `/api/schedules/${id}`)).statusCode
-      ).toBe(204)
+      ).toBe(200)
     })
 
     it('asks each action for the permission of its route', async () => {

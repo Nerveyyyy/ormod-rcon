@@ -7,6 +7,7 @@ import {
   banServer,
   eq,
   organization,
+  player,
   server,
 } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
@@ -774,6 +775,79 @@ describe('/api/bans', () => {
         [one, three].sort()
       )
       expect(await list('?limit=1')).toHaveLength(1)
+    })
+
+    it('names the player and the members who banned and lifted', async () => {
+      const first = await makeServer()
+      const second = await makeServer()
+      const seen = steam()
+      const unseen = steam()
+      const gameSide = steam()
+      await app.db.insert(player).values({
+        organizationId,
+        steamId: seen,
+        name: 'Alex',
+        firstSeenAt: new Date(),
+        lastSeenAt: new Date(),
+      })
+      const panel = await placeBan({
+        steamId: seen,
+        reason: 'a',
+        scope: 'servers',
+        serverIds: [first.id],
+      })
+      await placeBan({
+        steamId: unseen,
+        reason: 'b',
+        scope: 'servers',
+        serverIds: [first.id],
+      })
+      gameBan(second.stub, gameSide)
+      await settle(app, second.stub)
+      const lifted = await call(
+        app,
+        owner,
+        'POST',
+        `/api/bans/${panel.id}/lift`
+      )
+      expect(lifted.statusCode).toBe(200)
+
+      const list = await call(app, member, 'GET', '/api/bans')
+      const byId = new Map(
+        (
+          list.json() as {
+            items: {
+              steamId: string
+              name: string | null
+              bannedByName: string | null
+              liftedByName: string | null
+            }[]
+          }
+        ).items.map((item) => {
+          return [item.steamId, item]
+        })
+      )
+      expect(byId.get(seen)).toMatchObject({
+        name: 'Alex',
+        bannedByName: 'admin@example.com',
+        liftedByName: 'owner@example.com',
+      })
+      expect(byId.get(unseen)).toMatchObject({
+        name: null,
+        bannedByName: 'admin@example.com',
+        liftedByName: null,
+      })
+      expect(byId.get(gameSide)).toMatchObject({
+        bannedByName: null,
+        liftedByName: null,
+      })
+
+      const one = await call(app, member, 'GET', `/api/bans/${panel.id}`)
+      expect(one.json()).toMatchObject({
+        name: 'Alex',
+        bannedByName: 'admin@example.com',
+        liftedByName: 'owner@example.com',
+      })
     })
 
     it('gets one ban with its servers and keeps communities apart', async () => {

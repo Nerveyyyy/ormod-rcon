@@ -84,7 +84,11 @@ const webhooks: FastifyPluginAsyncZod = async (fastify) => {
     {
       config: {
         permissions: { webhook: ['delete'] },
-        audit: { action: 'webhook.delete', target: 'webhookId' },
+        audit: {
+          action: 'webhook.delete',
+          target: 'webhookId',
+          label: 'name',
+        },
       },
       schema: {
         operationId: 'deleteWebhook',

@@ -155,7 +155,7 @@ export const asUser = async (
 }
 
 // gives the user's membership these server roles
-const grant = async (
+export const grant = async (
   app: FastifyInstance,
   userId: string,
   grants: ServerGrant[]
