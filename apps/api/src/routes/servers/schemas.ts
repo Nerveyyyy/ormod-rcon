@@ -6,7 +6,7 @@ import {
   Page,
   PgText,
   SteamId,
-} from '../../lib/schemas.js'
+} from '#lib/schemas.js'
 
 export const ServerRole = z.enum(['viewer', 'moderator', 'manager'])
 

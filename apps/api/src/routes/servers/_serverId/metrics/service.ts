@@ -1,6 +1,6 @@
-import { assertServer } from '../../../../lib/assert-server.js'
-import type { Handler } from '../../../../lib/server.js'
-import { layout, retentionOf, seriesKey } from '../../../../rcon/timeseries.js'
+import { assertServer } from '#lib/assert-server.js'
+import type { Handler } from '#lib/server.js'
+import { layout, retentionOf, seriesKey } from '#rcon/timeseries.js'
 import type { getServerMetricsSchema, MetricsResponse } from './schemas.js'
 
 const MAX_POINTS = 1_000

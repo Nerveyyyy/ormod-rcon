@@ -1,8 +1,8 @@
 import type { Redis } from '@ormod/redis'
 import type { FastifyInstance } from 'fastify'
 import type { Events, ServerInfo } from 'ormod-rcon'
-import type { METRICS } from '../lib/schemas.js'
-import { DAY_MS, HOUR_MS, INFO_METRICS } from '../lib/schemas.js'
+import type { METRICS } from '#lib/schemas.js'
+import { DAY_MS, HOUR_MS, INFO_METRICS } from '#lib/schemas.js'
 
 export interface Retention {
   rawHours: number

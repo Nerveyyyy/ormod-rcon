@@ -7,6 +7,28 @@
     "node": ">=24.16.0"
   },
   "type": "module",
+  "imports": {
+    "#lib/*.js": {
+      "@ormod/source": "./src/lib/*.ts",
+      "default": "./dist/lib/*.js"
+    },
+    "#rcon/*.js": {
+      "@ormod/source": "./src/rcon/*.ts",
+      "default": "./dist/rcon/*.js"
+    },
+    "#plugins/*.js": {
+      "@ormod/source": "./src/plugins/*.ts",
+      "default": "./dist/plugins/*.js"
+    },
+    "#routes/*.js": {
+      "@ormod/source": "./src/routes/*.ts",
+      "default": "./dist/routes/*.js"
+    },
+    "#app.js": {
+      "@ormod/source": "./src/app.ts",
+      "default": "./dist/app.js"
+    }
+  },
   "exports": {
     "./schemas/*": {
       "types": "./src/routes/*/schemas.ts"

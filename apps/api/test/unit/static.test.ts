@@ -1,7 +1,7 @@
 import Fastify from 'fastify'
 import fp from 'fastify-plugin'
 import { describe, expect, it } from 'vitest'
-import staticPlugin, { withSiteKey } from '../../src/plugins/app/static.js'
+import staticPlugin, { withSiteKey } from '#plugins/app/static.js'
 
 describe('staticPlugin', () => {
   it('marks serveWeb false when no built web dir is present', async () => {

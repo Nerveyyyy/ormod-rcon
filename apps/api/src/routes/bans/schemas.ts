@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { listQuery, Page, PgText, SteamId } from '../../lib/schemas.js'
+import { listQuery, Page, PgText, SteamId } from '#lib/schemas.js'
 import { ServerParams } from '../servers/schemas.js'
 
 const ServerId = ServerParams.shape.serverId

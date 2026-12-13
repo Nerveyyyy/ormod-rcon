@@ -1,8 +1,8 @@
 import { can, serversWhere } from '@ormod/auth'
 import { and, auditLog, eq, inArray, isNotNull } from '@ormod/database'
-import { paginate } from '../../lib/paginate.js'
-import type { Handler } from '../../lib/server.js'
-import { toWire } from '../../lib/wire.js'
+import { paginate } from '#lib/paginate.js'
+import type { Handler } from '#lib/server.js'
+import { toWire } from '#lib/wire.js'
 import type { listAuditLogSchema } from './schemas.js'
 
 export const listAuditLog: Handler<typeof listAuditLogSchema> = async (

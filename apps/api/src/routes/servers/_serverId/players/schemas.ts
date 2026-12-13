@@ -6,8 +6,8 @@ import type {
   Vector3,
 } from 'ormod-rcon'
 import { z } from 'zod'
-import { NoContent, PgText, SteamId } from '../../../../lib/schemas.js'
-import { PlayerParams, ServerParams } from '../../schemas.js'
+import { NoContent, PgText, SteamId } from '#lib/schemas.js'
+import { PlayerParams, ServerParams } from '#routes/servers/schemas.js'
 
 export const KickBody = z.object({ reason: PgText.max(200).optional() })
 

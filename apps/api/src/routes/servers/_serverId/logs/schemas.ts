@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { listQuery, Page, SteamId } from '../../../../lib/schemas.js'
-import { ServerParams } from '../../schemas.js'
+import { listQuery, Page, SteamId } from '#lib/schemas.js'
+import { ServerParams } from '#routes/servers/schemas.js'
 
 // chat is the only log with text to search, the others drop q
 const byTime = <S extends string, F extends z.ZodRawShape>(

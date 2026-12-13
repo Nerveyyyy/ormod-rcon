@@ -22,16 +22,16 @@ import {
   sql,
   steamProfile,
 } from '@ormod/database'
-import { assertServer, orgServers } from '../../lib/assert-server.js'
-import { PlayerNotFound } from '../../lib/errors.js'
-import { escapeLike, paginate } from '../../lib/paginate.js'
+import { assertServer, orgServers } from '#lib/assert-server.js'
+import { PlayerNotFound } from '#lib/errors.js'
+import { escapeLike, paginate } from '#lib/paginate.js'
 import {
   computeFlags,
   flagConditions,
   loadFlagSettings,
-} from '../../lib/player-flags.js'
-import type { Handler } from '../../lib/server.js'
-import { toWire } from '../../lib/wire.js'
+} from '#lib/player-flags.js'
+import type { Handler } from '#lib/server.js'
+import { toWire } from '#lib/wire.js'
 import type { getPlayerSchema, listPlayersSchema } from './schemas.js'
 
 const toSteamProfile = (row: typeof steamProfile.$inferSelect) => {

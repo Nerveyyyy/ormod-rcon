@@ -12,7 +12,7 @@ import {
   it,
   vi,
 } from 'vitest'
-import { writeFrames, writeInfo } from '../../src/rcon/timeseries.js'
+import { writeFrames, writeInfo } from '#rcon/timeseries.js'
 import { createAccount, signIn, startApp } from '../helpers/integration.js'
 import type { StubRcon } from '../helpers/stub-rcon.js'
 import { stubFactory } from '../helpers/stub-rcon.js'

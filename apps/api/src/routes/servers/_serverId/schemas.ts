@@ -1,7 +1,7 @@
 import type { ServerSettings } from 'ormod-rcon'
 import { WEATHERS } from 'ormod-rcon'
 import { z } from 'zod'
-import { NoContent, PgText } from '../../../lib/schemas.js'
+import { NoContent, PgText } from '#lib/schemas.js'
 import { ServerParams } from '../schemas.js'
 
 export const AnnounceBody = z.object({ message: PgText.min(1).max(500) })

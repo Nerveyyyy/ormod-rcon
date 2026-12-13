@@ -1,11 +1,11 @@
 import { randomUUIDv7 } from 'node:crypto'
 import type { DbClient, SQL } from '@ormod/database'
 import { and, eq, ilike, webhookRule } from '@ormod/database'
-import { assertServers } from '../../lib/assert-server.js'
-import { postToDiscord } from '../../lib/discord.js'
-import { WebhookNotFound, WebhookTestFailed } from '../../lib/errors.js'
-import { escapeLike, paginate } from '../../lib/paginate.js'
-import type { Handler } from '../../lib/server.js'
+import { assertServers } from '#lib/assert-server.js'
+import { postToDiscord } from '#lib/discord.js'
+import { WebhookNotFound, WebhookTestFailed } from '#lib/errors.js'
+import { escapeLike, paginate } from '#lib/paginate.js'
+import type { Handler } from '#lib/server.js'
 import type {
   createWebhookSchema,
   deleteWebhookSchema,

@@ -2,11 +2,11 @@ import type { FastifyRequest } from 'fastify'
 import fp from 'fastify-plugin'
 import type { RconOptions } from 'ormod-rcon'
 import { Rcon } from 'ormod-rcon'
-import { createIngest } from '../../rcon/ingest/index.js'
-import type { Live } from '../../rcon/live.js'
-import { createLive } from '../../rcon/live.js'
-import { RconManager } from '../../rcon/manager.js'
-import { INFO_INTERVAL_MS, retentionOf } from '../../rcon/timeseries.js'
+import { createIngest } from '#rcon/ingest/index.js'
+import type { Live } from '#rcon/live.js'
+import { createLive } from '#rcon/live.js'
+import { RconManager } from '#rcon/manager.js'
+import { INFO_INTERVAL_MS, retentionOf } from '#rcon/timeseries.js'
 
 export interface RconPluginOptions {
   createRcon?: (options: RconOptions) => Rcon

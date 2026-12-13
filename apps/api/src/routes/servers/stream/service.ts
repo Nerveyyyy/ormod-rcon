@@ -1,7 +1,7 @@
 import { canOnServer } from '@ormod/auth'
 import { eq, server } from '@ormod/database'
-import type { Handler } from '../../../lib/server.js'
-import type { LiveEvents } from '../../../rcon/live.js'
+import type { Handler } from '#lib/server.js'
+import type { LiveEvents } from '#rcon/live.js'
 import type { InfoEvent, StatusEvent } from './schemas.js'
 
 export const streamStatuses: Handler = async (request, reply) => {

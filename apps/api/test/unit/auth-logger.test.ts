@@ -2,8 +2,8 @@ import { Writable } from 'node:stream'
 import { createAuth } from '@ormod/auth'
 import pino from 'pino'
 import { describe, expect, it, vi } from 'vitest'
-import { serializeError } from '../../src/lib/logger.js'
-import { authLogger } from '../../src/plugins/core/auth.js'
+import { serializeError } from '#lib/logger.js'
+import { authLogger } from '#plugins/core/auth.js'
 
 vi.unmock('@ormod/auth')
 

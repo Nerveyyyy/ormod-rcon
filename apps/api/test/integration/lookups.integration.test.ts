@@ -3,7 +3,7 @@ import type { playerSession } from '@ormod/database'
 import { eq, inArray, ipInfo, steamProfile } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
-import { DAY_MS } from '../../src/lib/schemas.js'
+import { DAY_MS } from '#lib/schemas.js'
 import { bootApp, setAppEnv, startContainers } from '../helpers/integration.js'
 
 interface Call {

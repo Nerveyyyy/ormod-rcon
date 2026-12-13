@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { mcpCaller } from '../../src/lib/mcp-caller.js'
-import { autoConfig as rateLimitConfig } from '../../src/plugins/external/rate-limit.js'
+import { mcpCaller } from '#lib/mcp-caller.js'
+import { autoConfig as rateLimitConfig } from '#plugins/external/rate-limit.js'
 import { buildApi } from '../helpers/build-api.js'
 
 const request = { ip: '10.0.0.1' } as unknown as FastifyRequest

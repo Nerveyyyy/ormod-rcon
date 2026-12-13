@@ -16,7 +16,7 @@ import {
 import type { Redis } from '@ormod/redis'
 import type { FastifyBaseLogger } from 'fastify'
 import type { Rcon } from 'ormod-rcon'
-import { DAY_MS, FlagSettings } from '../lib/schemas.js'
+import { DAY_MS, FlagSettings } from '#lib/schemas.js'
 import type { RconManager } from './manager.js'
 
 const POLLED_RETENTION_MS = 30 * DAY_MS

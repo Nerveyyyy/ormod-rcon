@@ -1,9 +1,6 @@
 import Fastify from 'fastify'
 import { describe, expect, it } from 'vitest'
-import {
-  DEFAULT_TRUSTED_PROXIES,
-  parseTrustedProxies,
-} from '../../src/lib/server.js'
+import { DEFAULT_TRUSTED_PROXIES, parseTrustedProxies } from '#lib/server.js'
 
 describe('parseTrustedProxies', () => {
   it('falls back to loopback only', () => {

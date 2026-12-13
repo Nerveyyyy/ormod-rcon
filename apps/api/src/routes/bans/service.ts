@@ -22,11 +22,11 @@ import {
   PlayerAlreadyBanned,
   ServerNotFound,
   ServerOffline,
-} from '../../lib/errors.js'
-import { escapeLike, paginate } from '../../lib/paginate.js'
-import type { Handler } from '../../lib/server.js'
-import { closeIfDone, lockPlayer } from '../../rcon/bans.js'
-import type { RconManager } from '../../rcon/manager.js'
+} from '#lib/errors.js'
+import { escapeLike, paginate } from '#lib/paginate.js'
+import type { Handler } from '#lib/server.js'
+import { closeIfDone, lockPlayer } from '#rcon/bans.js'
+import type { RconManager } from '#rcon/manager.js'
 import type {
   Ban,
   banPlayerSchema,

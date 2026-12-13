@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { HOUR_MS, METRICS } from '../../../../lib/schemas.js'
-import { ServerParams } from '../../schemas.js'
+import { HOUR_MS, METRICS } from '#lib/schemas.js'
+import { ServerParams } from '#routes/servers/schemas.js'
 
 const Time = z.coerce.number().int()
 

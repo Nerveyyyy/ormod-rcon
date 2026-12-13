@@ -1,6 +1,6 @@
 import swagger from '@fastify/swagger'
 import { jsonSchemaTransform } from '@fastify/type-provider-zod'
-import { version } from '../../lib/version.js'
+import { version } from '#lib/version.js'
 
 export const autoConfig = () => {
   return {

@@ -9,9 +9,9 @@ import {
 } from '@ormod/database'
 import fp from 'fastify-plugin'
 import type { Rcon } from 'ormod-rcon'
-import { recordAudit } from '../../lib/audit.js'
-import { sendKick } from '../../lib/kick.js'
-import type { ScheduleJob } from '../../routes/schedules/schemas.js'
+import { recordAudit } from '#lib/audit.js'
+import { sendKick } from '#lib/kick.js'
+import type { ScheduleJob } from '#routes/schedules/schemas.js'
 
 type Row = typeof schedule.$inferSelect
 

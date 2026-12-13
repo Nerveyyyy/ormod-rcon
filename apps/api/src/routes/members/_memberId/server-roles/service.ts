@@ -1,9 +1,9 @@
 import { hasRole } from '@ormod/auth'
 import type { DbClient } from '@ormod/database'
 import { and, eq, member, serverAccess } from '@ormod/database'
-import { assertServers } from '../../../../lib/assert-server.js'
-import { MemberNotFound, PermissionDenied } from '../../../../lib/errors.js'
-import type { Handler } from '../../../../lib/server.js'
+import { assertServers } from '#lib/assert-server.js'
+import { MemberNotFound, PermissionDenied } from '#lib/errors.js'
+import type { Handler } from '#lib/server.js'
 import type {
   listServerRolesSchema,
   ServerRoleList,

@@ -15,7 +15,7 @@ import {
 import { createRedisClient } from '@ormod/redis'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { LiveRecord } from '../../src/rcon/live.js'
+import type { LiveRecord } from '#rcon/live.js'
 import {
   bootApp,
   setAppEnv,

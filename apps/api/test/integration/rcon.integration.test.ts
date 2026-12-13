@@ -11,7 +11,7 @@ import {
 import { createRedisClient } from '@ormod/redis'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { ConnectionStatus } from '../../src/lib/schemas.js'
+import type { ConnectionStatus } from '#lib/schemas.js'
 import {
   bootApp,
   createAccount,
@@ -489,7 +489,7 @@ describe('RconManager', () => {
   })
 
   it('applies a changed retention to existing series on boot', async () => {
-    const { ensureSeries } = await import('../../src/rcon/timeseries.js')
+    const { ensureSeries } = await import('#rcon/timeseries.js')
     await ensureSeries(redisHandle.client, bootEnabled, {
       rawHours: 2,
       fineHours: 3,

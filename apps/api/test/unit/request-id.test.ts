@@ -1,9 +1,6 @@
 import Fastify from 'fastify'
 import { describe, expect, it } from 'vitest'
-import {
-  parseTrustedProxies,
-  requestIdGenerator,
-} from '../../src/lib/server.js'
+import { parseTrustedProxies, requestIdGenerator } from '#lib/server.js'
 
 describe('requestIdGenerator', () => {
   const idFor = async (

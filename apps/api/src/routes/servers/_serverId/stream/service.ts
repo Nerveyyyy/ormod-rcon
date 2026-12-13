@@ -1,6 +1,6 @@
-import { assertServer } from '../../../../lib/assert-server.js'
-import type { Handler } from '../../../../lib/server.js'
-import type { LiveEvents, LiveRecord } from '../../../../rcon/live.js'
+import { assertServer } from '#lib/assert-server.js'
+import type { Handler } from '#lib/server.js'
+import type { LiveEvents, LiveRecord } from '#rcon/live.js'
 import type { streamServerSchema } from './schemas.js'
 
 export const streamServer: Handler<typeof streamServerSchema> = async (

@@ -1,6 +1,6 @@
 import type { DbClient } from '@ormod/database'
 import { auditLog } from '@ormod/database'
-import type { Live } from '../rcon/live.js'
+import type { Live } from '#rcon/live.js'
 
 const SECRET_FIELDS = new Set([
   'password',

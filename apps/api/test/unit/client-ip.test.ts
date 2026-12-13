@@ -8,9 +8,9 @@ import type {
 import Fastify from 'fastify'
 import { pino } from 'pino'
 import { describe, expect, it } from 'vitest'
-import { RequestLogController } from '../../src/lib/logger.js'
-import { clientIpHook, parseTrustedProxies } from '../../src/lib/server.js'
-import { autoConfig as rateLimitConfig } from '../../src/plugins/external/rate-limit.js'
+import { RequestLogController } from '#lib/logger.js'
+import { clientIpHook, parseTrustedProxies } from '#lib/server.js'
+import { autoConfig as rateLimitConfig } from '#plugins/external/rate-limit.js'
 
 const seen = async (
   remoteAddress: string,

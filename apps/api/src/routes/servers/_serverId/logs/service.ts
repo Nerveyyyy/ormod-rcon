@@ -10,10 +10,10 @@ import {
   playerDeath,
   serverTimeline,
 } from '@ormod/database'
-import { assertServer } from '../../../../lib/assert-server.js'
-import { escapeLike, paginate } from '../../../../lib/paginate.js'
-import type { Handler } from '../../../../lib/server.js'
-import { toWire } from '../../../../lib/wire.js'
+import { assertServer } from '#lib/assert-server.js'
+import { escapeLike, paginate } from '#lib/paginate.js'
+import type { Handler } from '#lib/server.js'
+import { toWire } from '#lib/wire.js'
 import type {
   listAnticheatAlertsSchema,
   listChatSchema,

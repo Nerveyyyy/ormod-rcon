@@ -13,8 +13,8 @@ import {
   OriginNotAllowed,
   PasswordChangeRequired,
   PermissionDenied,
-} from '../../lib/errors.js'
-import { mcpCaller } from '../../lib/mcp-caller.js'
+} from '#lib/errors.js'
+import { mcpCaller } from '#lib/mcp-caller.js'
 
 // Runs after the client ip and request id (app.ts), rate limit,
 // under-pressure and request-context hooks. errorHandler and

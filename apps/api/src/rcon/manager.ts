@@ -11,8 +11,8 @@ import type {
   RconOptions,
   ServerInfo,
 } from 'ormod-rcon'
-import { ServerNotFound, ServerOffline } from '../lib/errors.js'
-import type { ConnectionStatus } from '../lib/schemas.js'
+import { ServerNotFound, ServerOffline } from '#lib/errors.js'
+import type { ConnectionStatus } from '#lib/schemas.js'
 import type { Retention } from './timeseries.js'
 import {
   deleteSeries,

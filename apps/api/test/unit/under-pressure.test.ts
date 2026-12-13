@@ -7,11 +7,9 @@ import type { FastifyBaseLogger, FastifyInstance } from 'fastify'
 import Fastify from 'fastify'
 import { pino } from 'pino'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { errorHandler } from '../../src/lib/server.js'
-import underPressure, {
-  autoConfig,
-} from '../../src/plugins/external/under-pressure.js'
-import health from '../../src/routes/health/index.js'
+import { errorHandler } from '#lib/server.js'
+import underPressure, { autoConfig } from '#plugins/external/under-pressure.js'
+import health from '#routes/health/index.js'
 
 const lines: Record<string, unknown>[] = []
 const stream = new Writable({

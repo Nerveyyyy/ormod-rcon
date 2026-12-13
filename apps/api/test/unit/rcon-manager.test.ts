@@ -1,7 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify'
 import { describe, expect, it, vi } from 'vitest'
-import type { RconHandlers } from '../../src/rcon/manager.js'
-import { noHandlers, RconManager } from '../../src/rcon/manager.js'
+import type { RconHandlers } from '#rcon/manager.js'
+import { noHandlers, RconManager } from '#rcon/manager.js'
 import { stubFactory } from '../helpers/stub-rcon.js'
 
 const FRAMES = { name: 'server.frames', start: 1_000, cpu: 1, frames: [8333] }

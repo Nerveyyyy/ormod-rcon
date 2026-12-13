@@ -7,10 +7,10 @@ import {
 import { MCP_SCOPE, requireMcpAuth } from '@ormod/auth'
 import type { FastifyInstance, HTTPMethods } from 'fastify'
 import fp from 'fastify-plugin'
-import type { McpCaller } from '../../lib/mcp-caller.js'
-import { mcpCaller, mcpResource } from '../../lib/mcp-caller.js'
-import { version } from '../../lib/version.js'
-import { toWebRequest } from '../../lib/web-request.js'
+import type { McpCaller } from '#lib/mcp-caller.js'
+import { mcpCaller, mcpResource } from '#lib/mcp-caller.js'
+import { version } from '#lib/version.js'
+import { toWebRequest } from '#lib/web-request.js'
 
 interface Operation {
   operationId?: string

@@ -2,8 +2,8 @@ import type { Auth, CreateAuthOptions } from '@ormod/auth'
 import { createAuth } from '@ormod/auth'
 import type { FastifyBaseLogger } from 'fastify'
 import fp from 'fastify-plugin'
-import { withoutParams } from '../../lib/logger.js'
-import { mcpResource } from '../../lib/mcp-caller.js'
+import { withoutParams } from '#lib/logger.js'
+import { mcpResource } from '#lib/mcp-caller.js'
 
 type AuthLogger = NonNullable<CreateAuthOptions['logger']>
 

@@ -2,16 +2,16 @@ import type { ServerGrant } from '@ormod/auth'
 import { canOnServer } from '@ormod/auth'
 import type { DbClient, SQL } from '@ormod/database'
 import { and, eq, ilike, or, server, watchedPlayer } from '@ormod/database'
-import { assertPlayer } from '../../../lib/assert-player.js'
-import { assertServers } from '../../../lib/assert-server.js'
+import { assertPlayer } from '#lib/assert-player.js'
+import { assertServers } from '#lib/assert-server.js'
 import {
   PermissionDenied,
   PlayerAlreadyWatched,
   WatchNotFound,
-} from '../../../lib/errors.js'
-import { escapeLike, paginate } from '../../../lib/paginate.js'
-import type { Handler } from '../../../lib/server.js'
-import { toWire } from '../../../lib/wire.js'
+} from '#lib/errors.js'
+import { escapeLike, paginate } from '#lib/paginate.js'
+import type { Handler } from '#lib/server.js'
+import { toWire } from '#lib/wire.js'
 import type {
   listWatchedPlayersSchema,
   unwatchPlayerSchema,

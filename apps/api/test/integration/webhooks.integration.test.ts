@@ -22,7 +22,7 @@ import {
   it,
   vi,
 } from 'vitest'
-import { DAY_MS } from '../../src/lib/schemas.js'
+import { DAY_MS } from '#lib/schemas.js'
 import { asUser, call, settle, startApp } from '../helpers/integration.js'
 import type { StubRcon } from '../helpers/stub-rcon.js'
 import { stubFactory } from '../helpers/stub-rcon.js'

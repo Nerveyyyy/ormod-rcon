@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { redact } from '../../src/lib/audit.js'
+import { redact } from '#lib/audit.js'
 
 describe('redact', () => {
   it('replaces secret fields at any depth', () => {

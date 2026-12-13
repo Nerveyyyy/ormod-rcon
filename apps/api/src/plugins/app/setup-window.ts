@@ -1,6 +1,6 @@
 import fp from 'fastify-plugin'
-import { SetupExpired, SetupRequired } from '../../lib/errors.js'
-import { organizationExists } from '../../lib/organization.js'
+import { SetupExpired, SetupRequired } from '#lib/errors.js'
+import { organizationExists } from '#lib/organization.js'
 
 const SETUP_WINDOW_MS = 1_800_000
 

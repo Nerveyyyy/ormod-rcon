@@ -1,6 +1,6 @@
 import rateLimit from '@fastify/rate-limit'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
-import { mcpCaller } from '../../lib/mcp-caller.js'
+import { mcpCaller } from '#lib/mcp-caller.js'
 
 export const autoConfig = (fastify: FastifyInstance) => {
   return {

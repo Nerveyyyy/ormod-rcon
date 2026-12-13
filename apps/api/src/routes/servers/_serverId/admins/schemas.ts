@@ -1,8 +1,8 @@
 import type { AdminList } from 'ormod-rcon'
 import { PERMISSION_LEVELS } from 'ormod-rcon'
 import { z } from 'zod'
-import { NoContent, SteamId } from '../../../../lib/schemas.js'
-import { PlayerParams, ServerParams } from '../../schemas.js'
+import { NoContent, SteamId } from '#lib/schemas.js'
+import { PlayerParams, ServerParams } from '#routes/servers/schemas.js'
 
 const Permission = z.enum(PERMISSION_LEVELS)
 

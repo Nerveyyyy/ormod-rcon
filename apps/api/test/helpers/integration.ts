@@ -17,7 +17,7 @@ import type { FastifyInstance, HTTPMethods } from 'fastify'
 import Fastify from 'fastify'
 import fp from 'fastify-plugin'
 import { expect, inject, vi } from 'vitest'
-import type { ServiceAppOptions } from '../../src/app.js'
+import type { ServiceAppOptions } from '#app.js'
 import { TEMPLATE_DATABASE } from '../global-setup.js'
 import { defaultOrigin } from './default-origin.js'
 import type { StubRcon } from './stub-rcon.js'
@@ -85,9 +85,7 @@ export const setAppEnv = (overrides: Record<string, string> = {}): void => {
 export const bootApp = async (
   options: ServiceAppOptions = {}
 ): Promise<FastifyInstance> => {
-  const { default: serviceApp, serverOptions } = await import(
-    '../../src/app.js'
-  )
+  const { default: serviceApp, serverOptions } = await import('#app.js')
   const app = Fastify(serverOptions())
   app.register(fp(serviceApp), options)
   try {

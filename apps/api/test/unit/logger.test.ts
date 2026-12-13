@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { logUrl, serializeError } from '../../src/lib/logger.js'
+import { logUrl, serializeError } from '#lib/logger.js'
 
 describe('logUrl', () => {
   it('drops the query string and fragment', () => {

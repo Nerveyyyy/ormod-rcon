@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { lookupIps } from '../../src/plugins/app/lookups.js'
+import { lookupIps } from '#plugins/app/lookups.js'
 
 // nothing is cached yet and every write succeeds
 const db = {

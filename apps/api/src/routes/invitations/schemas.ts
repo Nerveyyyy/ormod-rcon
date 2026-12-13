@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { PgText } from '../../lib/schemas.js'
+import { PgText } from '#lib/schemas.js'
 
 export const Invitation = z.object({
   email: z.string(),

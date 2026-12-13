@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { PgText } from '../../../../lib/schemas.js'
-import { ServerRole } from '../../../servers/schemas.js'
+import { PgText } from '#lib/schemas.js'
+import { ServerRole } from '#routes/servers/schemas.js'
 
 export const MemberParams = z.object({
   memberId: PgText,

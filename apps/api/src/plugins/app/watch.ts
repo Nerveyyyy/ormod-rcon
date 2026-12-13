@@ -1,6 +1,6 @@
 import fp from 'fastify-plugin'
-import { HOUR_MS } from '../../lib/schemas.js'
-import { pollWatched, purgePolled } from '../../rcon/watch.js'
+import { HOUR_MS } from '#lib/schemas.js'
+import { pollWatched, purgePolled } from '#rcon/watch.js'
 
 const TICK_MS = 60_000
 

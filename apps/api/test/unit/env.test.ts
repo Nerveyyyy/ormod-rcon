@@ -1,6 +1,6 @@
 import Fastify from 'fastify'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import env, { autoConfig } from '../../src/plugins/core/env.js'
+import env, { autoConfig } from '#plugins/core/env.js'
 
 const REQUIRED = {
   PUBLIC_URL: 'http://localhost:3000',

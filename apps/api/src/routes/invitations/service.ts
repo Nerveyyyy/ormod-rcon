@@ -1,6 +1,6 @@
 import { and, eq, gt, invitation, organization } from '@ormod/database'
-import { InvitationNotFound } from '../../lib/errors.js'
-import type { Handler } from '../../lib/server.js'
+import { InvitationNotFound } from '#lib/errors.js'
+import type { Handler } from '#lib/server.js'
 import type { getInvitationSchema } from './schemas.js'
 
 export const getInvitation: Handler<typeof getInvitationSchema> = async (

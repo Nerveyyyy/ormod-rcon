@@ -12,9 +12,9 @@ import {
 } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { computeFlags } from '../../src/lib/player-flags.js'
-import { DAY_MS } from '../../src/lib/schemas.js'
-import { pollWatched, purgePolled } from '../../src/rcon/watch.js'
+import { computeFlags } from '#lib/player-flags.js'
+import { DAY_MS } from '#lib/schemas.js'
+import { pollWatched, purgePolled } from '#rcon/watch.js'
 import {
   asMember,
   asUser,

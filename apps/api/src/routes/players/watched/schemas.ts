@@ -1,12 +1,6 @@
 import { z } from 'zod'
-import {
-  listQuery,
-  NoContent,
-  Page,
-  PgText,
-  SteamId,
-} from '../../../lib/schemas.js'
-import { ServerIds } from '../../servers/schemas.js'
+import { listQuery, NoContent, Page, PgText, SteamId } from '#lib/schemas.js'
+import { ServerIds } from '#routes/servers/schemas.js'
 import { SteamIdParams } from '../schemas.js'
 
 const WatchFields = {

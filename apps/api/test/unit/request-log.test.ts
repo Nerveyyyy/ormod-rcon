@@ -5,8 +5,8 @@ import type { FastifyBaseLogger, FastifyInstance } from 'fastify'
 import Fastify from 'fastify'
 import { pino } from 'pino'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { RequestLogController } from '../../src/lib/logger.js'
-import { errorHandler } from '../../src/lib/server.js'
+import { RequestLogController } from '#lib/logger.js'
+import { errorHandler } from '#lib/server.js'
 
 const lines: Record<string, unknown>[] = []
 const stream = new Writable({

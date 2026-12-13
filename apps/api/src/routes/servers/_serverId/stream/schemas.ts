@@ -1,4 +1,4 @@
-import { ServerParams } from '../../schemas.js'
+import { ServerParams } from '#routes/servers/schemas.js'
 
 export const streamServerSchema = {
   params: ServerParams,

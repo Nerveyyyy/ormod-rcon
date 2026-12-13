@@ -1,8 +1,8 @@
 import { posix } from 'node:path'
 import { fromNodeHeaders } from '@ormod/auth'
-import { PasswordChangeRequired } from '../../lib/errors.js'
-import type { Handler } from '../../lib/server.js'
-import { toWebRequest } from '../../lib/web-request.js'
+import { PasswordChangeRequired } from '#lib/errors.js'
+import type { Handler } from '#lib/server.js'
+import { toWebRequest } from '#lib/web-request.js'
 
 const PASSWORD_CHANGE_EXEMPT = new Set([
   '/api/auth/get-session',

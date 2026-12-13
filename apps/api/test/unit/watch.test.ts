@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isDue, jitterOf } from '../../src/rcon/watch.js'
+import { isDue, jitterOf } from '#rcon/watch.js'
 
 const MINUTE = 60_000
 const STEAM = '76561198000000123'

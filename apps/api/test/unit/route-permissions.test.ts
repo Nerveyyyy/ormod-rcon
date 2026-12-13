@@ -1,6 +1,6 @@
 import type { FastifyInstance, RouteOptions } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { ACTION_PERMISSIONS } from '../../src/routes/schedules/service.js'
+import { ACTION_PERMISSIONS } from '#routes/schedules/service.js'
 import { buildApi } from '../helpers/build-api.js'
 
 vi.mock('@ormod/auth', async (importOriginal) => {

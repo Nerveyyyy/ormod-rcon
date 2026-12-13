@@ -1,10 +1,10 @@
 import type { DbClient } from '@ormod/database'
 import { and, eq, isNull, playerSession, playerSnapshot } from '@ormod/database'
 import type { Redis } from '@ormod/redis'
-import { assertServer } from '../../../../lib/assert-server.js'
-import { sendKick } from '../../../../lib/kick.js'
-import type { Handler } from '../../../../lib/server.js'
-import { toWire } from '../../../../lib/wire.js'
+import { assertServer } from '#lib/assert-server.js'
+import { sendKick } from '#lib/kick.js'
+import type { Handler } from '#lib/server.js'
+import { toWire } from '#lib/wire.js'
 import type {
   getPlayerCombatLogSchema,
   getPlayerDataSchema,

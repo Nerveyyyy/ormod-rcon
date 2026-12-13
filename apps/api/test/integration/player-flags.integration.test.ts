@@ -13,9 +13,9 @@ import {
 } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { computeFlags, loadFlagSettings } from '../../src/lib/player-flags.js'
-import type { PlayerFlag } from '../../src/lib/schemas.js'
-import { DAY_MS } from '../../src/lib/schemas.js'
+import { computeFlags, loadFlagSettings } from '#lib/player-flags.js'
+import type { PlayerFlag } from '#lib/schemas.js'
+import { DAY_MS } from '#lib/schemas.js'
 import { asUser, call, insertServer, startApp } from '../helpers/integration.js'
 
 const ago = (days: number) => {

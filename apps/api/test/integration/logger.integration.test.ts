@@ -3,7 +3,7 @@ import type { DatabaseHandle } from '@ormod/database'
 import { createDatabase, user } from '@ormod/database'
 import { pino } from 'pino'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { loggerOptions } from '../../src/lib/logger.js'
+import { loggerOptions } from '#lib/logger.js'
 import { createTestDatabase } from '../helpers/integration.js'
 
 describe('error logging against postgres', () => {

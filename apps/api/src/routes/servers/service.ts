@@ -14,12 +14,12 @@ import {
   sql,
   webhookRule,
 } from '@ormod/database'
-import { ownServer } from '../../lib/assert-server.js'
-import { ServerExists, ServerNotFound } from '../../lib/errors.js'
-import { escapeLike, paginate } from '../../lib/paginate.js'
-import type { ConnectionStatus } from '../../lib/schemas.js'
-import type { Handler } from '../../lib/server.js'
-import type { RconManager } from '../../rcon/manager.js'
+import { ownServer } from '#lib/assert-server.js'
+import { ServerExists, ServerNotFound } from '#lib/errors.js'
+import { escapeLike, paginate } from '#lib/paginate.js'
+import type { ConnectionStatus } from '#lib/schemas.js'
+import type { Handler } from '#lib/server.js'
+import type { RconManager } from '#rcon/manager.js'
 import type {
   createServerSchema,
   deleteServerSchema,

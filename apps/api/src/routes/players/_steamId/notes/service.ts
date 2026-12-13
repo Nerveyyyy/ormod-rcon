@@ -1,10 +1,10 @@
 import { can } from '@ormod/auth'
 import type { DbClient, SQL } from '@ormod/database'
 import { and, desc, eq, playerNote, user } from '@ormod/database'
-import { assertPlayer } from '../../../../lib/assert-player.js'
-import { NoteNotFound, NoteNotYours } from '../../../../lib/errors.js'
-import type { Handler } from '../../../../lib/server.js'
-import { toWire } from '../../../../lib/wire.js'
+import { assertPlayer } from '#lib/assert-player.js'
+import { NoteNotFound, NoteNotYours } from '#lib/errors.js'
+import type { Handler } from '#lib/server.js'
+import { toWire } from '#lib/wire.js'
 import type {
   createPlayerNoteSchema,
   deletePlayerNoteSchema,

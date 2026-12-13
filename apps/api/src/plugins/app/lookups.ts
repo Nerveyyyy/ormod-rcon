@@ -1,7 +1,7 @@
 import type { DbClient, playerSession } from '@ormod/database'
 import { and, gt, inArray, ipInfo, sql, steamProfile } from '@ormod/database'
 import fp from 'fastify-plugin'
-import { DAY_MS } from '../../lib/schemas.js'
+import { DAY_MS } from '#lib/schemas.js'
 
 export interface LookupsPluginOptions {
   lookupIntervalMs?: number

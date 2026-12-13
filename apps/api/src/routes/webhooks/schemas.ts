@@ -1,11 +1,5 @@
 import { z } from 'zod'
-import {
-  listQuery,
-  NoContent,
-  Page,
-  PgText,
-  PlayerFlag,
-} from '../../lib/schemas.js'
+import { listQuery, NoContent, Page, PgText, PlayerFlag } from '#lib/schemas.js'
 import { ServerIds } from '../servers/schemas.js'
 
 const NoOptions = z.object({})

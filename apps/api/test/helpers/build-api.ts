@@ -2,7 +2,7 @@ import type { FastifyInstance, RouteOptions } from 'fastify'
 import Fastify from 'fastify'
 import fp from 'fastify-plugin'
 import { expect, vi } from 'vitest'
-import serviceApp from '../../src/app.js'
+import serviceApp from '#app.js'
 import { defaultOrigin } from './default-origin.js'
 import { holder, withOrganization } from './fake-database.js'
 

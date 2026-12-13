@@ -1,7 +1,7 @@
 import type { Whitelist } from 'ormod-rcon'
 import { z } from 'zod'
-import { NoContent, SteamId } from '../../../../lib/schemas.js'
-import { PlayerParams, ServerParams } from '../../schemas.js'
+import { NoContent, SteamId } from '#lib/schemas.js'
+import { PlayerParams, ServerParams } from '#routes/servers/schemas.js'
 
 export const WhitelistResponse = z.object({
   whitelist: z.array(z.string()),

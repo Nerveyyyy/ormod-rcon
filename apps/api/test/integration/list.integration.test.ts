@@ -2,7 +2,7 @@ import { randomUUIDv7 } from 'node:crypto'
 import { and, asc, desc, eq, organization, server } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { encodeCursor, paginate } from '../../src/lib/paginate.js'
+import { encodeCursor, paginate } from '#lib/paginate.js'
 import { startApp } from '../helpers/integration.js'
 
 const SORTS = ['name', 'host', 'port', 'createdAt'] as const

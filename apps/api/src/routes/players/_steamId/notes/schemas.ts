@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { NoContent, PgText } from '../../../../lib/schemas.js'
-import { SteamIdParams } from '../../schemas.js'
+import { NoContent, PgText } from '#lib/schemas.js'
+import { SteamIdParams } from '#routes/players/schemas.js'
 
 export const NoteParams = SteamIdParams.extend({ noteId: PgText })
 

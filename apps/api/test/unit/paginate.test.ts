@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decodeCursor, encodeCursor } from '../../src/lib/paginate.js'
+import { decodeCursor, encodeCursor } from '#lib/paginate.js'
 
 const raw = (value: unknown): string => {
   return Buffer.from(JSON.stringify(value)).toString('base64url')

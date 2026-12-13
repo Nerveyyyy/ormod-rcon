@@ -1,4 +1,4 @@
-import type { Handler } from '../../../../lib/server.js'
+import type { Handler } from '#lib/server.js'
 import type {
   addToWhitelistSchema,
   listWhitelistSchema,

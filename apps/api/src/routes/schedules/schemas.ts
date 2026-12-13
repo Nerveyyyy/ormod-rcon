@@ -1,11 +1,5 @@
 import { z } from 'zod'
-import {
-  listQuery,
-  NoContent,
-  Page,
-  PgText,
-  SteamId,
-} from '../../lib/schemas.js'
+import { listQuery, NoContent, Page, PgText, SteamId } from '#lib/schemas.js'
 import { AdminBody } from '../servers/_serverId/admins/schemas.js'
 import {
   KickBody,

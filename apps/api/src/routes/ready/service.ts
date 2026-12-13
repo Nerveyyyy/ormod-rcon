@@ -1,6 +1,6 @@
 import type { DbClient } from '@ormod/database'
 import type { Redis } from '@ormod/redis'
-import type { Handler } from '../../lib/server.js'
+import type { Handler } from '#lib/server.js'
 import type { getReadySchema } from './schemas.js'
 
 const PROBE_TIMEOUT_MS = 2_000

@@ -1,6 +1,6 @@
 import fp from 'fastify-plugin'
-import { recordAudit } from '../../lib/audit.js'
-import { mcpCaller } from '../../lib/mcp-caller.js'
+import { recordAudit } from '#lib/audit.js'
+import { mcpCaller } from '#lib/mcp-caller.js'
 
 declare module 'fastify' {
   interface FastifyContextConfig {

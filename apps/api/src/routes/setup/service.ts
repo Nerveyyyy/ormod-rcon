@@ -2,8 +2,8 @@ import { randomUUIDv7 } from 'node:crypto'
 import type { Auth } from '@ormod/auth'
 import type { DbClient } from '@ormod/database'
 import { account, member, organization, user } from '@ormod/database'
-import { organizationExists } from '../../lib/organization.js'
-import type { Handler } from '../../lib/server.js'
+import { organizationExists } from '#lib/organization.js'
+import type { Handler } from '#lib/server.js'
 import type { completeSetupSchema, SetupBody } from './schemas.js'
 
 const createOwner = async (

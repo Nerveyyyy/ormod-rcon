@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { NoContent, PgText } from '../../lib/schemas.js'
+import { NoContent, PgText } from '#lib/schemas.js'
 
 const Name = PgText.trim().min(1).max(100)
 

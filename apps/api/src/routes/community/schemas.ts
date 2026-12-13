@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { FlagSettings, PgText } from '../../lib/schemas.js'
+import { FlagSettings, PgText } from '#lib/schemas.js'
 
 export const Community = z.object({
   name: z.string(),

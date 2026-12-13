@@ -2,14 +2,10 @@ import { can, hasRole } from '@ormod/auth'
 import type { DbClient, SQL } from '@ormod/database'
 import { and, eq, ilike, schedule } from '@ormod/database'
 import { getNextMillis } from 'bullmq'
-import { assertServers } from '../../lib/assert-server.js'
-import {
-  InvalidCron,
-  PermissionDenied,
-  ScheduleNotFound,
-} from '../../lib/errors.js'
-import { escapeLike, paginate } from '../../lib/paginate.js'
-import type { Handler } from '../../lib/server.js'
+import { assertServers } from '#lib/assert-server.js'
+import { InvalidCron, PermissionDenied, ScheduleNotFound } from '#lib/errors.js'
+import { escapeLike, paginate } from '#lib/paginate.js'
+import type { Handler } from '#lib/server.js'
 import type {
   createScheduleSchema,
   deleteScheduleSchema,

@@ -12,12 +12,12 @@ import {
 } from '@ormod/database'
 import type { JobsOptions } from 'bullmq'
 import fp from 'fastify-plugin'
-import type { Message } from '../../lib/discord.js'
-import { postToDiscord } from '../../lib/discord.js'
-import { kickMarker } from '../../lib/kick.js'
-import { computeFlags } from '../../lib/player-flags.js'
-import type { LiveEvents, LiveRecord } from '../../rcon/live.js'
-import type { KindOptions } from '../../routes/webhooks/schemas.js'
+import type { Message } from '#lib/discord.js'
+import { postToDiscord } from '#lib/discord.js'
+import { kickMarker } from '#lib/kick.js'
+import { computeFlags } from '#lib/player-flags.js'
+import type { LiveEvents, LiveRecord } from '#rcon/live.js'
+import type { KindOptions } from '#routes/webhooks/schemas.js'
 
 export interface WebhooksPluginOptions {
   // lookups finish after a join, so the flag check waits for them

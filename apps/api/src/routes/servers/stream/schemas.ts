@@ -1,6 +1,6 @@
 import type { ServerInfo } from 'ormod-rcon'
 import { z } from 'zod'
-import { ConnectionStatus } from '../../../lib/schemas.js'
+import { ConnectionStatus } from '#lib/schemas.js'
 
 export const StatusEvent = z.object({
   serverId: z.string(),

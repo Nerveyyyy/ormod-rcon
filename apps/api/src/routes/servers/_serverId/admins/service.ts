@@ -1,6 +1,6 @@
 import { hasRole } from '@ormod/auth'
-import { PermissionDenied } from '../../../../lib/errors.js'
-import type { Handler } from '../../../../lib/server.js'
+import { PermissionDenied } from '#lib/errors.js'
+import type { Handler } from '#lib/server.js'
 import type {
   listAdminsSchema,
   removeAdminSchema,

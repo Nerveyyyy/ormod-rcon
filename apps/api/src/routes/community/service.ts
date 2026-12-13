@@ -1,8 +1,8 @@
 import { fromNodeHeaders } from '@ormod/auth'
 import type { DbClient } from '@ormod/database'
 import { eq, organization, organizationSettings } from '@ormod/database'
-import { loadFlagSettings } from '../../lib/player-flags.js'
-import type { Handler } from '../../lib/server.js'
+import { loadFlagSettings } from '#lib/player-flags.js'
+import type { Handler } from '#lib/server.js'
 import type { getCommunitySchema, updateCommunitySchema } from './schemas.js'
 
 const loadCommunity = async (db: DbClient, organizationId: string) => {
