@@ -29,7 +29,7 @@ export interface ServerInfo {
 type Handlers = Record<string, (data: unknown) => void>
 
 // the stream has no replay, so whatever changed while it was down is refetched
-const listen = (
+export const listen = (
   url: string,
   handlers: Handlers,
   onReconnect: () => void

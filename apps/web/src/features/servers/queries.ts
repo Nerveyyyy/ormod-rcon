@@ -200,3 +200,14 @@ export const useMessagePlayer = (id: string) => {
     },
   })
 }
+
+export const useTeleportPlayer = (id: string) => {
+  return useMutation({
+    mutationFn: ({ steamId, to }: { steamId: string; to: string }) => {
+      return api<undefined>(`${playerPath(id, steamId)}/teleport`, {
+        method: 'POST',
+        body: { to: { steamId: to } },
+      })
+    },
+  })
+}
