@@ -11,6 +11,7 @@ import {
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
+  asMember,
   asUser,
   call,
   createAccount,
@@ -234,14 +235,14 @@ describe('/api/servers', () => {
   })
 
   describe('roles', () => {
-    it('lets a member read and refuses writes', async () => {
+    it('gives a member without a server role no server and no writes', async () => {
       const made = await add()
-      expect((await call(app, member, 'GET', '/api/servers')).statusCode).toBe(
-        200
-      )
+      const list = await call(app, member, 'GET', '/api/servers')
+      expect(list.statusCode).toBe(200)
+      expect(list.json().items).toEqual([])
       expect(
         (await call(app, member, 'GET', `/api/servers/${made.id}`)).statusCode
-      ).toBe(200)
+      ).toBe(403)
       expect(
         (await call(app, member, 'POST', '/api/servers', body())).statusCode
       ).toBe(403)
@@ -306,6 +307,67 @@ describe('/api/servers', () => {
       expect(
         (await call(app, owner, 'DELETE', `/api/servers/${made.id}`)).statusCode
       ).toBe(204)
+    })
+  })
+
+  describe('server roles', () => {
+    const roles = async (cookie: string) => {
+      const res = await call(app, cookie, 'GET', '/api/servers')
+      expect(res.statusCode).toBe(200)
+      return Object.fromEntries(
+        (res.json().items as { id: string; role: string }[]).map((item) => {
+          return [item.id, item.role]
+        })
+      )
+    }
+
+    it('lists only granted servers with the role held on each', async () => {
+      const first = await add()
+      const second = await add()
+      const third = await add()
+      const cookie = await asMember(app, 'server-roles-some', [
+        { serverId: first.id, role: 'manager' },
+        { serverId: second.id, role: 'viewer' },
+      ])
+
+      expect(await roles(cookie)).toEqual({
+        [first.id]: 'manager',
+        [second.id]: 'viewer',
+      })
+      const got = await call(app, cookie, 'GET', `/api/servers/${first.id}`)
+      expect(got.json().role).toBe('manager')
+      expect(
+        (await call(app, cookie, 'GET', `/api/servers/${third.id}`)).statusCode
+      ).toBe(403)
+    })
+
+    it('lists every server for a grant on all servers', async () => {
+      const made = await add()
+      const cookie = await asMember(app, 'server-roles-all', [
+        { serverId: null, role: 'viewer' },
+      ])
+      const seen = await roles(cookie)
+      expect(seen[made.id]).toBe('viewer')
+      expect(Object.keys(seen).sort()).toEqual(
+        Object.keys(await roles(owner)).sort()
+      )
+    })
+
+    it('lists nothing without a grant', async () => {
+      await add()
+      const cookie = await asMember(app, 'server-roles-none')
+      const res = await call(app, cookie, 'GET', '/api/servers')
+      expect(res.statusCode).toBe(200)
+      expect(res.json()).toMatchObject({ items: [] })
+    })
+
+    it('shows an owner and an admin every server as manager', async () => {
+      await add()
+      for (const cookie of [owner, admin]) {
+        const seen = Object.values(await roles(cookie))
+        expect(seen.length).toBeGreaterThan(0)
+        expect(new Set(seen)).toEqual(new Set(['manager']))
+      }
     })
   })
 

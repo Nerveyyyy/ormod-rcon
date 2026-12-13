@@ -15,6 +15,9 @@ vi.mock('@ormod/auth', async (importOriginal) => {
         ? { organizationId: 'org', role: userId }
         : null
     },
+    findGrants: async () => {
+      return []
+    },
   }
 })
 

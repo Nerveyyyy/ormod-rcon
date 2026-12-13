@@ -1,5 +1,6 @@
 CREATE EXTENSION IF NOT EXISTS pg_trgm;--> statement-breakpoint
 CREATE TYPE "public"."gap_cause" AS ENUM('socket_drop', 'shutdown_event', 'auth_failed');--> statement-breakpoint
+CREATE TYPE "public"."server_role" AS ENUM('viewer', 'moderator', 'manager');--> statement-breakpoint
 CREATE TYPE "public"."snapshot_kind" AS ENUM('playerdata', 'combatlog', 'inventory', 'party');--> statement-breakpoint
 CREATE TYPE "public"."ban_scope" AS ENUM('all', 'servers');--> statement-breakpoint
 CREATE TYPE "public"."ban_source" AS ENUM('panel', 'game');--> statement-breakpoint
@@ -33,7 +34,8 @@ CREATE TABLE "invitation" (
 	"status" text DEFAULT 'pending' NOT NULL,
 	"expires_at" timestamp NOT NULL,
 	"created_at" timestamp DEFAULT now() NOT NULL,
-	"inviter_id" text NOT NULL
+	"inviter_id" text NOT NULL,
+	"server_roles" jsonb
 );
 --> statement-breakpoint
 CREATE TABLE "jwks" (
@@ -262,6 +264,15 @@ CREATE TABLE "server" (
 	"created_at" timestamp (3) DEFAULT now() NOT NULL,
 	"updated_at" timestamp (3) DEFAULT now() NOT NULL,
 	CONSTRAINT "server_organization_id_host_port_unique" UNIQUE("organization_id","host","port")
+);
+--> statement-breakpoint
+CREATE TABLE "server_access" (
+	"id" text PRIMARY KEY NOT NULL,
+	"member_id" text NOT NULL,
+	"server_id" text,
+	"role" "server_role" NOT NULL,
+	"created_at" timestamp (3) DEFAULT now() NOT NULL,
+	CONSTRAINT "server_access_member_id_server_id_unique" UNIQUE NULLS NOT DISTINCT("member_id","server_id")
 );
 --> statement-breakpoint
 CREATE TABLE "player" (
@@ -523,6 +534,8 @@ ALTER TABLE "session" ADD CONSTRAINT "session_user_id_user_id_fk" FOREIGN KEY ("
 ALTER TABLE "two_factor" ADD CONSTRAINT "two_factor_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "connection_gap" ADD CONSTRAINT "connection_gap_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "server" ADD CONSTRAINT "server_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "server_access" ADD CONSTRAINT "server_access_member_id_member_id_fk" FOREIGN KEY ("member_id") REFERENCES "public"."member"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "server_access" ADD CONSTRAINT "server_access_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "player" ADD CONSTRAINT "player_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "player_note" ADD CONSTRAINT "player_note_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "player_note" ADD CONSTRAINT "player_note_author_user_id_user_id_fk" FOREIGN KEY ("author_user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint

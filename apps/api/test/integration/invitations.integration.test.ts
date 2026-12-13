@@ -1,10 +1,18 @@
-import { eq, invitation, member, user } from '@ormod/database'
+import {
+  eq,
+  invitation,
+  member,
+  organization,
+  server,
+  user,
+} from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   asUser,
   call,
   cookieOf,
+  insertServer,
   startApp,
   TEST_PASSWORD,
 } from '../helpers/integration.js'
@@ -21,10 +29,16 @@ describe('invitations', () => {
     return `invitee${counter}@example.com`
   }
 
-  const invite = (cookie: string, email: string, role = 'member') => {
+  const invite = (
+    cookie: string,
+    email: string,
+    role = 'member',
+    extra: Record<string, unknown> = {}
+  ) => {
     return call(app, cookie, 'POST', '/api/auth/organization/invite-member', {
       email,
       role,
+      ...extra,
     })
   }
 
@@ -94,6 +108,14 @@ describe('invitations', () => {
       )
     })
 
+    it('keeps an admin from inviting an admin', async () => {
+      const res = await invite(admin, nextEmail(), 'admin')
+      expect(res.statusCode).toBe(403)
+      expect(res.json().code).toBe(
+        'YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE'
+      )
+    })
+
     it('keeps an admin from inviting an owner', async () => {
       const res = await invite(admin, nextEmail(), 'owner')
       expect(res.statusCode).toBe(403)
@@ -110,6 +132,126 @@ describe('invitations', () => {
       expect(res.json().code).toBe(
         'USER_IS_ALREADY_INVITED_TO_THIS_ORGANIZATION'
       )
+    })
+  })
+
+  describe('server roles', () => {
+    let communityId = ''
+    let serverA = ''
+    let serverB = ''
+
+    const signedUpWith = async (serverRoles: unknown): Promise<string> => {
+      const email = nextEmail()
+      const res = await invite(owner, email, 'member', { serverRoles })
+      expect(res.statusCode).toBe(200)
+      const signedUp = await signUp({ email, invitationId: res.json().id })
+      expect(signedUp.statusCode).toBe(200)
+      return cookieOf(signedUp.headers['set-cookie'])
+    }
+
+    const expectInviteRefused = async (
+      serverRoles: unknown,
+      status: number,
+      code: string
+    ): Promise<void> => {
+      const res = await invite(owner, nextEmail(), 'member', { serverRoles })
+      expect(res.statusCode).toBe(status)
+      expect(res.json().code).toBe(code)
+    }
+
+    beforeAll(async () => {
+      const [org] = await app.db
+        .select({ id: organization.id })
+        .from(organization)
+      communityId = org?.id ?? ''
+      serverA = await insertServer(app, communityId, 'A')
+      serverB = await insertServer(app, communityId, 'B')
+    })
+
+    it('copies the invited roles to the new member', async () => {
+      const cookie = await signedUpWith([{ serverId: serverA, role: 'viewer' }])
+      const ok = await call(app, cookie, 'GET', `/api/servers/${serverA}`)
+      expect(ok.statusCode).toBe(200)
+      expect(ok.json().role).toBe('viewer')
+      const denied = await call(app, cookie, 'GET', `/api/servers/${serverB}`)
+      expect(denied.statusCode).toBe(403)
+    })
+
+    it('gives every server for a null serverId', async () => {
+      const cookie = await signedUpWith([{ serverId: null, role: 'viewer' }])
+      for (const id of [serverA, serverB]) {
+        const res = await call(app, cookie, 'GET', `/api/servers/${id}`)
+        expect(res.statusCode).toBe(200)
+      }
+    })
+
+    it('gives no server access without roles', async () => {
+      const cookie = await signedUpWith(undefined)
+      const res = await call(app, cookie, 'GET', '/api/servers')
+      expect(res.statusCode).toBe(200)
+      expect(res.json().items).toEqual([])
+    })
+
+    it('refuses a bad shape', async () => {
+      const code = 'INVALID_SERVER_ROLES'
+      await expectInviteRefused('viewer', 400, code)
+      await expectInviteRefused([{ serverId: null, role: 'owner' }], 400, code)
+      await expectInviteRefused([{ serverId: 5, role: 'viewer' }], 400, code)
+      await expectInviteRefused(
+        [
+          { serverId: serverA, role: 'viewer' },
+          { serverId: serverA, role: 'manager' },
+        ],
+        400,
+        code
+      )
+    })
+
+    it('refuses a server of another community or an unknown one', async () => {
+      const [other] = await app.db
+        .insert(organization)
+        .values({
+          id: crypto.randomUUID(),
+          name: 'Other',
+          slug: 'other',
+          createdAt: new Date(),
+        })
+        .returning({ id: organization.id })
+      const foreign = await insertServer(app, other?.id ?? '', 'Foreign')
+      const code = 'SERVER_NOT_FOUND'
+      await expectInviteRefused(
+        [{ serverId: foreign, role: 'viewer' }],
+        400,
+        code
+      )
+      await expectInviteRefused(
+        [{ serverId: 'nope', role: 'viewer' }],
+        400,
+        code
+      )
+    })
+
+    it('skips a server deleted before sign-up', async () => {
+      const gone = await insertServer(app, communityId, 'Gone')
+      const email = nextEmail()
+      const res = await invite(owner, email, 'member', {
+        serverRoles: [
+          { serverId: gone, role: 'viewer' },
+          { serverId: serverA, role: 'viewer' },
+        ],
+      })
+      expect(res.statusCode).toBe(200)
+      await app.db.delete(server).where(eq(server.id, gone))
+
+      const signedUp = await signUp({ email, invitationId: res.json().id })
+      expect(signedUp.statusCode).toBe(200)
+      const cookie = cookieOf(signedUp.headers['set-cookie'])
+      const list = await call(app, cookie, 'GET', '/api/servers')
+      expect(
+        list.json().items.map((row: { id: string }) => {
+          return row.id
+        })
+      ).toEqual([serverA])
     })
   })
 

@@ -11,7 +11,13 @@ import {
 import type { FastifyInstance, HTTPMethods } from 'fastify'
 import { RconError } from 'ormod-rcon'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { asUser, call, settle, startApp } from '../helpers/integration.js'
+import {
+  asMember,
+  asUser,
+  call,
+  settle,
+  startApp,
+} from '../helpers/integration.js'
 import type { StubRcon } from '../helpers/stub-rcon.js'
 import { stubFactory } from '../helpers/stub-rcon.js'
 
@@ -272,7 +278,7 @@ describe('/api/servers/:serverId', () => {
     app = (await startApp({}, { createRcon: stubs.createRcon })).app
     owner = await asUser(app, 'owner')
     admin = await asUser(app, 'admin')
-    member = await asUser(app, 'member')
+    member = await asMember(app, 'member', [{ serverId: null, role: 'viewer' }])
     const [org] = await app.db.select().from(organization)
     organizationId = org!.id
   })
@@ -386,6 +392,34 @@ describe('/api/servers/:serverId', () => {
         })
       ).toBe(false)
       const ok = await call(app, owner, 'POST', `/api/servers/${id}/shutdown`)
+      expect(ok.statusCode).toBe(204)
+    })
+
+    it('lets only the owner set the server permission level', async () => {
+      const { id, stub } = await online()
+      const body = { steamId: STEAM, permission: 'server' }
+      const denied = await call(
+        app,
+        admin,
+        'POST',
+        `/api/servers/${id}/admins`,
+        body
+      )
+      expect(denied.statusCode).toBe(403)
+      expect(denied.json().code).toBe('PERMISSION_DENIED')
+      expect(
+        stub.sent.some((c) => {
+          return c.cmd === 'setpermissions'
+        })
+      ).toBe(false)
+
+      const ok = await call(
+        app,
+        owner,
+        'POST',
+        `/api/servers/${id}/admins`,
+        body
+      )
       expect(ok.statusCode).toBe(204)
     })
 

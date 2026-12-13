@@ -264,7 +264,7 @@ describe('/api/schedules', () => {
         tz: 'Europe/Stockholm',
       })
 
-      const got = await call(app, member, 'GET', `/api/schedules/${id}`)
+      const got = await call(app, admin, 'GET', `/api/schedules/${id}`)
       expect(got.statusCode).toBe(200)
       expect(got.json()).toMatchObject({
         id,
@@ -279,7 +279,7 @@ describe('/api/schedules', () => {
         runAt: null,
       })
 
-      const list = await call(app, member, 'GET', '/api/schedules')
+      const list = await call(app, admin, 'GET', '/api/schedules')
       expect(
         list.json().items.map((s: { id: string }) => {
           return s.id
@@ -511,14 +511,41 @@ describe('/api/schedules', () => {
       }
     })
 
-    it('lets a member read and nothing else', async () => {
+    it('keeps the owner-only server level out of an admin schedule', async () => {
+      const level = { steamId: STEAM_ID, permission: 'server' }
+      const body = { name: 'Level', action: 'set_admin', pattern: YEARLY }
+      const denied = await call(app, admin, 'POST', '/api/schedules', {
+        ...body,
+        params: level,
+      })
+      expect(denied.statusCode).toBe(403)
+      expect(denied.json().code).toBe('PERMISSION_DENIED')
+
+      const ok = await make(admin, {
+        ...body,
+        params: { ...level, permission: 'admin' },
+      })
+      const into = await call(app, admin, 'PATCH', `/api/schedules/${ok.id}`, {
+        action: 'set_admin',
+        params: level,
+      })
+      expect(into.statusCode).toBe(403)
+
+      const owned = await call(app, owner, 'POST', '/api/schedules', {
+        ...body,
+        params: level,
+      })
+      expect(owned.statusCode).toBe(201)
+    })
+
+    it('keeps a member out', async () => {
       const { id } = await make(admin, { name: 'Readable' })
       expect(
         (await call(app, member, 'GET', '/api/schedules')).statusCode
-      ).toBe(200)
+      ).toBe(403)
       expect(
         (await call(app, member, 'GET', `/api/schedules/${id}`)).statusCode
-      ).toBe(200)
+      ).toBe(403)
       const create = await call(app, member, 'POST', '/api/schedules', {
         name: 'x',
         action: 'respawn_loot',

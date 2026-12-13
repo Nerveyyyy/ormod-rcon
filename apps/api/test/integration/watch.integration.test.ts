@@ -16,6 +16,7 @@ import { computeFlags } from '../../src/lib/player-flags.js'
 import { DAY_MS } from '../../src/lib/schemas.js'
 import { pollWatched, purgePolled } from '../../src/rcon/watch.js'
 import {
+  asMember,
   asUser,
   call,
   insertServer,
@@ -148,7 +149,7 @@ describe('watched players', () => {
     app = (await startApp({}, { createRcon: stubs.createRcon })).app
     owner = await asUser(app, 'owner')
     admin = await asUser(app, 'admin')
-    member = await asUser(app, 'member')
+    member = await asMember(app, 'member', [{ serverId: null, role: 'viewer' }])
     const [org] = await app.db.select().from(organization)
     organizationId = org!.id
     const [row] = await app.db
@@ -402,6 +403,76 @@ describe('watched players', () => {
     })
   })
 
+  describe('server roles', () => {
+    const moderator = (name: string, ...serverIds: (string | null)[]) => {
+      return asMember(
+        app,
+        name,
+        serverIds.map((serverId) => {
+          return { serverId, role: 'moderator' as const }
+        })
+      )
+    }
+
+    it('refuses watching every server unless the caller moderates all', async () => {
+      const { id: first } = await create()
+      const { id: second } = await create()
+      const some = await moderator('watch-some', first)
+      const all = await moderator('watch-all', null)
+      const post = async (cookie: string, serverIds: string[]) => {
+        return call(app, cookie, 'POST', '/api/players/watched', {
+          steamId: await seen(steamId()),
+          reason: 'x',
+          serverIds,
+        })
+      }
+      const refused = await post(some, [])
+      expect(refused.statusCode).toBe(403)
+      expect(refused.json().code).toBe('PERMISSION_DENIED')
+      expect((await post(some, [first, second])).statusCode).toBe(403)
+      expect((await post(all, [])).statusCode).toBe(201)
+    })
+
+    it('lets a moderator watch a server they moderate', async () => {
+      const { id: first } = await create()
+      const some = await moderator('watch-one', first)
+      const id = await seen(steamId())
+      const res = await call(app, some, 'POST', '/api/players/watched', {
+        steamId: id,
+        reason: 'x',
+        serverIds: [first],
+      })
+      expect(res.statusCode).toBe(201)
+    })
+
+    it('refuses update and unwatch for a watch covering an unmoderated server', async () => {
+      const { id: first } = await create()
+      const { id: second } = await create()
+      const some = await moderator('watch-edit', first)
+      const wide = steamId()
+      const narrow = steamId()
+      await watch(wide, [first, second])
+      await watch(narrow, [first])
+      const patch = (cookie: string, id: string, body: object) => {
+        return call(app, cookie, 'PATCH', `/api/players/watched/${id}`, body)
+      }
+
+      expect((await patch(some, wide, { reason: 'y' })).statusCode).toBe(403)
+      expect(
+        (await call(app, some, 'DELETE', `/api/players/watched/${wide}`))
+          .statusCode
+      ).toBe(403)
+      expect(
+        (await patch(some, narrow, { serverIds: [first, second] })).statusCode
+      ).toBe(403)
+      expect((await patch(some, narrow, { reason: 'y' })).statusCode).toBe(200)
+      expect(
+        (await call(app, some, 'DELETE', `/api/players/watched/${narrow}`))
+          .statusCode
+      ).toBe(204)
+    })
+  })
+
   describe('watched flag', () => {
     it('flags a watched player in their community only', async () => {
       const id = steamId()
@@ -420,7 +491,7 @@ describe('watched players', () => {
       const get = await call(app, member, 'GET', '/api/community')
       expect(get.json().watchIntervalMinutes).toBe(15)
       const put = (watchIntervalMinutes: number) => {
-        return call(app, admin, 'PATCH', '/api/community', {
+        return call(app, owner, 'PATCH', '/api/community', {
           watchIntervalMinutes,
         })
       }

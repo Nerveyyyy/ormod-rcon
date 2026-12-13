@@ -1,5 +1,11 @@
-import type { Permissions, Session } from '@ormod/auth'
-import { can, findMembership, fromNodeHeaders } from '@ormod/auth'
+import type { Permissions, ServerGrant, Session } from '@ormod/auth'
+import {
+  can,
+  canOnServer,
+  findGrants,
+  findMembership,
+  fromNodeHeaders,
+} from '@ormod/auth'
 import type { FastifyRequest } from 'fastify'
 import fp from 'fastify-plugin'
 import {
@@ -20,6 +26,8 @@ interface Member {
   userId: string
   organizationId: string
   role: string
+  // owners and admins hold one, manager on every server
+  grants: ServerGrant[]
 }
 
 declare module 'fastify' {
@@ -32,6 +40,7 @@ declare module 'fastify' {
     user: Session['user'] | null
     organizationId: string | null
     role: string | null
+    grants: ServerGrant[] | null
     // the signed-in member, for routes with permissions; throws anywhere else
     member: Member
   }
@@ -44,13 +53,14 @@ export default fp(
     fastify.decorateRequest('user', null)
     fastify.decorateRequest('organizationId', null)
     fastify.decorateRequest('role', null)
+    fastify.decorateRequest('grants', null)
     fastify.decorateRequest('member', {
       getter(this: FastifyRequest): Member {
-        const { user, organizationId, role } = this
-        if (!user || !organizationId || !role) {
+        const { user, organizationId, role, grants } = this
+        if (!user || !organizationId || !role || !grants) {
           throw new Error('this route has no signed-in member')
         }
-        return { userId: user.id, organizationId, role }
+        return { userId: user.id, organizationId, role, grants }
       },
     })
 
@@ -102,12 +112,27 @@ export default fp(
           )
         : null
       const { permissions } = config
-      if (permissions && !(membership && can(membership.role, permissions))) {
-        throw new PermissionDenied()
+      const grants =
+        permissions && membership
+          ? await findGrants(fastify.db, user.id, membership)
+          : null
+      if (permissions) {
+        // A member's server roles judge a route on one server by the role
+        // there, and any other route by the role on any server. Services
+        // narrow lists and cross-server actions to the servers allowed.
+        const { serverId } = request.params as { serverId?: string }
+        const allowed =
+          membership &&
+          (can(membership.role, permissions) ||
+            canOnServer(grants ?? [], permissions, serverId))
+        if (!allowed) {
+          throw new PermissionDenied()
+        }
       }
 
       const organizationId = membership?.organizationId ?? null
       const role = membership?.role ?? null
+      request.grants = grants
       request.user = user
       request.organizationId = organizationId
       request.role = role

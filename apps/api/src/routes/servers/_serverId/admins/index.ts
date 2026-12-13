@@ -25,7 +25,7 @@ const admins: FastifyPluginAsyncZod = async (fastify) => {
     '',
     {
       config: {
-        permissions: { server: ['manage'] },
+        permissions: { server: ['permissions'] },
         audit: { action: 'admin.set', target: 'steamId' },
       },
       schema: {
@@ -42,7 +42,7 @@ const admins: FastifyPluginAsyncZod = async (fastify) => {
     '/:steamId',
     {
       config: {
-        permissions: { server: ['manage'] },
+        permissions: { server: ['permissions'] },
         audit: { action: 'admin.remove', target: 'steamId' },
       },
       schema: {

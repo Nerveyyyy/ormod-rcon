@@ -11,95 +11,103 @@ vi.mock('@ormod/auth', async (importOriginal) => {
     createAuth: () => {
       return fakeAuth()
     },
+    // the cookie names the user: owner and admin are community roles, the
+    // rest are members, and viewer, moderator and manager hold that role on
+    // every server
     findMembership: async (_db: unknown, userId: string) => {
-      return ['owner', 'admin', 'member'].includes(userId)
-        ? { organizationId: 'org', role: userId }
+      if (['owner', 'admin'].includes(userId)) {
+        return { organizationId: 'org', role: userId }
+      }
+      return ['member', 'viewer', 'moderator', 'manager'].includes(userId)
+        ? { organizationId: 'org', role: 'member' }
         : null
+    },
+    findGrants: async (_db: unknown, userId: string) => {
+      if (['owner', 'admin'].includes(userId)) {
+        return [{ serverId: null, role: 'manager' }]
+      }
+      return ['viewer', 'moderator', 'manager'].includes(userId)
+        ? [{ serverId: null, role: userId }]
+        : []
     },
   }
 })
 
+const SERVER_ROLES = ['viewer', 'moderator', 'manager']
+const USERS = ['owner', 'admin', 'member', ...SERVER_ROLES, 'nobody']
+const STAFF = ['owner', 'admin']
+const MANAGE = [...STAFF, 'manager']
+const MODERATE = [...MANAGE, 'moderator']
+const READ = [...MODERATE, 'viewer']
+const EVERYONE = [...READ, 'member']
+
 // every signed-in route, with the users the gate lets through
 const TABLE: Record<string, string[]> = {
-  'GET /api/servers': ['owner', 'admin', 'member'],
+  'GET /api/servers': EVERYONE,
   'POST /api/servers': ['owner'],
-  'GET /api/servers/:serverId': ['owner', 'admin', 'member'],
-  'PATCH /api/servers/:serverId': ['owner', 'admin'],
+  'GET /api/servers/:serverId': READ,
+  'PATCH /api/servers/:serverId': STAFF,
   'DELETE /api/servers/:serverId': ['owner'],
-  'POST /api/servers/:serverId/announcements': ['owner', 'admin'],
-  'GET /api/servers/:serverId/settings': ['owner', 'admin', 'member'],
-  'PUT /api/servers/:serverId/settings': ['owner', 'admin'],
-  'POST /api/servers/:serverId/time': ['owner', 'admin'],
-  'POST /api/servers/:serverId/weather': ['owner', 'admin'],
-  'POST /api/servers/:serverId/loot-respawn': ['owner', 'admin'],
+  'POST /api/servers/:serverId/announcements': MODERATE,
+  'GET /api/servers/:serverId/settings': READ,
+  'PUT /api/servers/:serverId/settings': MANAGE,
+  'POST /api/servers/:serverId/time': MANAGE,
+  'POST /api/servers/:serverId/weather': MANAGE,
+  'POST /api/servers/:serverId/loot-respawn': MANAGE,
   'POST /api/servers/:serverId/shutdown': ['owner'],
-  'GET /api/servers/:serverId/whitelist': ['owner', 'admin', 'member'],
-  'POST /api/servers/:serverId/whitelist': ['owner', 'admin'],
-  'DELETE /api/servers/:serverId/whitelist/:steamId': ['owner', 'admin'],
-  'GET /api/servers/:serverId/admins': ['owner', 'admin', 'member'],
-  'POST /api/servers/:serverId/admins': ['owner', 'admin'],
-  'DELETE /api/servers/:serverId/admins/:steamId': ['owner', 'admin'],
-  'POST /api/servers/:serverId/players/:steamId/kick': ['owner', 'admin'],
-  'POST /api/servers/:serverId/players/:steamId/message': ['owner', 'admin'],
-  'POST /api/servers/:serverId/players/:steamId/teleport': ['owner', 'admin'],
-  'GET /api/servers/:serverId/players/:steamId/data': [
-    'owner',
-    'admin',
-    'member',
-  ],
-  'GET /api/servers/:serverId/players/:steamId/combat-log': [
-    'owner',
-    'admin',
-    'member',
-  ],
-  'GET /api/servers/:serverId/players/:steamId/inventory': [
-    'owner',
-    'admin',
-    'member',
-  ],
-  'GET /api/servers/:serverId/players/:steamId/party': [
-    'owner',
-    'admin',
-    'member',
-  ],
-  'GET /api/bans': ['owner', 'admin', 'member'],
-  'POST /api/bans': ['owner', 'admin'],
-  'GET /api/bans/:banId': ['owner', 'admin', 'member'],
-  'POST /api/bans/:banId/lift': ['owner', 'admin'],
-  'GET /api/servers/stream': ['owner', 'admin', 'member'],
-  'GET /api/servers/:serverId/stream': ['owner', 'admin', 'member'],
-  'GET /api/servers/:serverId/metrics': ['owner', 'admin', 'member'],
-  'GET /api/webhooks': ['owner', 'admin'],
-  'POST /api/webhooks': ['owner', 'admin'],
-  'GET /api/webhooks/:webhookId': ['owner', 'admin'],
-  'PATCH /api/webhooks/:webhookId': ['owner', 'admin'],
-  'DELETE /api/webhooks/:webhookId': ['owner', 'admin'],
-  'POST /api/webhooks/:webhookId/test': ['owner', 'admin'],
-  'GET /api/schedules': ['owner', 'admin', 'member'],
-  'GET /api/schedules/:scheduleId': ['owner', 'admin', 'member'],
-  'POST /api/schedules': ['owner', 'admin'],
-  'PATCH /api/schedules/:scheduleId': ['owner', 'admin'],
-  'DELETE /api/schedules/:scheduleId': ['owner', 'admin'],
-  'GET /api/players': ['owner', 'admin', 'member'],
-  'GET /api/players/:steamId': ['owner', 'admin', 'member'],
-  'GET /api/players/watched': ['owner', 'admin', 'member'],
-  'POST /api/players/watched': ['owner', 'admin'],
-  'PATCH /api/players/watched/:steamId': ['owner', 'admin'],
-  'DELETE /api/players/watched/:steamId': ['owner', 'admin'],
-  'GET /api/players/:steamId/notes': ['owner', 'admin', 'member'],
-  'POST /api/players/:steamId/notes': ['owner', 'admin', 'member'],
-  'PATCH /api/players/:steamId/notes/:noteId': ['owner', 'admin', 'member'],
-  'DELETE /api/players/:steamId/notes/:noteId': ['owner', 'admin', 'member'],
-  'GET /api/servers/:serverId/players': ['owner', 'admin', 'member'],
-  'GET /api/servers/:serverId/logs/chat': ['owner', 'admin', 'member'],
-  'GET /api/servers/:serverId/logs/deaths': ['owner', 'admin', 'member'],
-  'GET /api/servers/:serverId/logs/alerts': ['owner', 'admin', 'member'],
-  'GET /api/servers/:serverId/logs/game-audit': ['owner', 'admin', 'member'],
-  'GET /api/servers/:serverId/logs/gaps': ['owner', 'admin', 'member'],
-  'GET /api/servers/:serverId/logs/timeline': ['owner', 'admin', 'member'],
-  'GET /api/audit': ['owner', 'admin', 'member'],
-  'GET /api/community': ['owner', 'admin', 'member'],
-  'PATCH /api/community': ['owner', 'admin'],
+  'GET /api/servers/:serverId/whitelist': READ,
+  'POST /api/servers/:serverId/whitelist': MANAGE,
+  'DELETE /api/servers/:serverId/whitelist/:steamId': MANAGE,
+  'GET /api/servers/:serverId/admins': READ,
+  'POST /api/servers/:serverId/admins': STAFF,
+  'DELETE /api/servers/:serverId/admins/:steamId': STAFF,
+  'POST /api/servers/:serverId/players/:steamId/kick': MODERATE,
+  'POST /api/servers/:serverId/players/:steamId/message': MODERATE,
+  'POST /api/servers/:serverId/players/:steamId/teleport': MODERATE,
+  'GET /api/servers/:serverId/players/:steamId/data': READ,
+  'GET /api/servers/:serverId/players/:steamId/combat-log': READ,
+  'GET /api/servers/:serverId/players/:steamId/inventory': READ,
+  'GET /api/servers/:serverId/players/:steamId/party': READ,
+  'GET /api/bans': READ,
+  'POST /api/bans': MODERATE,
+  'GET /api/bans/:banId': READ,
+  'POST /api/bans/:banId/lift': MODERATE,
+  'GET /api/servers/stream': EVERYONE,
+  'GET /api/servers/:serverId/stream': READ,
+  'GET /api/servers/:serverId/metrics': READ,
+  'GET /api/webhooks': STAFF,
+  'POST /api/webhooks': STAFF,
+  'GET /api/webhooks/:webhookId': STAFF,
+  'PATCH /api/webhooks/:webhookId': STAFF,
+  'DELETE /api/webhooks/:webhookId': STAFF,
+  'POST /api/webhooks/:webhookId/test': STAFF,
+  'GET /api/schedules': STAFF,
+  'GET /api/schedules/:scheduleId': STAFF,
+  'POST /api/schedules': STAFF,
+  'PATCH /api/schedules/:scheduleId': STAFF,
+  'DELETE /api/schedules/:scheduleId': STAFF,
+  'GET /api/players': READ,
+  'GET /api/players/:steamId': READ,
+  'GET /api/players/watched': READ,
+  'POST /api/players/watched': MODERATE,
+  'PATCH /api/players/watched/:steamId': MODERATE,
+  'DELETE /api/players/watched/:steamId': MODERATE,
+  'GET /api/players/:steamId/notes': READ,
+  'POST /api/players/:steamId/notes': READ,
+  'PATCH /api/players/:steamId/notes/:noteId': READ,
+  'DELETE /api/players/:steamId/notes/:noteId': READ,
+  'GET /api/servers/:serverId/players': READ,
+  'GET /api/servers/:serverId/logs/chat': READ,
+  'GET /api/servers/:serverId/logs/deaths': READ,
+  'GET /api/servers/:serverId/logs/alerts': READ,
+  'GET /api/servers/:serverId/logs/game-audit': READ,
+  'GET /api/servers/:serverId/logs/gaps': READ,
+  'GET /api/servers/:serverId/logs/timeline': READ,
+  'GET /api/audit': READ,
+  'GET /api/community': EVERYONE,
+  'PATCH /api/community': ['owner'],
+  'GET /api/members/:memberId/server-roles': STAFF,
+  'PUT /api/members/:memberId/server-roles': STAFF,
 }
 
 const routes = new Map<string, RouteOptions>()
@@ -147,7 +155,7 @@ describe('route permissions', () => {
   for (const [key, allowed] of Object.entries(TABLE)) {
     it(`gates ${key}`, async () => {
       expect((await call(key)).statusCode).toBe(401)
-      for (const user of ['owner', 'admin', 'member', 'nobody']) {
+      for (const user of USERS) {
         const { statusCode } = await call(key, user)
         if (allowed.includes(user)) {
           expect([401, 403], user).not.toContain(statusCode)

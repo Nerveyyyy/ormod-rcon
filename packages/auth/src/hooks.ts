@@ -1,3 +1,5 @@
+import type { DbClient } from '@ormod/database'
+import { and, eq, inArray, server, serverAccess } from '@ormod/database'
 import { BASE_ERROR_CODES } from 'better-auth'
 import {
   APIError,
@@ -5,7 +7,8 @@ import {
   getSessionFromCtx,
   isAPIError,
 } from 'better-auth/api'
-import { can } from './permissions.js'
+import type { ServerGrant } from './permissions.js'
+import { can, hasRole, SERVER_ROLES } from './permissions.js'
 
 type HookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0]
 
@@ -15,6 +18,7 @@ interface Invitation {
   role: string
   status: string
   expiresAt: Date
+  serverRoles: ServerGrant[] | null
 }
 
 // only someone holding a pending invitation for this email signs up
@@ -42,8 +46,48 @@ const checkInvitation = async (ctx: HookContext): Promise<void> => {
   }
 }
 
+// a server deleted since the invite is skipped
+const copyServerRoles = async (
+  db: DbClient,
+  memberId: string,
+  invitation: Invitation
+): Promise<void> => {
+  const grants = invitation.serverRoles ?? []
+  const serverIds = grants.flatMap((grant) => {
+    return grant.serverId === null ? [] : [grant.serverId]
+  })
+  const found = new Set(
+    serverIds.length === 0
+      ? []
+      : (
+          await db
+            .select({ id: server.id })
+            .from(server)
+            .where(
+              and(
+                eq(server.organizationId, invitation.organizationId),
+                inArray(server.id, serverIds)
+              )
+            )
+        ).map((row) => {
+          return row.id
+        })
+  )
+  const rows = grants
+    .filter((grant) => {
+      return grant.serverId === null || found.has(grant.serverId)
+    })
+    .map((grant) => {
+      return { memberId, serverId: grant.serverId, role: grant.role }
+    })
+  if (rows.length > 0) await db.insert(serverAccess).values(rows)
+}
+
 // what accept-invitation would do, for the account the invitation just made
-const joinInvitedCommunity = async (ctx: HookContext): Promise<void> => {
+const joinInvitedCommunity = async (
+  ctx: HookContext,
+  db: DbClient
+): Promise<void> => {
   const session = ctx.context.newSession
   if (!session) {
     return
@@ -61,7 +105,7 @@ const joinInvitedCommunity = async (ctx: HookContext): Promise<void> => {
   if (!invitation) {
     return
   }
-  await ctx.context.adapter.create({
+  const joined = await ctx.context.adapter.create<{ id: string }>({
     model: 'member',
     data: {
       organizationId: invitation.organizationId,
@@ -70,6 +114,7 @@ const joinInvitedCommunity = async (ctx: HookContext): Promise<void> => {
       createdAt: new Date(),
     },
   })
+  await copyServerRoles(db, joined.id, invitation)
   await ctx.context.internalAdapter.updateSession(session.session.token, {
     activeOrganizationId: invitation.organizationId,
   })
@@ -90,6 +135,137 @@ const refuseMemberList = async (ctx: HookContext): Promise<void> => {
       code: 'MEMBER_LIST_FORBIDDEN',
       message: 'your role does not allow this',
     })
+  }
+}
+
+const forbid = (code: string): never => {
+  throw APIError.from('FORBIDDEN', {
+    code,
+    message: 'your role does not allow this',
+  })
+}
+
+const asRoleField = (role: unknown): string => {
+  return [role].flat().join(',')
+}
+
+const callerMember = async (ctx: HookContext) => {
+  const session = await getSessionFromCtx(ctx)
+  if (!session) {
+    return null
+  }
+  return ctx.context.adapter.findOne<{ role: string; organizationId: string }>({
+    model: 'member',
+    where: [{ field: 'userId', value: session.user.id }],
+  })
+}
+
+const invalidServerRoles = (): never => {
+  throw APIError.from('BAD_REQUEST', {
+    code: 'INVALID_SERVER_ROLES',
+    message: 'server roles must list each server once with a valid role',
+  })
+}
+
+// null or absent is fine, the rest is a list of grants on distinct servers
+const parseServerRoles = (value: unknown): ServerGrant[] => {
+  if (value === undefined || value === null) {
+    return []
+  }
+  if (!Array.isArray(value) || value.length > 500) {
+    return invalidServerRoles()
+  }
+  const seen = new Set<unknown>()
+  for (const grant of value) {
+    const { serverId, role } = grant ?? {}
+    if (
+      (serverId !== null && typeof serverId !== 'string') ||
+      !SERVER_ROLES.includes(role) ||
+      seen.has(serverId)
+    ) {
+      return invalidServerRoles()
+    }
+    seen.add(serverId)
+  }
+  return value
+}
+
+// better-auth stops anyone but an owner at the owner role, admin is ours
+const checkInvite = async (ctx: HookContext, db: DbClient): Promise<void> => {
+  const caller = await callerMember(ctx)
+  if (!caller) {
+    return
+  }
+  if (
+    !hasRole(caller.role, 'owner') &&
+    hasRole(asRoleField(ctx.body?.role), 'admin')
+  ) {
+    forbid('YOU_ARE_NOT_ALLOWED_TO_INVITE_USER_WITH_THIS_ROLE')
+  }
+  const serverIds = parseServerRoles(ctx.body?.serverRoles).flatMap((grant) => {
+    return grant.serverId === null ? [] : [grant.serverId]
+  })
+  if (serverIds.length === 0) {
+    return
+  }
+  const found = await db
+    .select({ id: server.id })
+    .from(server)
+    .where(
+      and(
+        eq(server.organizationId, caller.organizationId),
+        inArray(server.id, serverIds)
+      )
+    )
+  if (found.length !== serverIds.length) {
+    throw APIError.from('BAD_REQUEST', {
+      code: 'SERVER_NOT_FOUND',
+      message: 'server not found',
+    })
+  }
+}
+
+const checkMemberRoleChange = async (ctx: HookContext): Promise<void> => {
+  const caller = await callerMember(ctx)
+  if (!caller || hasRole(caller.role, 'owner')) {
+    return
+  }
+  const target = await ctx.context.adapter.findOne<{ role: string }>({
+    model: 'member',
+    where: [{ field: 'id', value: ctx.body?.memberId }],
+  })
+  if (
+    hasRole(asRoleField(ctx.body?.role), 'admin') ||
+    (target && (hasRole(target.role, 'admin') || hasRole(target.role, 'owner')))
+  ) {
+    forbid('YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER')
+  }
+}
+
+const checkMemberRemoval = async (ctx: HookContext): Promise<void> => {
+  const caller = await callerMember(ctx)
+  if (!caller || hasRole(caller.role, 'owner')) {
+    return
+  }
+  const key = String(ctx.body?.memberIdOrEmail)
+  let target = await ctx.context.adapter.findOne<{ role: string }>({
+    model: 'member',
+    where: [{ field: 'id', value: key }],
+  })
+  if (!target) {
+    const found = await ctx.context.internalAdapter.findUserByEmail(key)
+    target = found
+      ? await ctx.context.adapter.findOne<{ role: string }>({
+          model: 'member',
+          where: [
+            { field: 'userId', value: found.user.id },
+            { field: 'organizationId', value: caller.organizationId },
+          ],
+        })
+      : null
+  }
+  if (target && hasRole(target.role, 'admin')) {
+    forbid('YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER')
   }
 }
 
@@ -148,39 +324,50 @@ const clearMustChangePassword = async (ctx: HookContext): Promise<void> => {
   })
 }
 
-export const beforeHook = createAuthMiddleware(async (ctx) => {
-  switch (ctx.path) {
-    case '/sign-up/email':
-      return checkInvitation(ctx)
-    case '/organization/list-members':
-      return refuseMemberList(ctx)
-    case '/change-password':
-      if (
-        ctx.body?.newPassword &&
-        ctx.body.newPassword === ctx.body.currentPassword
-      ) {
-        throw APIError.from('BAD_REQUEST', {
-          code: 'PASSWORD_UNCHANGED',
-          message: 'the new password matches the current one',
-        })
+export const authHooks = (db: DbClient) => {
+  return {
+    before: createAuthMiddleware(async (ctx) => {
+      switch (ctx.path) {
+        case '/sign-up/email':
+          return checkInvitation(ctx)
+        case '/organization/list-members':
+          return refuseMemberList(ctx)
+        case '/organization/invite-member':
+          return checkInvite(ctx, db)
+        case '/organization/update-member-role':
+          return checkMemberRoleChange(ctx)
+        case '/organization/remove-member':
+          return checkMemberRemoval(ctx)
+        case '/change-password':
+          if (
+            ctx.body?.newPassword &&
+            ctx.body.newPassword === ctx.body.currentPassword
+          ) {
+            throw APIError.from('BAD_REQUEST', {
+              code: 'PASSWORD_UNCHANGED',
+              message: 'the new password matches the current one',
+            })
+          }
+          // a stolen session must not outlive the owner's password change
+          return {
+            context: { body: { ...ctx.body, revokeOtherSessions: true } },
+          }
+        case '/change-email':
+          return checkEmailChange(ctx)
       }
-      // a stolen session must not outlive the owner's password change
-      return { context: { body: { ...ctx.body, revokeOtherSessions: true } } }
-    case '/change-email':
-      return checkEmailChange(ctx)
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      if (isAPIError(ctx.context.returned)) {
+        return
+      }
+      switch (ctx.path) {
+        case '/sign-up/email':
+          return joinInvitedCommunity(ctx, db)
+        case '/organization/remove-member':
+          return deleteUserWithoutMembership(ctx)
+        case '/change-password':
+          return clearMustChangePassword(ctx)
+      }
+    }),
   }
-})
-
-export const afterHook = createAuthMiddleware(async (ctx) => {
-  if (isAPIError(ctx.context.returned)) {
-    return
-  }
-  switch (ctx.path) {
-    case '/sign-up/email':
-      return joinInvitedCommunity(ctx)
-    case '/organization/remove-member':
-      return deleteUserWithoutMembership(ctx)
-    case '/change-password':
-      return clearMustChangePassword(ctx)
-  }
-})
+}

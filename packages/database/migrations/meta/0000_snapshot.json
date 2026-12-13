@@ -179,6 +179,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "server_roles": {
+          "name": "server_roles",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2186,6 +2192,87 @@
             "organization_id",
             "host",
             "port"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.server_access": {
+      "name": "server_access",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "server_id": {
+          "name": "server_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "role": {
+          "name": "role",
+          "type": "server_role",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp (3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "server_access_member_id_member_id_fk": {
+          "name": "server_access_member_id_member_id_fk",
+          "tableFrom": "server_access",
+          "tableTo": "member",
+          "columnsFrom": [
+            "member_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "server_access_server_id_server_id_fk": {
+          "name": "server_access_server_id_server_id_fk",
+          "tableFrom": "server_access",
+          "tableTo": "server",
+          "columnsFrom": [
+            "server_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "server_access_member_id_server_id_unique": {
+          "name": "server_access_member_id_server_id_unique",
+          "nullsNotDistinct": true,
+          "columns": [
+            "member_id",
+            "server_id"
           ]
         }
       },
@@ -4266,6 +4353,15 @@
         "socket_drop",
         "shutdown_event",
         "auth_failed"
+      ]
+    },
+    "public.server_role": {
+      "name": "server_role",
+      "schema": "public",
+      "values": [
+        "viewer",
+        "moderator",
+        "manager"
       ]
     },
     "public.snapshot_kind": {

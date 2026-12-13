@@ -10,6 +10,7 @@ import {
 } from '../helpers/integration.js'
 
 const UPDATE_FORBIDDEN = 'YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER'
+const DELETE_FORBIDDEN = 'YOU_ARE_NOT_ALLOWED_TO_DELETE_THIS_MEMBER'
 const ONLY_OWNER = 'YOU_CANNOT_LEAVE_THE_ORGANIZATION_AS_THE_ONLY_OWNER'
 const NO_OWNER = 'YOU_CANNOT_LEAVE_THE_ORGANIZATION_WITHOUT_AN_OWNER'
 const ORG_UPDATE_FORBIDDEN = 'YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION'
@@ -190,7 +191,32 @@ describe('members through the organization endpoints', () => {
     expect(up.json().code).toBe(UPDATE_FORBIDDEN)
     expect(await roleOf(admin.memberId)).toBe('admin')
 
-    const ok = await setRole(admin.cookie, target.memberId, 'admin')
+    const promote = await setRole(admin.cookie, target.memberId, 'admin')
+    expect(promote.statusCode).toBe(403)
+    expect(promote.json().code).toBe(UPDATE_FORBIDDEN)
+    expect(await roleOf(target.memberId)).toBe('member')
+  })
+
+  it('keeps an admin from demoting or removing another admin', async () => {
+    const admin = await addUser('admin')
+    const other = await addUser('admin')
+
+    const demote = await setRole(admin.cookie, other.memberId, 'member')
+    expect(demote.statusCode).toBe(403)
+    expect(demote.json().code).toBe(UPDATE_FORBIDDEN)
+
+    const kick = await remove(admin.cookie, other.memberId)
+    expect(kick.statusCode).toBe(403)
+    expect(kick.json().code).toBe(DELETE_FORBIDDEN)
+    const byEmail = await remove(admin.cookie, other.email)
+    expect(byEmail.statusCode).toBe(403)
+    expect(byEmail.json().code).toBe(DELETE_FORBIDDEN)
+    expect(await roleOf(other.memberId)).toBe('admin')
+  })
+
+  it('lets an owner promote a member to admin', async () => {
+    const target = await addUser('member')
+    const ok = await setRole(ownerCookie, target.memberId, 'admin')
     expect(ok.statusCode).toBe(200)
     expect(ok.json()).toMatchObject({ id: target.memberId, role: 'admin' })
   })

@@ -20,7 +20,7 @@ const servers: FastifyPluginAsyncZod = async (fastify) => {
   fastify.get(
     '',
     {
-      config: { permissions: { server: ['read'] } },
+      config: { permissions: { community: ['read'] } },
       schema: {
         operationId: 'listServers',
         tags: ['servers'],

@@ -1,4 +1,4 @@
-import { can } from '@ormod/auth'
+import { can, hasRole } from '@ormod/auth'
 import type { DbClient, SQL } from '@ormod/database'
 import { and, eq, ilike, schedule } from '@ormod/database'
 import { getNextMillis } from 'bullmq'
@@ -65,13 +65,26 @@ export const ACTION_PERMISSIONS: Record<Action, Parameters<typeof can>[1]> = {
   teleport_player: { server: ['operate'] },
   add_to_whitelist: { server: ['manage'] },
   remove_from_whitelist: { server: ['manage'] },
-  set_admin: { server: ['manage'] },
-  remove_admin: { server: ['manage'] },
+  set_admin: { server: ['permissions'] },
+  remove_admin: { server: ['permissions'] },
 }
 
-const checkActions = (role: string, ...actions: (Action | undefined)[]) => {
-  for (const action of actions) {
-    if (action && !can(role, ACTION_PERMISSIONS[action])) {
+interface Job {
+  action?: Action
+  params?: unknown
+}
+
+// setting the game's server level is the owner's call, scheduled or not
+const checkJobs = (role: string, ...jobs: Job[]) => {
+  for (const { action, params } of jobs) {
+    if (!action) continue
+    if (!can(role, ACTION_PERMISSIONS[action])) throw new PermissionDenied()
+    const level = (params as { permission?: string } | null)?.permission
+    if (
+      action === 'set_admin' &&
+      level === 'server' &&
+      !hasRole(role, 'owner')
+    ) {
       throw new PermissionDenied()
     }
   }
@@ -152,7 +165,7 @@ export const createSchedule: Handler<typeof createScheduleSchema> = async (
 ) => {
   const { db, schedules } = request.server
   const { organizationId, userId, role } = request.member
-  checkActions(role, request.body.action)
+  checkJobs(role, request.body)
   checkCron(request.body.pattern, request.body.tz)
   await assertServers(db, organizationId, request.body.serverIds)
   const [row] = await db
@@ -192,7 +205,7 @@ export const updateSchedule: Handler<typeof updateScheduleSchema> = async (
     organizationId,
     request.params.scheduleId
   )
-  checkActions(role, current.action, request.body.action)
+  checkJobs(role, current, request.body)
   checkCron(request.body.pattern, request.body.tz)
   if (request.body.serverIds) {
     await assertServers(db, organizationId, request.body.serverIds)
@@ -220,7 +233,7 @@ export const deleteSchedule: Handler<typeof deleteScheduleSchema> = async (
     organizationId,
     request.params.scheduleId
   )
-  checkActions(role, current.action)
+  checkJobs(role, current)
   await db.delete(schedule).where(eq(schedule.id, current.id))
   await schedules.remove(current.id)
   return reply.code(204).send()

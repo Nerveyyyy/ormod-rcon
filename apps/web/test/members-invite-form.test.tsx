@@ -38,6 +38,7 @@ describe('InviteForm', () => {
       expect(inviteMember).toHaveBeenCalledWith({
         email: 'new@b.co',
         role: 'admin',
+        serverRoles: [],
       })
     })
     expect(
@@ -59,6 +60,31 @@ describe('InviteForm', () => {
       expect(inviteMember).toHaveBeenCalledWith({
         email: 'new@b.co',
         role: 'member',
+        serverRoles: [],
+      })
+    })
+  })
+
+  it('sends one grant for every server', async () => {
+    inviteMember.mockResolvedValue({ data: { id: 'inv1' }, error: null })
+    render(wrap(<InviteForm />))
+
+    fireEvent.change(screen.getByLabelText('Email'), {
+      target: { value: 'new@b.co' },
+    })
+    fireEvent.change(screen.getByLabelText('Server access'), {
+      target: { value: 'all' },
+    })
+    fireEvent.change(screen.getByLabelText('Role on all servers'), {
+      target: { value: 'moderator' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /create invite link/i }))
+
+    await waitFor(() => {
+      expect(inviteMember).toHaveBeenCalledWith({
+        email: 'new@b.co',
+        role: 'member',
+        serverRoles: [{ serverId: null, role: 'moderator' }],
       })
     })
   })

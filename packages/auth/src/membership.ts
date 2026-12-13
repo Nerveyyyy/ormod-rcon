@@ -1,5 +1,7 @@
 import type { DbClient } from '@ormod/database'
-import { and, asc, eq, member } from '@ormod/database'
+import { and, asc, eq, member, serverAccess } from '@ormod/database'
+import type { ServerGrant } from './permissions.js'
+import { can } from './permissions.js'
 
 export interface Membership {
   organizationId: string
@@ -25,4 +27,25 @@ export const findMembership = async (
     .orderBy(asc(member.createdAt))
     .limit(1)
   return row ?? null
+}
+
+// owners and admins act as manager on every server without a grant
+export const findGrants = async (
+  db: DbClient,
+  userId: string,
+  membership: Membership
+): Promise<ServerGrant[]> => {
+  if (can(membership.role, { server: ['manage'] })) {
+    return [{ serverId: null, role: 'manager' }]
+  }
+  return db
+    .select({ serverId: serverAccess.serverId, role: serverAccess.role })
+    .from(serverAccess)
+    .innerJoin(member, eq(member.id, serverAccess.memberId))
+    .where(
+      and(
+        eq(member.userId, userId),
+        eq(member.organizationId, membership.organizationId)
+      )
+    )
 }

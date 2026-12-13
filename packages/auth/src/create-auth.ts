@@ -8,7 +8,7 @@ import type { BetterAuthOptions } from 'better-auth'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { captcha, jwt, organization, twoFactor } from 'better-auth/plugins'
-import { afterHook, beforeHook } from './hooks.js'
+import { authHooks } from './hooks.js'
 import { findMembership } from './membership.js'
 import { ac, roles } from './permissions.js'
 
@@ -47,10 +47,6 @@ export const authBaseOptions = {
     },
     // this only applies to unverified users, and no mail ever verifies one
     changeEmail: { enabled: true, updateEmailWithoutVerification: true },
-  },
-  hooks: {
-    before: beforeHook,
-    after: afterHook,
   },
   // There is one community, so organization lifecycle paths stay off. An
   // invited sign-up joins in the after hook, so accepting, rejecting and
@@ -147,6 +143,7 @@ export const createAuth = (opts: CreateAuthOptions) => {
     rateLimit: { ...authBaseOptions.rateLimit, enabled: secure },
     advanced: { ...authBaseOptions.advanced, useSecureCookies: secure },
     database: drizzleAdapter(opts.db, { provider: 'pg' }),
+    hooks: authHooks(opts.db),
     secret: opts.secret,
     logger: opts.logger,
     baseURL: opts.baseURL,
@@ -176,6 +173,14 @@ export const createAuth = (opts: CreateAuthOptions) => {
         ac,
         roles,
         allowUserToCreateOrganization: false,
+        schema: {
+          invitation: {
+            additionalFields: {
+              // ServerGrant[], copied into server_access on sign-up
+              serverRoles: { type: 'json', required: false },
+            },
+          },
+        },
       }),
       twoFactor(),
       passkey({ rpName: 'ORMOD RCON' }),

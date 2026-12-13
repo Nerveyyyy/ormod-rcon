@@ -6,7 +6,7 @@ const community: FastifyPluginAsyncZod = async (fastify) => {
   fastify.get(
     '',
     {
-      config: { permissions: { server: ['read'] } },
+      config: { permissions: { community: ['read'] } },
       schema: {
         operationId: 'getCommunity',
         tags: ['community'],

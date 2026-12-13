@@ -6,7 +6,7 @@ const stream: FastifyPluginAsyncZod = async (fastify) => {
     '',
     {
       sse: 'only',
-      config: { permissions: { server: ['read'] } },
+      config: { permissions: { community: ['read'] } },
       schema: {
         tags: ['servers'],
         summary: 'Stream connection status changes for every server',

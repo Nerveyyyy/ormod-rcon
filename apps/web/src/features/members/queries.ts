@@ -1,4 +1,5 @@
 import type { Invitation } from '@ormod/api/schemas/invitations'
+import type { ServerRole } from '@ormod/api/schemas/servers'
 import {
   queryOptions,
   useMutation,
@@ -43,11 +44,19 @@ export const useInviteMember = () => {
     mutationFn: async ({
       email,
       role,
+      serverRoles,
     }: {
       email: string
       role: 'admin' | 'member'
+      serverRoles: { serverId: string | null; role: ServerRole }[]
     }) => {
-      return unwrap(await authClient.organization.inviteMember({ email, role }))
+      return unwrap(
+        await authClient.organization.inviteMember({
+          email,
+          role,
+          serverRoles,
+        })
+      )
     },
     onSuccess: (): Promise<void> => {
       return queryClient.invalidateQueries({ queryKey: MEMBERS_KEY })

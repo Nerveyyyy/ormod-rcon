@@ -1,9 +1,12 @@
 import { randomUUIDv7 } from 'node:crypto'
+import type { ServerGrant, ServerRole } from '@ormod/auth'
+import { roleOn, serversWhere } from '@ormod/auth'
 import type { DbClient, SQL } from '@ormod/database'
 import {
   and,
   eq,
   ilike,
+  inArray,
   isUniqueViolation,
   or,
   schedule,
@@ -43,7 +46,11 @@ const COLUMNS = {
 type Row = Pick<typeof server.$inferSelect, keyof typeof COLUMNS>
 
 // explicit fields, because create and update hand in the full row
-const toServer = (row: Row, status: ConnectionStatus): Server => {
+const toServer = (
+  row: Row,
+  status: ConnectionStatus,
+  role: ServerRole
+): Server => {
   return {
     id: row.id,
     name: row.name,
@@ -55,6 +62,7 @@ const toServer = (row: Row, status: ConnectionStatus): Server => {
     reportedName: row.reportedName,
     reportedVersion: row.reportedVersion,
     status,
+    role,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
@@ -64,10 +72,13 @@ export const listServers: Handler<typeof listServersSchema> = async (
   request
 ) => {
   const { db, rcon } = request.server
+  const { grants } = request.member
   const query = request.query
   const filters: (SQL | undefined)[] = [
     eq(server.organizationId, request.member.organizationId),
   ]
+  const visible = serversWhere(grants, { server: ['read'] })
+  if (visible) filters.push(inArray(server.id, visible))
   if (query.secure !== undefined) filters.push(eq(server.secure, query.secure))
   if (query.q) {
     const pattern = `%${escapeLike(query.q)}%`
@@ -97,7 +108,7 @@ export const listServers: Handler<typeof listServersSchema> = async (
   )
   return {
     items: items.map((row) => {
-      return toServer(row, rcon.status(row.id))
+      return toServer(row, rcon.status(row.id), roleOn(grants, row.id)!)
     }),
     nextCursor,
   }
@@ -107,14 +118,15 @@ const findServer = async (
   db: DbClient,
   rcon: RconManager,
   organizationId: string,
-  serverId: string
+  serverId: string,
+  grants: ServerGrant[]
 ): Promise<Server> => {
   const [row] = await db
     .select(COLUMNS)
     .from(server)
     .where(ownServer(organizationId, serverId))
   if (!row) throw new ServerNotFound()
-  return toServer(row, rcon.status(row.id))
+  return toServer(row, rcon.status(row.id), roleOn(grants, row.id)!)
 }
 
 export const getServer: Handler<typeof getServerSchema> = async (request) => {
@@ -123,7 +135,8 @@ export const getServer: Handler<typeof getServerSchema> = async (request) => {
     db,
     rcon,
     request.member.organizationId,
-    request.params.serverId
+    request.params.serverId,
+    request.member.grants
   )
 }
 
@@ -145,7 +158,9 @@ export const createServer: Handler<typeof createServerSchema> = async (
       })
       .returning()
     await rcon.create(row!)
-    return reply.code(201).send(toServer(row!, rcon.status(id)))
+    return reply
+      .code(201)
+      .send(toServer(row!, rcon.status(id), roleOn(request.member.grants, id)!))
   } catch (err) {
     if (isUniqueViolation(err)) throw new ServerExists()
     throw err
@@ -156,7 +171,7 @@ export const updateServer: Handler<typeof updateServerSchema> = async (
   request
 ) => {
   const { db, encrypter, rcon } = request.server
-  const { organizationId } = request.member
+  const { organizationId, grants } = request.member
   const { serverId } = request.params
   const { password, ...body } = request.body
   const values = {
@@ -166,7 +181,7 @@ export const updateServer: Handler<typeof updateServerSchema> = async (
       : { password: encrypter.encrypt(password, serverId) }),
   }
   if (Object.keys(values).length === 0) {
-    return findServer(db, rcon, organizationId, serverId)
+    return findServer(db, rcon, organizationId, serverId, grants)
   }
   try {
     const [row] = await db
@@ -176,7 +191,7 @@ export const updateServer: Handler<typeof updateServerSchema> = async (
       .returning()
     if (!row) throw new ServerNotFound()
     rcon.update(row)
-    return toServer(row, rcon.status(serverId))
+    return toServer(row, rcon.status(serverId), roleOn(grants, serverId)!)
   } catch (err) {
     if (isUniqueViolation(err)) throw new ServerExists()
     throw err

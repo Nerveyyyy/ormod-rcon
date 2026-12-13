@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, randomUUIDv7 } from 'node:crypto'
+import type { ServerGrant } from '@ormod/auth'
 import {
   createDatabase,
   eq,
@@ -6,6 +7,7 @@ import {
   member,
   organization,
   server,
+  serverAccess,
   twoFactor,
   user,
 } from '@ormod/database'
@@ -149,6 +151,42 @@ export const asUser = async (
 ): Promise<string> => {
   const email = `${role}@example.com`
   await createAccount(app, { email, password: TEST_PASSWORD, role, name })
+  const { res, cookie } = await signIn(app, email, TEST_PASSWORD)
+  expect(res.statusCode).toBe(200)
+  return cookie
+}
+
+// gives the user's membership these server roles
+const grant = async (
+  app: FastifyInstance,
+  userId: string,
+  grants: ServerGrant[]
+): Promise<void> => {
+  const [row] = await app.db
+    .select({ id: member.id })
+    .from(member)
+    .where(eq(member.userId, userId))
+  await app.db.insert(serverAccess).values(
+    grants.map((entry) => {
+      return { memberId: row!.id, ...entry }
+    })
+  )
+}
+
+// a signed-in member with these server roles, none by default
+export const asMember = async (
+  app: FastifyInstance,
+  name: string,
+  grants: ServerGrant[] = []
+): Promise<string> => {
+  const email = `${name}@example.com`
+  const userId = await createAccount(app, {
+    email,
+    password: TEST_PASSWORD,
+    role: 'member',
+    name,
+  })
+  if (grants.length > 0) await grant(app, userId, grants)
   const { res, cookie } = await signIn(app, email, TEST_PASSWORD)
   expect(res.statusCode).toBe(200)
   return cookie

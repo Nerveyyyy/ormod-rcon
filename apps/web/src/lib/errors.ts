@@ -39,6 +39,7 @@ const API_MESSAGES = {
   PLAYER_ALREADY_WATCHED: m.error_player_already_watched,
   WATCH_NOT_FOUND: m.error_watch_not_found,
   INVITATION_NOT_FOUND: m.error_invitation_not_found,
+  MEMBER_NOT_FOUND: m.error_member_not_found,
 } satisfies Record<ErrorCode, () => string>
 
 const insecureContext = (): string => {

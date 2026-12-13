@@ -1,8 +1,14 @@
-import type { SQL } from '@ormod/database'
-import { and, eq, ilike, or, watchedPlayer } from '@ormod/database'
+import type { ServerGrant } from '@ormod/auth'
+import { canOnServer } from '@ormod/auth'
+import type { DbClient, SQL } from '@ormod/database'
+import { and, eq, ilike, or, server, watchedPlayer } from '@ormod/database'
 import { assertPlayer } from '../../../lib/assert-player.js'
 import { assertServers } from '../../../lib/assert-server.js'
-import { PlayerAlreadyWatched, WatchNotFound } from '../../../lib/errors.js'
+import {
+  PermissionDenied,
+  PlayerAlreadyWatched,
+  WatchNotFound,
+} from '../../../lib/errors.js'
 import { escapeLike, paginate } from '../../../lib/paginate.js'
 import type { Handler } from '../../../lib/server.js'
 import { toWire } from '../../../lib/wire.js'
@@ -26,6 +32,31 @@ const ownWatch = (organizationId: string, steamId: string) => {
     eq(watchedPlayer.organizationId, organizationId),
     eq(watchedPlayer.steamId, steamId)
   )
+}
+
+// an empty list is every server of the community
+const assertOperate = async (
+  db: DbClient,
+  organizationId: string,
+  grants: ServerGrant[],
+  serverIds: string[]
+): Promise<void> => {
+  const covered =
+    serverIds.length > 0
+      ? serverIds
+      : (
+          await db
+            .select({ id: server.id })
+            .from(server)
+            .where(eq(server.organizationId, organizationId))
+        ).map((row) => {
+          return row.id
+        })
+  for (const id of covered) {
+    if (!canOnServer(grants, { server: ['operate'] }, id)) {
+      throw new PermissionDenied()
+    }
+  }
 }
 
 export const listWatchedPlayers: Handler<
@@ -72,9 +103,10 @@ export const watchPlayer: Handler<typeof watchPlayerSchema> = async (
   reply
 ) => {
   const { db } = request.server
-  const { organizationId, userId } = request.member
+  const { organizationId, userId, grants } = request.member
   await assertPlayer(db, organizationId, request.body.steamId)
   await assertServers(db, organizationId, request.body.serverIds)
+  await assertOperate(db, organizationId, grants, request.body.serverIds)
   const [row] = await db
     .insert(watchedPlayer)
     .values({ ...request.body, organizationId, addedByUserId: userId })
@@ -88,35 +120,35 @@ export const updateWatchedPlayer: Handler<
   typeof updateWatchedPlayerSchema
 > = async (request) => {
   const { db } = request.server
-  const { organizationId } = request.member
-  const { steamId } = request.params
+  const { organizationId, grants } = request.member
+  const where = ownWatch(organizationId, request.params.steamId)
+  const [current] = await db.select(columns).from(watchedPlayer).where(where)
+  if (!current) throw new WatchNotFound()
+  await assertOperate(db, organizationId, grants, current.serverIds)
   if (request.body.serverIds) {
     await assertServers(db, organizationId, request.body.serverIds)
+    await assertOperate(db, organizationId, grants, request.body.serverIds)
   }
-  const where = ownWatch(organizationId, steamId)
   // an empty body would make drizzle build an update with no columns
-  const query =
-    Object.keys(request.body).length === 0
-      ? db.select(columns).from(watchedPlayer).where(where)
-      : db
-          .update(watchedPlayer)
-          .set(request.body)
-          .where(where)
-          .returning(columns)
-  const [row] = await query
-  if (!row) throw new WatchNotFound()
-  return toWire(row)
+  if (Object.keys(request.body).length === 0) return toWire(current)
+  const [row] = await db
+    .update(watchedPlayer)
+    .set(request.body)
+    .where(where)
+    .returning(columns)
+  return toWire(row!)
 }
 
 export const unwatchPlayer: Handler<typeof unwatchPlayerSchema> = async (
   request,
   reply
 ) => {
-  const { organizationId } = request.member
-  const deleted = await request.server.db
-    .delete(watchedPlayer)
-    .where(ownWatch(organizationId, request.params.steamId))
-    .returning({ id: watchedPlayer.id })
-  if (deleted.length === 0) throw new WatchNotFound()
+  const { db } = request.server
+  const { organizationId, grants } = request.member
+  const where = ownWatch(organizationId, request.params.steamId)
+  const [current] = await db.select(columns).from(watchedPlayer).where(where)
+  if (!current) throw new WatchNotFound()
+  await assertOperate(db, organizationId, grants, current.serverIds)
+  await db.delete(watchedPlayer).where(where)
   return reply.code(204).send()
 }

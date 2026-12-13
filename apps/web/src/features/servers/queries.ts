@@ -47,6 +47,13 @@ export const serversInfiniteQueryOptions = (search: ServersSearch) => {
   })
 }
 
+export const serverOptionsQueryOptions = queryOptions({
+  queryKey: [...SERVERS_KEY, 'options'],
+  queryFn: () => {
+    return api<ServerPage>('/api/servers', { query: { limit: 100 } })
+  },
+})
+
 export const serverQueryOptions = (id: string) => {
   return queryOptions({
     queryKey: [...SERVERS_KEY, 'detail', id],

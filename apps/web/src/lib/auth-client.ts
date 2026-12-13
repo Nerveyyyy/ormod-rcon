@@ -3,6 +3,7 @@ import { passkeyClient } from '@better-auth/passkey/client'
 import { ac, roles } from '@ormod/auth/permissions'
 import {
   inferAdditionalFields,
+  inferOrgAdditionalFields,
   organizationClient,
   twoFactorClient,
 } from 'better-auth/client/plugins'
@@ -39,7 +40,15 @@ export const authClient = createAuthClient({
   plugins: [
     twoFactorClient(),
     passkeyClient(),
-    organizationClient({ ac, roles }),
+    organizationClient({
+      ac,
+      roles,
+      schema: inferOrgAdditionalFields({
+        invitation: {
+          additionalFields: { serverRoles: { type: 'json', required: false } },
+        },
+      }),
+    }),
     // carries the signed authorization query through sign-in and consent
     oauthProviderClient(),
     inferAdditionalFields({

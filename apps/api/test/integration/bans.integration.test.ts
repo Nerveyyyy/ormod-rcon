@@ -1,4 +1,5 @@
 import { randomUUIDv7 } from 'node:crypto'
+import type { ServerGrant } from '@ormod/auth'
 import {
   and,
   auditLog,
@@ -18,7 +19,13 @@ import {
   it,
   vi,
 } from 'vitest'
-import { asUser, call, settle, startApp } from '../helpers/integration.js'
+import {
+  asMember,
+  asUser,
+  call,
+  settle,
+  startApp,
+} from '../helpers/integration.js'
 import type { StubRcon } from '../helpers/stub-rcon.js'
 import { stubFactory } from '../helpers/stub-rcon.js'
 
@@ -189,7 +196,7 @@ describe('/api/bans', () => {
     app = (await startApp({}, { createRcon: stubs.createRcon })).app
     owner = await asUser(app, 'owner')
     admin = await asUser(app, 'admin')
-    member = await asUser(app, 'member')
+    member = await asMember(app, 'member', [{ serverId: null, role: 'viewer' }])
     const [org] = await app.db.select().from(organization)
     organizationId = org!.id
   })
@@ -851,6 +858,130 @@ describe('/api/bans', () => {
       expect(lift403.statusCode).toBe(403)
       expect(banCommands(stub)).toEqual([])
       expect((await bansOf(steamId))[0]!.liftedAt).toBeNull()
+    })
+  })
+
+  describe('server roles', () => {
+    let named = 0
+
+    const holding = (...grants: ServerGrant[]) => {
+      named += 1
+      return asMember(app, `ban-role-${named}`, grants)
+    }
+
+    const ban403 = async (cookie: string, body: object) => {
+      const res = await call(app, cookie, 'POST', '/api/bans', body)
+      expect(res.statusCode).toBe(403)
+      expect(res.json().code).toBe('PERMISSION_DENIED')
+    }
+
+    it('refuses all servers unless the caller can ban on every one', async () => {
+      const first = await makeServer()
+      const second = await makeServer()
+      const some = await holding(
+        { serverId: first.id, role: 'moderator' },
+        { serverId: second.id, role: 'viewer' }
+      )
+      const both = await holding(
+        { serverId: first.id, role: 'moderator' },
+        { serverId: second.id, role: 'moderator' }
+      )
+      const everywhere = await holding({ serverId: null, role: 'moderator' })
+      const body = (scope: string, serverIds?: string[]) => {
+        return { steamId: steam(), reason: 'x', scope, serverIds }
+      }
+
+      await ban403(some, body('all'))
+      expect(
+        (
+          await call(
+            app,
+            some,
+            'POST',
+            '/api/bans',
+            body('servers', [first.id])
+          )
+        ).statusCode
+      ).toBe(201)
+      expect(
+        (await call(app, both, 'POST', '/api/bans', body('all'))).statusCode
+      ).toBe(201)
+      expect(
+        (await call(app, everywhere, 'POST', '/api/bans', body('all')))
+          .statusCode
+      ).toBe(201)
+    })
+
+    it('refuses a ban on a server where the caller only views', async () => {
+      const first = await makeServer()
+      const second = await makeServer()
+      const some = await holding(
+        { serverId: first.id, role: 'moderator' },
+        { serverId: second.id, role: 'viewer' }
+      )
+      const steamId = steam()
+      await ban403(some, {
+        steamId,
+        reason: 'x',
+        scope: 'servers',
+        serverIds: [first.id, second.id],
+      })
+      expect(await bansOf(steamId)).toEqual([])
+    })
+
+    it('hides bans on servers the caller cannot view', async () => {
+      const first = await makeServer()
+      const second = await makeServer()
+      const onFirst = await placeBan({
+        steamId: steam(),
+        reason: 'x',
+        scope: 'servers',
+        serverIds: [first.id],
+      })
+      const onSecond = await placeBan({
+        steamId: steam(),
+        reason: 'x',
+        scope: 'servers',
+        serverIds: [second.id],
+      })
+      const viewer = await holding({ serverId: first.id, role: 'viewer' })
+
+      const list = await call(app, viewer, 'GET', '/api/bans')
+      expect(
+        (list.json() as { items: { id: string }[] }).items.map((item) => {
+          return item.id
+        })
+      ).toEqual([onFirst.id])
+      expect(
+        (await call(app, viewer, 'GET', `/api/bans/${onFirst.id}`)).statusCode
+      ).toBe(200)
+      const hidden = await call(app, viewer, 'GET', `/api/bans/${onSecond.id}`)
+      expect(hidden.statusCode).toBe(404)
+      expect(hidden.json().code).toBe('BAN_NOT_FOUND')
+    })
+
+    it('refuses a lift when the ban spans a server the caller does not moderate', async () => {
+      const first = await makeServer()
+      const second = await makeServer()
+      const created = await placeBan({
+        steamId: steam(),
+        reason: 'x',
+        scope: 'all',
+      })
+      const some = await holding(
+        { serverId: first.id, role: 'moderator' },
+        { serverId: second.id, role: 'viewer' }
+      )
+      const both = await holding(
+        { serverId: first.id, role: 'moderator' },
+        { serverId: second.id, role: 'moderator' }
+      )
+      const url = `/api/bans/${created.id}/lift`
+
+      const refused = await call(app, some, 'POST', url)
+      expect(refused.statusCode).toBe(403)
+      expect(refused.json().code).toBe('PERMISSION_DENIED')
+      expect((await call(app, both, 'POST', url)).statusCode).toBe(200)
     })
   })
 })

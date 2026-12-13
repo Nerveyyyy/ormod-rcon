@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ServerNotFound, ServerOffline } from '../../src/lib/errors.js'
 import { mcpCaller } from '../../src/lib/mcp-caller.js'
 import type { LiveRecord } from '../../src/rcon/live.js'
-import { asUser, call, startApp } from '../helpers/integration.js'
+import { asMember, asUser, call, startApp } from '../helpers/integration.js'
 import { stubFactory } from '../helpers/stub-rcon.js'
 
 describe('audit hook and rcon client', () => {
@@ -172,6 +172,50 @@ describe('audit hook and rcon client', () => {
       actorType: 'mcp',
       channel: 'mcp',
       actorId: caller!.user.id,
+    })
+  })
+
+  describe('reading the log', () => {
+    const ids = async (cookie: string) => {
+      const res = await call(app, cookie, 'GET', '/api/audit?limit=100')
+      expect(res.statusCode).toBe(200)
+      return (res.json().items as { target: string }[]).map((item) => {
+        return item.target
+      })
+    }
+
+    it('scopes rows to the servers a member can read', async () => {
+      const seen = (await create()).json().id as string
+      const hidden = (await create()).json().id as string
+      await call(app, owner, 'PATCH', `/api/servers/${seen}`, { name: 'a' })
+      await call(app, owner, 'PATCH', `/api/servers/${hidden}`, { name: 'b' })
+      const created = (await create()).json().id as string
+      await rowFor('server.create', created)
+      await rowFor('server.update', seen)
+      await rowFor('server.update', hidden)
+
+      const viewer = await asMember(app, 'audit-viewer', [
+        { serverId: seen, role: 'viewer' },
+      ])
+      const mine = await ids(viewer)
+      expect(mine).toContain(seen)
+      expect(mine).not.toContain(hidden)
+      expect(mine).not.toContain(created)
+
+      const everywhere = await asMember(app, 'audit-everywhere', [
+        { serverId: null, role: 'viewer' },
+      ])
+      const all = await ids(everywhere)
+      expect(all).toEqual(expect.arrayContaining([seen, hidden]))
+      expect(all).not.toContain(created)
+
+      const admin = await asUser(app, 'admin')
+      expect(await ids(admin)).toEqual(
+        expect.arrayContaining([seen, hidden, created])
+      )
+      expect(await ids(owner)).toEqual(
+        expect.arrayContaining([seen, hidden, created])
+      )
     })
   })
 

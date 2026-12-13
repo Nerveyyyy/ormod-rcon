@@ -1,7 +1,6 @@
-import { can, fromNodeHeaders } from '@ormod/auth'
+import { fromNodeHeaders } from '@ormod/auth'
 import type { DbClient } from '@ormod/database'
 import { eq, organization, organizationSettings } from '@ormod/database'
-import { PermissionDenied } from '../../lib/errors.js'
 import { loadFlagSettings } from '../../lib/player-flags.js'
 import type { Handler } from '../../lib/server.js'
 import type { getCommunitySchema, updateCommunitySchema } from './schemas.js'
@@ -28,12 +27,9 @@ export const updateCommunity: Handler<typeof updateCommunitySchema> = async (
   request
 ) => {
   const { db, auth } = request.server
-  const { organizationId, role } = request.member
+  const { organizationId } = request.member
   const { name, logo, ...thresholds } = request.body
   if (name !== undefined || logo !== undefined) {
-    if (!can(role, { organization: ['update'] })) {
-      throw new PermissionDenied()
-    }
     await auth.api.updateOrganization({
       headers: fromNodeHeaders(request.headers),
       body: { organizationId, data: { name, logo } },

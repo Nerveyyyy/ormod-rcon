@@ -10,7 +10,7 @@ import {
   unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
-import { organization } from './auth.js'
+import { member, organization } from './auth.js'
 
 // Timestamps keep millisecond precision so a list cursor, which carries a JS
 // Date, matches the stored value exactly.
@@ -76,5 +76,38 @@ export const connectionGap = pgTable(
         .on(table.serverId)
         .where(sql`${table.endedAt} is null`),
     ]
+  }
+)
+
+export const serverRoleEnum = pgEnum('server_role', [
+  'viewer',
+  'moderator',
+  'manager',
+])
+
+export const serverAccess = pgTable(
+  'server_access',
+  {
+    id: text('id').primaryKey().$defaultFn(randomUUIDv7),
+    memberId: text('member_id')
+      .notNull()
+      .references(
+        () => {
+          return member.id
+        },
+        { onDelete: 'cascade' }
+      ),
+    // null is every server, current and future
+    serverId: text('server_id').references(
+      () => {
+        return server.id
+      },
+      { onDelete: 'cascade' }
+    ),
+    role: serverRoleEnum('role').notNull(),
+    createdAt: timestamp('created_at', { precision: 3 }).defaultNow().notNull(),
+  },
+  (table) => {
+    return [unique().on(table.memberId, table.serverId).nullsNotDistinct()]
   }
 )

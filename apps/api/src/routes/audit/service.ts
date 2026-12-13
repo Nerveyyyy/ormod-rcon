@@ -1,4 +1,5 @@
-import { and, auditLog, eq } from '@ormod/database'
+import { can, serversWhere } from '@ormod/auth'
+import { and, auditLog, eq, inArray, isNotNull } from '@ormod/database'
 import { paginate } from '../../lib/paginate.js'
 import type { Handler } from '../../lib/server.js'
 import { toWire } from '../../lib/wire.js'
@@ -9,13 +10,22 @@ export const listAuditLog: Handler<typeof listAuditLogSchema> = async (
 ) => {
   const { db } = request.server
   const query = request.query
+  const { organizationId, role, grants } = request.member
+  const readable = serversWhere(grants, { server: ['read'] })
+  // a member's rows without a server stay hidden
+  const scope = can(role, { server: ['update'] })
+    ? undefined
+    : readable
+      ? inArray(auditLog.serverId, readable)
+      : isNotNull(auditLog.serverId)
   const { items, nextCursor } = await paginate(
     query,
     {
       sortColumns: { createdAt: auditLog.createdAt },
       idColumn: auditLog.id,
       where: and(
-        eq(auditLog.organizationId, request.member.organizationId),
+        eq(auditLog.organizationId, organizationId),
+        scope,
         query.serverId ? eq(auditLog.serverId, query.serverId) : undefined,
         query.actorId ? eq(auditLog.actorId, query.actorId) : undefined,
         query.action ? eq(auditLog.action, query.action) : undefined

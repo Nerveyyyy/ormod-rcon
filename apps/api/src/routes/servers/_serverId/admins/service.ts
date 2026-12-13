@@ -1,3 +1,5 @@
+import { hasRole } from '@ormod/auth'
+import { PermissionDenied } from '../../../../lib/errors.js'
 import type { Handler } from '../../../../lib/server.js'
 import type {
   listAdminsSchema,
@@ -14,6 +16,9 @@ export const setAdmin: Handler<typeof setAdminSchema> = async (
   reply
 ) => {
   const { steamId, permission } = request.body
+  if (permission === 'server' && !hasRole(request.member.role, 'owner')) {
+    throw new PermissionDenied()
+  }
   await request.rcon.admins.set(steamId, permission)
   return reply.code(204).send()
 }

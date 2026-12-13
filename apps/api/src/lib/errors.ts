@@ -115,6 +115,11 @@ export const InvitationNotFound = createError(
   'this invitation was cancelled, used or has expired',
   404
 )
+export const MemberNotFound = createError(
+  'MEMBER_NOT_FOUND',
+  'member not found',
+  404
+)
 
 // every error above, so the web cannot miss a message for one
 export type ErrorCode = InstanceType<

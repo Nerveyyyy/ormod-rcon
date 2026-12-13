@@ -8,6 +8,10 @@ import {
   SteamId,
 } from '../../lib/schemas.js'
 
+export const ServerRole = z.enum(['viewer', 'moderator', 'manager'])
+
+export type ServerRole = z.output<typeof ServerRole>
+
 export const Server = z.object({
   id: z.string(),
   name: z.string(),
@@ -19,6 +23,7 @@ export const Server = z.object({
   reportedName: z.string().nullable(),
   reportedVersion: z.string().nullable(),
   status: ConnectionStatus,
+  role: ServerRole,
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 })

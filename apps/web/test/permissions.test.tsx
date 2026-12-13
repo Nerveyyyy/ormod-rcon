@@ -35,6 +35,7 @@ const actions = async (role: string): Promise<Record<string, boolean>> => {
   const { result } = renderHook(
     () => {
       return {
+        loaded: useCan({ community: ['read'] }),
         read: useCan({ server: ['read'] }),
         create: useCan({ server: ['create'] }),
         update: useCan({ server: ['update'] }),
@@ -44,9 +45,10 @@ const actions = async (role: string): Promise<Record<string, boolean>> => {
     { wrapper: makeWrapper() }
   )
   await waitFor(() => {
-    return expect(result.current.read).toBe(true)
+    return expect(result.current.loaded).toBe(true)
   })
-  return result.current
+  const { loaded: _, ...can } = result.current
+  return can
 }
 
 describe('useCan', () => {
@@ -72,9 +74,9 @@ describe('useCan', () => {
     })
   })
 
-  it('lets a member read only', async () => {
+  it('leaves a member server access to server roles', async () => {
     expect(await actions('member')).toEqual({
-      read: true,
+      read: false,
       create: false,
       update: false,
       delete: false,

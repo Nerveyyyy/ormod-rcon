@@ -1,3 +1,4 @@
+import { canOnServer, serversWhere } from '@ormod/auth'
 import type { DbClient, SQL } from '@ormod/database'
 import {
   and,
@@ -17,6 +18,7 @@ import {
   BanAlreadyLifted,
   BanNotFound,
   GameCommandFailed,
+  PermissionDenied,
   PlayerAlreadyBanned,
   ServerNotFound,
   ServerOffline,
@@ -87,6 +89,16 @@ const withServers = async (db: DbClient, rows: BanRow[]): Promise<Ban[]> => {
   })
 }
 
+const onServers = (db: DbClient, serverIds: string[]) => {
+  return inArray(
+    ban.id,
+    db
+      .select({ id: banServer.banId })
+      .from(banServer)
+      .where(inArray(banServer.serverId, serverIds))
+  )
+}
+
 const loadBan = async (db: DbClient, banId: string): Promise<Ban> => {
   const [row] = await db.select().from(ban).where(eq(ban.id, banId))
   const [loaded] = await withServers(db, [row!])
@@ -144,6 +156,8 @@ export const listBans: Handler<typeof listBansSchema> = async (request) => {
     )
   }
   if (query.q) filters.push(ilike(ban.reason, `%${escapeLike(query.q)}%`))
+  const visible = serversWhere(request.member.grants, { ban: ['read'] })
+  if (visible) filters.push(onServers(db, visible))
 
   const { items, nextCursor } = await paginate(
     query,
@@ -166,13 +180,15 @@ export const listBans: Handler<typeof listBansSchema> = async (request) => {
 
 export const getBan: Handler<typeof getBanSchema> = async (request) => {
   const { db } = request.server
+  const visible = serversWhere(request.member.grants, { ban: ['read'] })
   const [row] = await db
     .select()
     .from(ban)
     .where(
       and(
         eq(ban.id, request.params.banId),
-        eq(ban.organizationId, request.member.organizationId)
+        eq(ban.organizationId, request.member.organizationId),
+        visible ? onServers(db, visible) : undefined
       )
     )
   if (!row) throw new BanNotFound()
@@ -185,7 +201,7 @@ export const banPlayer: Handler<typeof banPlayerSchema> = async (
   reply
 ) => {
   const { db, live, log, rcon } = request.server
-  const { organizationId, userId } = request.member
+  const { organizationId, userId, grants } = request.member
   const { steamId, reason, scope } = request.body
   const serverIds = [...new Set(request.body.serverIds ?? [])]
 
@@ -200,6 +216,11 @@ export const banPlayer: Handler<typeof banPlayerSchema> = async (
     )
   if (scope === 'servers' && wanted.length !== serverIds.length) {
     throw new ServerNotFound()
+  }
+  for (const row of wanted) {
+    if (!canOnServer(grants, { ban: ['create'] }, row.id)) {
+      throw new PermissionDenied()
+    }
   }
   const online = onlineIn(rcon, organizationId)
   const offline = wanted.filter((row) => {
@@ -291,7 +312,7 @@ export const banPlayer: Handler<typeof banPlayerSchema> = async (
 
 export const liftBan: Handler<typeof liftBanSchema> = async (request) => {
   const { db, log, rcon } = request.server
-  const { organizationId, userId } = request.member
+  const { organizationId, userId, grants } = request.member
   const liftReason = request.body?.reason ?? null
   const { banId } = request.params
 
@@ -305,6 +326,11 @@ export const liftBan: Handler<typeof liftBanSchema> = async (request) => {
     .from(banServer)
     .where(and(eq(banServer.banId, banId), isNull(banServer.liftedAt)))
   if (active.length === 0) throw new BanAlreadyLifted()
+  for (const row of active) {
+    if (!canOnServer(grants, { ban: ['lift'] }, row.serverId)) {
+      throw new PermissionDenied()
+    }
+  }
 
   const online = onlineIn(rcon, organizationId)
   const offline = active.filter((row) => {
