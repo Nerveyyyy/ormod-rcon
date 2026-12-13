@@ -179,7 +179,10 @@ export const InviteForm = (): JSX.Element => {
                               id={`invite-server-${server.id}`}
                               label={server.name}
                               options={[
-                                { value: '', label: m.members_server_role_none() },
+                                {
+                                  value: '',
+                                  label: m.members_server_role_none(),
+                                },
                                 ...SERVER_ROLE_OPTIONS,
                               ]}
                             />

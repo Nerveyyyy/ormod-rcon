@@ -11,6 +11,7 @@ const profile = (overrides: Partial<PlayerProfile> = {}): PlayerProfile => {
     firstSeenAt: '2026-12-01T00:00:00.000Z',
     lastSeenAt: '2026-12-13T00:00:00.000Z',
     online: false,
+    onlineServerIds: [],
     flags: [],
     counts: {
       sessions: 0,
