@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { useAppForm } from '@/components/form/use-app-form'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
+import { SettingsSection } from '@/components/ui/setting-row'
 import { sessionQueryOptions } from '@/features/auth/queries'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
@@ -46,7 +47,7 @@ const PasswordForm = ({
 
   return (
     <form.AppForm>
-      <form.Form className="space-y-3">
+      <form.Form>
         <form.AppField name="password">
           {(field) => {
             return (
@@ -56,11 +57,12 @@ const PasswordForm = ({
                 type="password"
                 autoComplete="current-password"
                 required
+                row
               />
             )
           }}
         </form.AppField>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" className="mt-4" disabled={pending}>
           {submitLabel}
         </Button>
       </form.Form>
@@ -277,19 +279,13 @@ export const TwoFactorSection = (): JSX.Element => {
   }
 
   return (
-    <section className="max-w-xl space-y-4 rounded-md border border-line bg-side p-5">
-      <header className="space-y-1">
-        <h2 className="text-base font-semibold text-fg">
-          {m.account_twofactor_title()}
-        </h2>
-        <p className="text-sm text-muted">
-          {m.account_twofactor_description()}
-        </p>
-      </header>
+    <SettingsSection
+      title={m.account_twofactor_title()}
+      description={m.account_twofactor_description()}
+    >
+      {error && <FormError className="my-3">{errorMessage(error)}</FormError>}
 
-      {error && <FormError>{errorMessage(error)}</FormError>}
-
-      {body()}
-    </section>
+      <div className="pt-3">{body()}</div>
+    </SettingsSection>
   )
 }

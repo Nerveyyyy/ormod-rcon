@@ -59,9 +59,9 @@ export const ServerForm = ({
 
   return (
     <form.AppForm>
-      <form.Form className="max-w-xl space-y-4" noValidate>
+      <form.Form className="max-w-3xl" noValidate>
         {error !== null && error !== undefined && (
-          <FormError>{errorMessage(error)}</FormError>
+          <FormError className="mb-3">{errorMessage(error)}</FormError>
         )}
 
         <form.AppField
@@ -78,6 +78,7 @@ export const ServerForm = ({
                 autoFocus={!editing}
                 maxLength={100}
                 disabled={readOnly}
+                row
               />
             )
           }}
@@ -96,6 +97,7 @@ export const ServerForm = ({
                 label={m.servers_field_host()}
                 maxLength={255}
                 disabled={readOnly}
+                row
               />
             )
           }}
@@ -110,6 +112,7 @@ export const ServerForm = ({
                 type="number"
                 inputMode="numeric"
                 disabled={readOnly}
+                row
               />
             )
           }}
@@ -136,6 +139,7 @@ export const ServerForm = ({
                   autoComplete="new-password"
                   maxLength={256}
                   hint={editing ? m.servers_password_hint() : undefined}
+                  row
                 />
               )
             }}
@@ -148,15 +152,15 @@ export const ServerForm = ({
               <field.CheckboxField
                 id="server-secure"
                 label={m.servers_field_secure()}
-                className="size-4"
                 disabled={readOnly}
+                row
               />
             )
           }}
         </form.AppField>
 
         {!readOnly && (
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending} className="mt-4">
             {pending && (editing ? m.servers_saving() : m.servers_creating())}
             {!pending && (editing ? m.servers_save() : m.servers_create())}
           </Button>

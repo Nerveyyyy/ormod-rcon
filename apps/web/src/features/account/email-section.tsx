@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { useAppForm } from '@/components/form/use-app-form'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
+import { SettingRow, SettingsSection } from '@/components/ui/setting-row'
 import { sessionQueryOptions } from '@/features/auth/queries'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
@@ -32,26 +33,24 @@ export const EmailSection = (): JSX.Element => {
   const unchanged = newEmail === '' || newEmail === me?.email.toLowerCase()
 
   return (
-    <section className="max-w-xl space-y-4 rounded-md border border-line bg-side p-5">
-      <header className="space-y-1">
-        <h2 className="text-base font-semibold text-fg">
-          {m.account_email_title()}
-        </h2>
-        <p className="text-sm text-muted">{m.account_email_description()}</p>
-      </header>
-
+    <SettingsSection
+      title={m.account_email_title()}
+      description={m.account_email_description()}
+    >
       {me && (
-        <p className="text-sm text-fg">
-          {m.account_email_current({ email: me.email })}
-        </p>
+        <SettingRow label={m.account_email_current_label()}>
+          <p className="py-2 text-[14.5px] text-fg">{me.email}</p>
+        </SettingRow>
       )}
 
       {changeEmail.error && (
-        <FormError>{errorMessage(changeEmail.error)}</FormError>
+        <FormError className="my-3">
+          {errorMessage(changeEmail.error)}
+        </FormError>
       )}
 
       <form.AppForm>
-        <form.Form className="space-y-3">
+        <form.Form>
           <form.AppField name="newEmail">
             {(field) => {
               return (
@@ -61,6 +60,7 @@ export const EmailSection = (): JSX.Element => {
                   type="email"
                   autoComplete="email"
                   required
+                  row
                 />
               )
             }}
@@ -75,18 +75,23 @@ export const EmailSection = (): JSX.Element => {
                   type="password"
                   autoComplete="current-password"
                   required
+                  row
                 />
               )
             }}
           </form.AppField>
 
-          <Button type="submit" disabled={changeEmail.isPending || unchanged}>
+          <Button
+            type="submit"
+            className="mt-4"
+            disabled={changeEmail.isPending || unchanged}
+          >
             {changeEmail.isPending
               ? m.account_email_submitting()
               : m.account_email_submit()}
           </Button>
         </form.Form>
       </form.AppForm>
-    </section>
+    </SettingsSection>
   )
 }

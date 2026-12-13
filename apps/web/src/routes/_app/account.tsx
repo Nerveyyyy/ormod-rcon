@@ -16,7 +16,7 @@ const AccountPage = (): JSX.Element => {
         title={m.common_account()}
         crumbs={[<CommunityCrumb key="community" />, m.common_account()]}
       />
-      <div className="space-y-6 px-5 pt-6 pb-12 nav:px-10">
+      <div className="px-5 pt-4 pb-12 nav:px-10">
         <EmailSection />
         <ChangePasswordForm variant="account" />
         <PasskeySection />

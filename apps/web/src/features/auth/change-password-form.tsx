@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { useAppForm } from '@/components/form/use-app-form'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
+import { SettingsSection } from '@/components/ui/setting-row'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
 import { useChangePassword } from './queries'
@@ -46,12 +47,12 @@ export const ChangePasswordForm = ({
   const errors = (
     <>
       {unchanged && (
-        <FormError className={auth ? 'mb-3' : undefined}>
+        <FormError className={auth ? 'mb-3' : 'my-3'}>
           {m.error_password_unchanged()}
         </FormError>
       )}
       {changePassword.error && (
-        <FormError className={auth ? 'mb-3' : undefined}>
+        <FormError className={auth ? 'mb-3' : 'my-3'}>
           {errorMessage(changePassword.error)}
         </FormError>
       )}
@@ -62,9 +63,7 @@ export const ChangePasswordForm = ({
 
   const fields = (
     <form.AppForm>
-      <form.Form
-        className={auth ? 'auth-form auth-form--stacked' : 'space-y-3'}
-      >
+      <form.Form className={auth ? 'auth-form auth-form--stacked' : undefined}>
         {auth && errors}
 
         <form.AppField name="currentPassword">
@@ -78,6 +77,7 @@ export const ChangePasswordForm = ({
                 type="password"
                 autoComplete="current-password"
                 required
+                row={!auth}
               />
             )
           }}
@@ -102,6 +102,7 @@ export const ChangePasswordForm = ({
                 required
                 minLength={8}
                 maxLength={128}
+                row={!auth}
               />
             )
           }}
@@ -111,7 +112,7 @@ export const ChangePasswordForm = ({
           type="submit"
           variant={auth ? 'glow' : undefined}
           size={auth ? 'lg' : undefined}
-          className={auth ? 'mt-1 w-full' : undefined}
+          className={auth ? 'mt-1 w-full' : 'mt-4'}
           disabled={changePassword.isPending}
         >
           {changePassword.isPending
@@ -125,16 +126,12 @@ export const ChangePasswordForm = ({
   if (auth) return fields
 
   return (
-    <section className="max-w-xl space-y-4 rounded-md border border-line bg-side p-5">
-      <header className="space-y-1">
-        <h2 className="text-base font-semibold text-fg">
-          {m.account_password_title()}
-        </h2>
-        <p className="text-sm text-muted">{m.account_password_description()}</p>
-      </header>
-
+    <SettingsSection
+      title={m.account_password_title()}
+      description={m.account_password_description()}
+    >
       {errors}
       {fields}
-    </section>
+    </SettingsSection>
   )
 }

@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { useAppForm } from '@/components/form/use-app-form'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
+import { SettingsSection } from '@/components/ui/setting-row'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
 import {
@@ -44,25 +45,26 @@ export const PasskeySection = (): JSX.Element => {
   const error = addPasskey.error ?? deletePasskey.error ?? passkeys.error
 
   return (
-    <section className="max-w-xl space-y-4 rounded-md border border-line bg-side p-5">
-      <header className="space-y-1">
-        <h2 className="text-base font-semibold text-fg">
-          {m.account_passkeys_title()}
-        </h2>
-        <p className="text-sm text-muted">{m.account_passkeys_description()}</p>
-      </header>
-
-      {error && <FormError>{errorMessage(error)}</FormError>}
+    <SettingsSection
+      title={m.account_passkeys_title()}
+      description={m.account_passkeys_description()}
+    >
+      {error && <FormError className="my-3">{errorMessage(error)}</FormError>}
 
       {passkeys.data?.length === 0 && (
-        <p className="text-sm text-muted">{m.account_passkeys_empty()}</p>
+        <p className="border-b border-line py-3 text-sm text-muted">
+          {m.account_passkeys_empty()}
+        </p>
       )}
 
       {passkeys.data && passkeys.data.length > 0 && (
-        <ul className="divide-y divide-line border-y border-line">
+        <ul>
           {passkeys.data.map((passkey) => {
             return (
-              <li key={passkey.id} className="flex items-center gap-3 py-2">
+              <li
+                key={passkey.id}
+                className="flex items-center gap-3 border-b border-line py-3"
+              >
                 <IconKey size={16} className="text-muted" />
                 <div className="min-w-0 flex-1">
                   <div className="text-sm text-fg">
@@ -128,28 +130,31 @@ export const PasskeySection = (): JSX.Element => {
       )}
 
       <form.AppForm>
-        <form.Form className="flex items-end gap-2">
+        <form.Form>
           <form.AppField name="name">
             {(field) => {
               return (
                 <field.TextField
                   id="passkey-name"
                   label={m.common_name()}
-                  className="flex-1"
-                  labelClassName="text-sm font-normal text-muted"
+                  row
                   maxLength={64}
                   placeholder={m.account_passkeys_name_placeholder()}
                 />
               )
             }}
           </form.AppField>
-          <Button type="submit" disabled={addPasskey.isPending}>
+          <Button
+            type="submit"
+            className="mt-4"
+            disabled={addPasskey.isPending}
+          >
             {addPasskey.isPending
               ? m.account_passkeys_adding()
               : m.account_passkeys_add()}
           </Button>
         </form.Form>
       </form.AppForm>
-    </section>
+    </SettingsSection>
   )
 }
