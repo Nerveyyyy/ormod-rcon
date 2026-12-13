@@ -2,6 +2,7 @@ import { randomUUIDv7 } from 'node:crypto'
 import {
   auditLog,
   eq,
+  gameAudit,
   organization,
   organizationSettings,
   playerSession,
@@ -68,6 +69,23 @@ describe('watched players', () => {
     return { id, stub: stubs.latest(host)! }
   }
 
+  // the on-ready reconcile runs after the status flips and events queue behind
+  // it, so once the marker is written the reconcile is done
+  const settle = async (stub: StubRcon) => {
+    const eventId = randomUUIDv7()
+    stub.gameEvent(
+      { name: 'player.kick', steamId: '76561198000009999', reason: 'marker' },
+      eventId
+    )
+    await vi.waitFor(async () => {
+      const rows = await app.db
+        .select()
+        .from(gameAudit)
+        .where(eq(gameAudit.eventId, eventId))
+      expect(rows).toHaveLength(1)
+    })
+  }
+
   const online = async (): Promise<{ id: string; stub: StubRcon }> => {
     const made = await create()
     made.stub.handlers.set('getplayers', () => {
@@ -77,6 +95,7 @@ describe('watched players', () => {
     await vi.waitFor(() => {
       expect(app.rcon.status(made.id).state).toBe('online')
     })
+    await settle(made.stub)
     return made
   }
 
