@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { listen } from '../use-server-stream'
 import type {
   AlertRow,
@@ -12,10 +12,11 @@ import type {
   LogTab,
   TimelineRow,
 } from './queries'
-import { LOGS_KEY } from './queries'
+import { LOGS_KEY, logQueryOptions } from './queries'
 
-// A row from the stream joins the top of a loaded list. A row the list
-// already holds (the stream and a refetch can both deliver it) is left out.
+// A row from the stream joins the top of a loaded list when the reader asks
+// for it. A row the list already holds (the stream and a refetch can both
+// deliver it) is left out.
 export const prependRow = <T extends { id: string }>(
   data: LogPages<T> | undefined,
   row: T
@@ -36,6 +37,82 @@ export const prependRow = <T extends { id: string }>(
 }
 
 type LiveRow = ChatRow | DeathRow | AlertRow | AuditRow | TimelineRow
+
+// Rows held back for one list, newest first.
+export const holdRow = <T extends { id: string }>(held: T[], row: T): T[] => {
+  return held.some((item) => {
+    return item.id === row.id
+  })
+    ? held
+    : [row, ...held]
+}
+
+// The oldest goes in first so the newest ends on top.
+export const mergeHeld = <T extends { id: string }>(
+  data: LogPages<T> | undefined,
+  held: T[]
+): LogPages<T> | undefined => {
+  return [...held].reverse().reduce((next, row) => {
+    return prependRow(next, row)
+  }, data)
+}
+
+interface Held {
+  queryKey: readonly unknown[]
+  rows: LiveRow[]
+}
+
+const held = new Map<string, Held>()
+const watchers = new Set<() => void>()
+
+const notify = (): void => {
+  for (const watcher of watchers) watcher()
+}
+
+const subscribe = (watcher: () => void): (() => void) => {
+  watchers.add(watcher)
+  return () => {
+    watchers.delete(watcher)
+  }
+}
+
+const clearHeld = (): void => {
+  held.clear()
+  notify()
+}
+
+export const useHeldCount = (
+  serverId: string,
+  tab: LogTab,
+  filters: LogFilters
+): number => {
+  const hash = JSON.stringify(logQueryOptions(serverId, tab, filters).queryKey)
+  return useSyncExternalStore(subscribe, () => {
+    return held.get(hash)?.rows.length ?? 0
+  })
+}
+
+export const useMergeHeld = (
+  serverId: string,
+  tab: LogTab,
+  filters: LogFilters
+): (() => void) => {
+  const queryClient = useQueryClient()
+  const { queryKey } = logQueryOptions(serverId, tab, filters)
+  const hash = JSON.stringify(queryKey)
+  return () => {
+    const entry = held.get(hash)
+    if (!entry) return
+    held.delete(hash)
+    queryClient.setQueryData(
+      queryKey,
+      (data: LogPages<{ id: string }> | undefined) => {
+        return mergeHeld(data, entry.rows)
+      }
+    )
+    notify()
+  }
+}
 
 // whether a row would be in the list the filters ask for
 export const passesFilters = (
@@ -61,8 +138,13 @@ export const passesFilters = (
     case 'anticheat':
     case 'timeline':
       return !steamId || (row as AlertRow | TimelineRow).steamId === steamId
-    case 'events':
-      return !kind || (row as AuditRow).kind === kind
+    case 'events': {
+      const audit = row as AuditRow
+      return (
+        (!kind || audit.kind === kind) &&
+        (!steamId || audit.steamId === steamId)
+      )
+    }
     case 'gaps':
       return false
   }
@@ -99,12 +181,12 @@ const deliver = (
   for (const query of queries) {
     const filters = query.queryKey[4] as LogFilters
     if (!passesFilters(tab, filters, row)) continue
-    queryClient.setQueryData(
-      query.queryKey,
-      (data: LogPages<LiveRow> | undefined) => {
-        return prependRow(data, row)
-      }
-    )
+    const hash = JSON.stringify(query.queryKey)
+    const entry = held.get(hash)
+    const rows = holdRow(entry?.rows ?? [], row)
+    if (rows === entry?.rows) continue
+    held.set(hash, { queryKey: query.queryKey, rows })
+    notify()
   }
 }
 
@@ -116,8 +198,9 @@ interface SessionEvent {
   leftAt: string | null
 }
 
-// Puts the stream's new rows on the lists that are loaded, newest first. The
-// stream has no replay, so a reconnect refetches whatever it missed.
+// Holds the stream's new rows for the lists that are loaded; the reader merges
+// them in. The stream has no replay, so a reconnect refetches whatever it
+// missed.
 export const useLogStream = (serverId: string): void => {
   const queryClient = useQueryClient()
   useEffect(() => {
@@ -136,7 +219,7 @@ export const useLogStream = (serverId: string): void => {
         )
       }
     }
-    return listen(
+    const stop = listen(
       `/api/servers/${encodeURIComponent(serverId)}/stream`,
       {
         chat: logRow('chat', 'chat'),
@@ -160,10 +243,15 @@ export const useLogStream = (serverId: string): void => {
         },
       },
       () => {
+        clearHeld()
         void queryClient.invalidateQueries({
           queryKey: [...LOGS_KEY, serverId],
         })
       }
     )
+    return () => {
+      stop()
+      clearHeld()
+    }
   }, [queryClient, serverId])
 }

@@ -5,6 +5,8 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { SectionHeading } from '@/components/ui/section-heading'
 import { TABLE, TD, TR } from '@/components/ui/table'
 import { FlagChips } from '@/features/players/flags'
+import { onlineServersLabel } from '@/features/players/online-servers'
+import { allServersQueryOptions } from '@/features/servers/queries'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
 import { onlineNowQueryOptions } from './queries'
@@ -13,6 +15,7 @@ import { onlineNowQueryOptions } from './queries'
 export const OnlineNow = (): JSX.Element => {
   const { data, isPending } = useQuery(onlineNowQueryOptions)
   const players = data?.items ?? []
+  const { data: servers = [] } = useQuery(allServersQueryOptions)
 
   return (
     <section aria-labelledby="home-online">
@@ -47,6 +50,20 @@ export const OnlineNow = (): JSX.Element => {
                         {player.name}
                       </Link>
                       <FlagChips flags={player.flags} />
+                      {servers.length > 1 && (
+                        <span
+                          title={
+                            onlineServersLabel(player.onlineServerIds, servers)
+                              ?.title
+                          }
+                          className="ml-auto min-w-0 truncate text-[13.5px] text-dim"
+                        >
+                          {
+                            onlineServersLabel(player.onlineServerIds, servers)
+                              ?.text
+                          }
+                        </span>
+                      )}
                     </span>
                   </td>
                 </tr>

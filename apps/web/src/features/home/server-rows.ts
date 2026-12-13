@@ -45,13 +45,59 @@ const byName = (a: ServerRow, b: ServerRow): number => {
   return a.name.localeCompare(b.name, undefined, { numeric: true })
 }
 
-export const sortRows = (rows: ServerRow[], sort: ServerSort): ServerRow[] => {
+// a health band must hold this long before the list re-sorts for it
+export const SETTLE_MS = 30_000
+
+export interface Settled {
+  rank: number
+  online: boolean
+  pending: number
+  since: number
+}
+
+// A connection state change moves a server at once. Health crossing a band
+// waits until the new band has held for SETTLE_MS, so a flapping frame time
+// does not reshuffle the list every 5 s.
+export const settleRanks = (
+  prev: Map<string, Settled>,
+  rows: ServerRow[],
+  now: number
+): Map<string, Settled> => {
+  const next = new Map<string, Settled>()
+  for (const row of rows) {
+    const rank = problemRank(row)
+    const online = row.state === 'online' && row.info !== null
+    const old = prev.get(row.id)
+    if (!old || !online || !old.online || rank === old.rank) {
+      next.set(row.id, { rank, online, pending: rank, since: now })
+    } else if (rank !== old.pending) {
+      next.set(row.id, { ...old, pending: rank, since: now })
+    } else if (now - old.since >= SETTLE_MS) {
+      next.set(row.id, { rank, online, pending: rank, since: now })
+    } else next.set(row.id, old)
+  }
+  return next
+}
+
+export interface SortKeys {
+  rank?: Map<string, number>
+  players?: Map<string, number>
+}
+
+export const sortRows = (
+  rows: ServerRow[],
+  sort: ServerSort,
+  keys: SortKeys = {}
+): ServerRow[] => {
+  const rank = (row: ServerRow): number => {
+    return keys.rank?.get(row.id) ?? problemRank(row)
+  }
+  const players = (row: ServerRow): number => {
+    return keys.players?.get(row.id) ?? row.info?.players ?? -1
+  }
   return [...rows].sort((a, b) => {
-    if (sort === 'players') {
-      return (b.info?.players ?? -1) - (a.info?.players ?? -1) || byName(a, b)
-    }
-    if (sort === 'health')
-      return problemRank(a) - problemRank(b) || byName(a, b)
+    if (sort === 'players') return players(b) - players(a) || byName(a, b)
+    if (sort === 'health') return rank(a) - rank(b) || byName(a, b)
     return byName(a, b)
   })
 }

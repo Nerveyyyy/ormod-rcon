@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { sidebarMode } from '@/components/layout/sidebar'
 import type { ServerRow } from '@/features/home/server-rows'
-import { sortRows } from '@/features/home/server-rows'
+import { SETTLE_MS, settleRanks, sortRows } from '@/features/home/server-rows'
 import type { ServerInfo } from '@/features/servers/queries'
 import { stripRichText } from '@/features/servers/rich-text'
 import { applyLive } from '@/features/servers/use-server-stream'
@@ -122,5 +122,45 @@ describe('sidebarMode', () => {
     expect(sidebarMode(7)).toBe('list')
     expect(sidebarMode(8)).toBe('dense')
     expect(sidebarMode(100)).toBe('dense')
+  })
+})
+
+describe('settleRanks', () => {
+  const row = (frameMs: number): ServerRow => {
+    return {
+      id: 'a',
+      name: 'A',
+      state: 'online',
+      maxPlayers: 250,
+      info: {
+        players: 1,
+        frameMs,
+        targetFps: 120,
+        fps: 100,
+      } as ServerRow['info'],
+    }
+  }
+  const BAD_MS = 40
+
+  it('holds a new health band until it lasts 30 s', () => {
+    const first = settleRanks(new Map(), [row(5)], 0)
+    const rank = first.get('a')?.rank
+    const flap = settleRanks(first, [row(BAD_MS)], 5_000)
+    expect(flap.get('a')?.rank).toBe(rank)
+    const back = settleRanks(flap, [row(5)], 10_000)
+    expect(back.get('a')?.rank).toBe(rank)
+    const bad = settleRanks(back, [row(BAD_MS)], 15_000)
+    const held = settleRanks(bad, [row(BAD_MS)], 15_000 + SETTLE_MS)
+    expect(held.get('a')?.rank).not.toBe(rank)
+  })
+
+  it('moves at once on a connection change', () => {
+    const first = settleRanks(new Map(), [row(5)], 0)
+    const down = settleRanks(
+      first,
+      [{ ...row(5), state: 'retrying', info: null }],
+      1_000
+    )
+    expect(down.get('a')?.rank).toBe(1)
   })
 })

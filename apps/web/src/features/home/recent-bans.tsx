@@ -31,15 +31,19 @@ export const RecentBans = (): JSX.Element => {
             {bans.map((ban) => {
               return (
                 <tr key={ban.id} className={TR}>
-                  <td className={cn(TD, 'w-[7.5rem]')}>
+                  <td className={cn(TD, 'max-w-0 w-[7.5rem]')}>
                     {ban.steamId ? (
                       <Link
                         to="/players/$steamId"
                         params={{ steamId: ban.steamId }}
                         title={ban.steamId}
-                        className="font-mono text-[13px] hover:underline"
+                        className={
+                          ban.name
+                            ? 'block truncate font-medium hover:underline'
+                            : 'font-mono text-[13px] hover:underline'
+                        }
                       >
-                        {shortSteamId(ban.steamId)}
+                        {ban.name ?? shortSteamId(ban.steamId)}
                       </Link>
                     ) : null}
                   </td>

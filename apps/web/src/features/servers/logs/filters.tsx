@@ -16,7 +16,13 @@ interface Props {
   onChange: (next: Partial<LogFilters>) => void
 }
 
-const PLAYER_TABS: LogTab[] = ['chat', 'deaths', 'anticheat', 'timeline']
+const PLAYER_TABS: LogTab[] = [
+  'chat',
+  'deaths',
+  'anticheat',
+  'events',
+  'timeline',
+]
 
 // a Steam ID that is not complete yet leaves the filter as it was
 export const steamIdFilter = (text: string): string | undefined | null => {
@@ -44,7 +50,7 @@ export const LogFiltersBar = ({
     [onChange]
   )
 
-  if (tab !== 'events' && !PLAYER_TABS.includes(tab)) return null
+  if (!PLAYER_TABS.includes(tab)) return null
   return (
     <div className="flex flex-wrap gap-3">
       {PLAYER_TABS.includes(tab) && (

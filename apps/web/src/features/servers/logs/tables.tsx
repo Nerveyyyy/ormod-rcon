@@ -156,7 +156,13 @@ export const DeathsLog = ({ serverId, filters }: Props): JSX.Element => {
       id: 'victim',
       header: m.logs_column_victim(),
       cell: (row) => {
-        return <PlayerLink serverId={serverId} steamId={row.steamId} />
+        return (
+          <PlayerLink
+            serverId={serverId}
+            steamId={row.steamId}
+            name={row.name ?? undefined}
+          />
+        )
       },
     },
     {
@@ -228,7 +234,13 @@ export const AnticheatLog = ({ serverId, filters }: Props): JSX.Element => {
       id: 'player',
       header: m.logs_column_player(),
       cell: (row) => {
-        return <PlayerLink serverId={serverId} steamId={row.steamId} />
+        return (
+          <PlayerLink
+            serverId={serverId}
+            steamId={row.steamId}
+            name={row.name ?? undefined}
+          />
+        )
       },
     },
     {

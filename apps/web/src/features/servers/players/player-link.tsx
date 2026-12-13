@@ -13,7 +13,10 @@ interface Props {
 
 // a player's name, or the short Steam ID when the panel has no name for them
 export const PlayerLink = ({ serverId, steamId, name }: Props): JSX.Element => {
-  const { data: names } = useQuery(playerNamesQueryOptions(serverId))
+  const { data: names } = useQuery({
+    ...playerNamesQueryOptions(serverId),
+    enabled: name === undefined,
+  })
   const known = name ?? names?.get(steamId)
   return (
     <Link

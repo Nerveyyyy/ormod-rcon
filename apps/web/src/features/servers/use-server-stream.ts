@@ -45,25 +45,40 @@ const writeLive = (queryClient: QueryClient, event: LiveEvent): void => {
   })
 }
 
-// the stream has no replay, so whatever changed while it was down is refetched
+// The stream has no replay, so whatever changed while it was down is
+// refetched. A hidden tab closes its connection: HTTP/1.1 allows six per
+// origin across tabs, and each tab holds two streams.
 export const listen = (
   url: string,
   handlers: Record<string, (data: unknown) => void>,
   onReconnect: () => void
 ): (() => void) => {
-  const source = new EventSource(url)
+  let source: EventSource | null = null
   let opened = false
-  source.addEventListener('open', () => {
-    if (opened) onReconnect()
-    opened = true
-  })
-  for (const [event, handle] of Object.entries(handlers)) {
-    source.addEventListener(event, (message) => {
-      handle(JSON.parse((message as MessageEvent<string>).data))
+  const connect = (): void => {
+    const next = new EventSource(url)
+    next.addEventListener('open', () => {
+      if (opened) onReconnect()
+      opened = true
     })
+    for (const [event, handle] of Object.entries(handlers)) {
+      next.addEventListener(event, (message) => {
+        handle(JSON.parse((message as MessageEvent<string>).data))
+      })
+    }
+    source = next
   }
+  const onVisibility = (): void => {
+    if (document.hidden) {
+      source?.close()
+      source = null
+    } else if (!source) connect()
+  }
+  if (!document.hidden) connect()
+  document.addEventListener('visibilitychange', onVisibility)
   return () => {
-    source.close()
+    document.removeEventListener('visibilitychange', onVisibility)
+    source?.close()
   }
 }
 

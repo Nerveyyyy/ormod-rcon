@@ -7,6 +7,7 @@ import { TitleStrip } from '@/components/ui/title-strip'
 import { serverCrumbs } from '@/features/servers/crumbs'
 import { GapNotice, LogFiltersBar } from '@/features/servers/logs/filters'
 import { useLogStream } from '@/features/servers/logs/live'
+import { NewRows } from '@/features/servers/logs/new-rows'
 import type { LogFilters, LogTab } from '@/features/servers/logs/queries'
 import { AUDIT_KINDS, LOG_TABS } from '@/features/servers/logs/queries'
 import {
@@ -82,7 +83,9 @@ const Page = (): JSX.Element => {
         />
         {tab !== 'gaps' && <GapNotice serverId={serverId} />}
         <LogFiltersBar tab={tab} filters={filters} onChange={setFilters} />
-        <List serverId={serverId} filters={filters} />
+        <NewRows serverId={serverId} tab={tab} filters={filters}>
+          <List serverId={serverId} filters={filters} />
+        </NewRows>
       </div>
     </>
   )

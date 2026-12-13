@@ -1,7 +1,7 @@
 import { IconArrowDown, IconArrowUp } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import type { JSX } from 'react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { SearchInput } from '@/components/data-table/search-input'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -13,8 +13,8 @@ import { frameHealth } from '@/features/servers/frame-health'
 import type { ServerInfo } from '@/features/servers/queries'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
-import type { ServerRow, ServerSort } from './server-rows'
-import { sortRows } from './server-rows'
+import type { ServerRow, ServerSort, Settled } from './server-rows'
+import { settleRanks, sortRows } from './server-rows'
 
 const SHOWN = 12
 
@@ -140,7 +140,32 @@ export const ServerList = ({ rows, dense = false }: Props): JSX.Element => {
         return row.name.toLowerCase().includes(needle)
       })
     : rows
-  const sorted = sortRows(matched, sort)
+  const settled = useRef(new Map<string, Settled>())
+  settled.current = settleRanks(settled.current, rows, Date.now())
+  const rank = new Map(
+    [...settled.current].map(([id, entry]) => {
+      return [id, entry.rank]
+    })
+  )
+  // the player order is read once per sort choice and server set
+  const idsKey = rows
+    .map((row) => {
+      return `${row.id}${row.info ? '+' : '-'}`
+    })
+    .join()
+  const frozen = useRef({ key: '', players: new Map<string, number>() })
+  if (frozen.current.key !== `${sort}|${idsKey}`) {
+    frozen.current = {
+      key: `${sort}|${idsKey}`,
+      players: new Map(
+        rows.map((row) => {
+          return [row.id, row.info?.players ?? -1]
+        })
+      ),
+    }
+  }
+  const { players } = frozen.current
+  const sorted = sortRows(matched, sort, { rank, players })
   const shown = dense && !all ? sorted.slice(0, SHOWN) : sorted
 
   return (

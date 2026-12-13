@@ -52,14 +52,24 @@ const useLog = <K extends LogKind>(
   })
 }
 
-const PlayerLink = ({ steamId }: { steamId: string }): JSX.Element => {
+const PlayerLink = ({
+  steamId,
+  name,
+}: {
+  steamId: string
+  name: string | null
+}): JSX.Element => {
   return (
     <Link
       to="/players/$steamId"
       params={{ steamId }}
-      className="font-mono text-[13px] hover:underline"
+      className={
+        name
+          ? 'font-medium hover:underline'
+          : 'font-mono text-[13px] hover:underline'
+      }
     >
-      {shortSteamId(steamId)}
+      {name ?? shortSteamId(steamId)}
     </Link>
   )
 }
@@ -187,7 +197,7 @@ export const Activity = ({ profile }: Props): JSX.Element => {
             return (
               <>
                 {m.players_death_killed()}{' '}
-                <PlayerLink steamId={death.steamId} />
+                <PlayerLink steamId={death.steamId} name={death.name} />
                 <span className="text-dim">{extra}</span>
               </>
             )

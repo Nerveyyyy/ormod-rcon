@@ -9,7 +9,6 @@ import type {
 } from '@ormod/api/schemas/players/_steamId/notes'
 import type {
   WatchBody,
-  WatchedPage,
   WatchedPlayer,
 } from '@ormod/api/schemas/players/watched'
 import type {
@@ -30,7 +29,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import type { z } from 'zod'
-import { api } from '@/lib/api'
+import { ApiError, api } from '@/lib/api'
 import type { PlayersSearch } from './search'
 
 const PLAYERS_KEY = ['players'] as const
@@ -121,20 +120,18 @@ export const notesQueryOptions = (steamId: string) => {
   })
 }
 
-// there is no single-entry read, so the list is searched by the steamId
 export const watchQueryOptions = (steamId: string) => {
   return queryOptions({
     queryKey: [...PLAYERS_KEY, 'watch', steamId],
     queryFn: async () => {
-      const page = await api<z.output<typeof WatchedPage>>(
-        '/api/players/watched',
-        { query: { q: steamId, limit: 100 } }
-      )
-      return (
-        page.items.find((item) => {
-          return item.steamId === steamId
-        }) ?? null
-      )
+      try {
+        return await api<Watched>(
+          `/api/players/watched/${encodeURIComponent(steamId)}`
+        )
+      } catch (err) {
+        if (err instanceof ApiError && err.statusCode === 404) return null
+        throw err
+      }
     },
   })
 }
@@ -286,7 +283,7 @@ export const playerLogQueryOptions = <K extends LogKind>(
     queryKey: [...PLAYERS_KEY, 'log', serverId, steamId, kind, limit],
     queryFn: () => {
       return api<Logs[K]>(
-        `/api/servers/${encodeURIComponent(serverId)}/${kind}`,
+        `/api/servers/${encodeURIComponent(serverId)}/logs/${kind}`,
         { query: { steamId, limit } }
       )
     },

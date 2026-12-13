@@ -89,6 +89,8 @@
   --ease-out: var(--ease);
 }
 
+@custom-variant short (@media (height <= 900px));
+
 @layer base {
   html,
   body,

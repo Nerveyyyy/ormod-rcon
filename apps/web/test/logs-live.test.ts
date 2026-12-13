@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { passesFilters, prependRow } from '@/features/servers/logs/live'
+import {
+  holdRow,
+  mergeHeld,
+  passesFilters,
+  prependRow,
+} from '@/features/servers/logs/live'
 import type {
+  AuditRow,
   ChatRow,
   DeathRow,
   LogPages,
@@ -79,5 +85,35 @@ describe('passesFilters', () => {
     expect(
       passesFilters('deaths', { steamId: '76561198000000003' }, death)
     ).toBe(false)
+  })
+})
+
+describe('mergeHeld', () => {
+  it('puts held rows on top with the newest first', () => {
+    const held = holdRow(holdRow([], chat('c')), chat('d'))
+    const next = mergeHeld(pages(['b']), held)
+    expect(
+      next?.pages[0]?.items.map((row) => {
+        return row.id
+      })
+    ).toEqual(['d', 'c', 'b'])
+  })
+
+  it('holds a row once', () => {
+    const held = holdRow([], chat('c'))
+    expect(holdRow(held, chat('c'))).toBe(held)
+  })
+
+  it('drops a held row the list already has', () => {
+    const next = mergeHeld(pages(['b', 'a']), [chat('a')])
+    expect(next?.pages[0]?.items).toHaveLength(2)
+  })
+})
+
+describe('passesFilters events', () => {
+  it('matches the Steam ID filter', () => {
+    const row = { id: 'e', kind: 'kick', steamId: '1' } as AuditRow
+    expect(passesFilters('events', { steamId: '1' }, row)).toBe(true)
+    expect(passesFilters('events', { steamId: '2' }, row)).toBe(false)
   })
 })

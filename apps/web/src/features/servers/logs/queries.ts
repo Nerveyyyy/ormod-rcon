@@ -56,8 +56,7 @@ const PATH: Record<LogTab, string> = {
   gaps: 'gaps',
 }
 
-// Only the filters a tab's route takes. The event log has no player filter,
-// and q is the chat's alone.
+// Only the filters a tab's route takes. q is the chat's alone.
 const filtersFor = (tab: LogTab, filters: LogFilters): LogFilters => {
   switch (tab) {
     case 'chat':
@@ -67,7 +66,7 @@ const filtersFor = (tab: LogTab, filters: LogFilters): LogFilters => {
     case 'timeline':
       return { steamId: filters.steamId }
     case 'events':
-      return { kind: filters.kind }
+      return { steamId: filters.steamId, kind: filters.kind }
     case 'gaps':
       return {}
   }

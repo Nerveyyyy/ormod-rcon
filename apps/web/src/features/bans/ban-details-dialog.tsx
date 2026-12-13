@@ -36,42 +36,53 @@ export const BanDetailsDialog = ({
       wide
     >
       {ban && (
-        <section aria-label={m.bans_details_servers()}>
-          <ul className="max-h-[50dvh] divide-y divide-line overflow-y-auto border-y border-line">
-            {ban.servers.map((entry) => {
-              return (
-                <li key={entry.serverId} className="space-y-1 py-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="min-w-0 truncate font-medium">
-                      {serverName(entry.serverId)}
-                    </span>
-                    <BanState
-                      active={entry.status === 'active'}
-                      className="shrink-0 text-[13.5px]"
-                    />
-                  </div>
-                  <p className="text-[13.5px] text-muted">
-                    {m.bans_details_banned()} <When iso={entry.bannedAt} />
-                    <span className="text-dim">
-                      {' · '}
-                      {sourceLabel(entry.source)}
-                    </span>
-                  </p>
-                  {entry.liftedAt && entry.liftSource && (
+        <>
+          {(ban.bannedByName || ban.liftedByName) && (
+            <p className="mb-3 text-[13.5px] text-muted">
+              {ban.bannedByName &&
+                m.bans_details_banned_by({ name: ban.bannedByName })}
+              {ban.bannedByName && ban.liftedByName && ' · '}
+              {ban.liftedByName &&
+                m.bans_details_lifted_by({ name: ban.liftedByName })}
+            </p>
+          )}
+          <section aria-label={m.bans_details_servers()}>
+            <ul className="max-h-[50dvh] divide-y divide-line overflow-y-auto border-y border-line">
+              {ban.servers.map((entry) => {
+                return (
+                  <li key={entry.serverId} className="space-y-1 py-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="min-w-0 truncate font-medium">
+                        {serverName(entry.serverId)}
+                      </span>
+                      <BanState
+                        active={entry.status === 'active'}
+                        className="shrink-0 text-[13.5px]"
+                      />
+                    </div>
                     <p className="text-[13.5px] text-muted">
-                      {m.bans_details_lifted()} <When iso={entry.liftedAt} />
+                      {m.bans_details_banned()} <When iso={entry.bannedAt} />
                       <span className="text-dim">
                         {' · '}
-                        {sourceLabel(entry.liftSource)}
-                        {entry.liftReason ? ` · ${entry.liftReason}` : ''}
+                        {sourceLabel(entry.source)}
                       </span>
                     </p>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        </section>
+                    {entry.liftedAt && entry.liftSource && (
+                      <p className="text-[13.5px] text-muted">
+                        {m.bans_details_lifted()} <When iso={entry.liftedAt} />
+                        <span className="text-dim">
+                          {' · '}
+                          {sourceLabel(entry.liftSource)}
+                          {entry.liftReason ? ` · ${entry.liftReason}` : ''}
+                        </span>
+                      </p>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        </>
       )}
     </Dialog>
   )
