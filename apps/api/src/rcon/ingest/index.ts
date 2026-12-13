@@ -1,4 +1,10 @@
 import type { GameEvent } from 'ormod-rcon'
+import {
+  enforceOnJoin,
+  importGameBan,
+  removeGameBan,
+  syncBans,
+} from '../bans.js'
 import type { RconHandlers } from '../manager.js'
 import { writeSave } from '../timeseries.js'
 import { activityHandlers } from './activity.js'
@@ -14,17 +20,26 @@ type AnyHandler = (
 ) => Promise<void> | void
 
 export const createIngest = (deps: IngestDeps): RconHandlers => {
-  const { redis, log, live } = deps
+  const { db, redis, log, live } = deps
   const sessions = sessionHandlers(deps)
   const audit = gameAuditHandlers(deps)
 
   const handlers: EventHandlers = {
     ...activityHandlers(deps),
-    'player.join': sessions['player.join'],
+    'player.join': async (ctx, event, at, id) => {
+      await sessions['player.join'](ctx, event, at, id)
+      await enforceOnJoin(deps, ctx, event.steamId)
+    },
     'player.leave': sessions['player.leave'],
     'player.kick': audit['player.kick'],
-    'player.ban': audit['player.ban'],
-    'player.unban': audit['player.unban'],
+    'player.ban': async (ctx, event, at, id) => {
+      await audit['player.ban'](ctx, event, at, id)
+      await importGameBan(db, ctx, event.steamId, event.reason)
+    },
+    'player.unban': async (ctx, event, at, id) => {
+      await audit['player.unban'](ctx, event, at, id)
+      await removeGameBan(db, ctx, event.steamId)
+    },
     'player.permission.change': audit['player.permission.change'],
     'server.setting.change': audit['server.setting.change'],
     'server.command.executed': audit['server.command.executed'],
@@ -53,6 +68,10 @@ export const createIngest = (deps: IngestDeps): RconHandlers => {
 
     onReady: async (ctx) => {
       await sessions.reconcile(ctx)
+      // outside the write chain, so a slow ban list cannot stall the events
+      syncBans(deps, ctx).catch((err: unknown) => {
+        log.warn({ err, serverId: ctx.serverId }, 'could not sync bans')
+      })
     },
 
     onInfo: async (ctx, info) => {

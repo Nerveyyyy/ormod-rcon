@@ -198,6 +198,20 @@ export class RconManager extends EventEmitter<ManagerEvents> {
     return conn.rcon
   }
 
+  online(organizationId: string): { serverId: string; rcon: Rcon }[] {
+    const servers: { serverId: string; rcon: Rcon }[] = []
+    for (const conn of this.connections.values()) {
+      if (
+        conn.organizationId === organizationId &&
+        conn.status.state === 'online' &&
+        conn.rcon
+      ) {
+        servers.push({ serverId: conn.id, rcon: conn.rcon })
+      }
+    }
+    return servers
+  }
+
   status(serverId: string): ConnectionStatus {
     const conn = this.connections.get(serverId)
     return conn?.status ?? { state: 'disabled', lastError: null }

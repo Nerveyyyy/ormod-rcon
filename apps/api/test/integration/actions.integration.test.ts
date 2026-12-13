@@ -262,9 +262,9 @@ describe('server, whitelist, admin and player actions', () => {
     return made
   }
 
-  // the connection also sends its own watchframes, serverinfo and getplayers
+  // the connection also sends its own watchframes, serverinfo, getplayers and getbans
   const sentByTests = (stub: StubRcon) => {
-    const own = ['watchframes', 'serverinfo', 'getplayers']
+    const own = ['watchframes', 'serverinfo', 'getplayers', 'getbans']
     return stub.sent.filter((c) => !own.includes(c.cmd)).length
   }
 

@@ -144,3 +144,7 @@ export const paginate = async <S extends string, R extends Row<S>>(
     }),
   }
 }
+
+export const escapeLike = (value: string): string => {
+  return value.replaceAll(/[\\%_]/g, '\\$&')
+}

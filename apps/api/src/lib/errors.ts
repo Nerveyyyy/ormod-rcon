@@ -51,6 +51,13 @@ export const GameCommandFailed = createError(
   502
 )
 
+export const BanNotFound = createError('BAN_NOT_FOUND', 'ban not found', 404)
+export const BanAlreadyLifted = createError(
+  'BAN_ALREADY_LIFTED',
+  'this ban is already lifted',
+  409
+)
+
 export type ErrorCode =
   | InstanceType<typeof PasswordChangeRequired>['code']
   | InstanceType<typeof OriginNotAllowed>['code']
@@ -62,3 +69,5 @@ export type ErrorCode =
   | InstanceType<typeof ServerOffline>['code']
   | InstanceType<typeof PlayerNotOnline>['code']
   | InstanceType<typeof GameCommandFailed>['code']
+  | InstanceType<typeof BanNotFound>['code']
+  | InstanceType<typeof BanAlreadyLifted>['code']

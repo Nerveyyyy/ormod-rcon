@@ -59,6 +59,10 @@ const TABLE: Record<string, string[]> = {
     'admin',
     'member',
   ],
+  'GET /api/bans': ['owner', 'admin', 'member'],
+  'POST /api/bans': ['owner', 'admin'],
+  'GET /api/bans/:banId': ['owner', 'admin', 'member'],
+  'POST /api/bans/:banId/lift': ['owner', 'admin'],
 }
 
 const routes = new Map<string, RouteOptions>()

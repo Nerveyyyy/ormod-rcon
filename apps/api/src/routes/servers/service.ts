@@ -12,7 +12,7 @@ import type { FastifyInstance } from 'fastify'
 import type { z } from 'zod'
 import { ServerExists, ServerNotFound } from '../../lib/errors.js'
 import type { Handler } from '../../app.js'
-import { paginate } from '../../lib/paginate.js'
+import { escapeLike, paginate } from '../../lib/paginate.js'
 import type { ConnectionStatus } from '../../rcon/status.js'
 import type {
   CreateServerBody,
@@ -49,10 +49,6 @@ const toServer = (row: Row, status: ConnectionStatus): Server => {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
-}
-
-const escapeLike = (value: string): string => {
-  return value.replaceAll(/[\\%_]/g, '\\$&')
 }
 
 export const listServers: Handler<{
