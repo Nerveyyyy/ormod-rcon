@@ -1,36 +1,88 @@
-import { IconServer, IconUsers } from '@tabler/icons-react'
-import { useQueries, useQuery } from '@tanstack/react-query'
-import { createFileRoute } from '@tanstack/react-router'
+import { IconActivity, IconServer, IconUsers } from '@tabler/icons-react'
+import { useQuery } from '@tanstack/react-query'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import type { JSX } from 'react'
+import { DENSE_FROM } from '@/components/layout/sidebar'
+import { StateDot } from '@/components/ui/state-dot'
 import { MetaItem, TitleStrip } from '@/components/ui/title-strip'
 import { communityQueryOptions } from '@/features/community/queries'
 import { NewestPlayers } from '@/features/home/newest-players'
 import { OnlineNow } from '@/features/home/online-now'
 import { RecentBans } from '@/features/home/recent-bans'
-import { ServerList } from '@/features/home/server-list'
+import {
+  HEALTH_LABEL,
+  HEALTH_TEXT,
+  ServerList,
+} from '@/features/home/server-list'
+import type { ServerRow } from '@/features/home/server-rows'
+import { playersOnline, toRows } from '@/features/home/server-rows'
+import { STATE_LABEL, STATE_TONE } from '@/features/servers/connection-state'
+import { frameHealth } from '@/features/servers/frame-health'
 import {
   allServersQueryOptions,
-  onlinePlayersQueryOptions,
+  liveQueryOptions,
 } from '@/features/servers/queries'
 import { pageTitle } from '@/lib/page-title'
 import { m } from '@/paraglide/messages.js'
 
+// one server is the community, so its live facts lead the page
+const ServerMeta = ({ row }: { row: ServerRow }): JSX.Element => {
+  const { info } = row
+  const health = info && frameHealth(info.frameMs, info.targetFps)
+  return (
+    <>
+      <MetaItem icon={IconServer}>
+        <Link
+          to="/servers/$serverId"
+          params={{ serverId: row.id }}
+          className="underline-offset-4 hover:underline"
+        >
+          {row.name}
+        </Link>
+      </MetaItem>
+      <StateDot
+        tone={STATE_TONE[row.state]}
+        label={STATE_LABEL[row.state]()}
+        live={row.state === 'online'}
+      />
+      {info && (
+        <MetaItem icon={IconUsers}>
+          {row.maxPlayers
+            ? m.home_meta_players({
+                players: info.players,
+                max: row.maxPlayers,
+              })
+            : m.home_meta_online({ count: info.players })}
+        </MetaItem>
+      )}
+      {info && health && (
+        <MetaItem icon={IconActivity}>
+          <span className={health === 'ok' ? undefined : HEALTH_TEXT[health]}>
+            {m.home_meta_health({
+              health: HEALTH_LABEL[health](),
+              fps: Math.round(info.fps),
+            })}
+          </span>
+        </MetaItem>
+      )}
+    </>
+  )
+}
+
 const HomePage = (): JSX.Element => {
   const { data: community } = useQuery(communityQueryOptions)
   const { data: servers = [] } = useQuery(allServersQueryOptions)
-  const live = servers.filter((server) => {
-    return server.status.state === 'online'
+  const { data: live } = useQuery(liveQueryOptions)
+  const rows = toRows(servers, live)
+  const connected = rows.filter((row) => {
+    return row.state === 'online'
+  }).length
+  const reporting = rows.some((row) => {
+    return row.info !== null
   })
-  const online = useQueries({
-    queries: live.map((server) => {
-      return onlinePlayersQueryOptions(server.id)
-    }),
-    combine: (results) => {
-      return results.reduce((sum, result) => {
-        return sum + (result.data?.length ?? 0)
-      }, 0)
-    },
-  })
+  const online = playersOnline(rows)
+  const single = rows.length === 1 ? rows[0] : undefined
+  const dense = rows.length >= DENSE_FROM
 
   return (
     <>
@@ -39,26 +91,34 @@ const HomePage = (): JSX.Element => {
         title={community?.name ?? m.common_brand()}
         crumbs={[m.nav_community()]}
         meta={
-          <>
-            <MetaItem icon={IconServer}>
-              {m.home_meta_servers({
-                live: live.length,
-                count: servers.length,
-              })}
-            </MetaItem>
-            <MetaItem icon={IconUsers}>
-              {m.home_meta_online({ count: online })}
-            </MetaItem>
-          </>
+          single ? (
+            <ServerMeta row={single} />
+          ) : (
+            <>
+              <MetaItem icon={IconServer}>
+                {m.home_meta_servers({
+                  live: connected,
+                  count: rows.length,
+                })}
+              </MetaItem>
+              {reporting && (
+                <MetaItem icon={IconUsers}>
+                  {m.home_meta_online({ count: online })}
+                </MetaItem>
+              )}
+            </>
+          )
         }
       />
       <div className="grid gap-x-12 gap-y-10 px-5 pt-6 pb-12 nav:px-10 xl:grid-cols-[minmax(0,1fr)_minmax(340px,420px)]">
+        {/* many servers take the wide column, a few sit beside the players */}
         <div className="min-w-0 space-y-10">
-          <OnlineNow servers={servers} />
+          {dense ? <ServerList rows={rows} dense /> : <OnlineNow />}
           <NewestPlayers />
         </div>
         <div className="min-w-0 space-y-10">
-          <ServerList servers={servers} />
+          {dense && <OnlineNow />}
+          {!single && !dense && <ServerList rows={rows} />}
           <RecentBans />
         </div>
       </div>

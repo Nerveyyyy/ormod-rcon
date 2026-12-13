@@ -1,73 +1,273 @@
-import type { Server } from '@ormod/api/schemas/servers'
-import { useQueries } from '@tanstack/react-query'
+import { IconArrowDown, IconArrowUp } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import type { JSX } from 'react'
+import { useState } from 'react'
+import { SearchInput } from '@/components/data-table/search-input'
+import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { SectionHeading } from '@/components/ui/section-heading'
 import { StateDot } from '@/components/ui/state-dot'
-import { NUM, TABLE, TD, TR } from '@/components/ui/table'
+import { NUM, TABLE, TD, TH, TR } from '@/components/ui/table'
 import { STATE_LABEL, STATE_TONE } from '@/features/servers/connection-state'
-import { onlinePlayersQueryOptions } from '@/features/servers/queries'
+import { frameHealth } from '@/features/servers/frame-health'
+import type { ServerInfo } from '@/features/servers/queries'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
+import type { ServerRow, ServerSort } from './server-rows'
+import { sortRows } from './server-rows'
 
-interface Props {
-  servers: Server[]
+const SHOWN = 12
+
+export const HEALTH_LABEL = {
+  ok: m.overview_health_ok,
+  watch: m.overview_health_watch,
+  bad: m.overview_health_bad,
+} as const
+
+// fine stays quiet so a long list shows only what is off
+export const HEALTH_TEXT = {
+  ok: 'text-dim',
+  watch: 'font-medium text-watch',
+  bad: 'font-medium text-bad',
+} as const
+
+const ARIA_SORT = {
+  name: 'ascending',
+  players: 'descending',
+  health: 'ascending',
+} as const
+
+interface CapacityProps {
+  players: number
+  max: number | null
 }
 
-export const ServerList = ({ servers }: Props): JSX.Element => {
-  const online = useQueries({
-    queries: servers.map((server) => {
-      return {
-        ...onlinePlayersQueryOptions(server.id),
-        enabled: server.status.state === 'online',
-      }
-    }),
-  })
+const Capacity = ({ players, max }: CapacityProps): JSX.Element => {
+  return (
+    <span className="inline-flex items-center justify-end gap-2.5">
+      {max ? (
+        <span
+          aria-hidden="true"
+          className="h-1 w-8 overflow-hidden rounded-[2px] bg-line max-nav:hidden"
+        >
+          <span
+            className="block h-full rounded-[2px] bg-t2"
+            style={{ width: `${Math.min(100, (players / max) * 100)}%` }}
+          />
+        </span>
+      ) : null}
+      <span>
+        {players}
+        {max ? <span className="text-[13px] text-dim"> / {max}</span> : null}
+      </span>
+    </span>
+  )
+}
+
+const Health = ({
+  info,
+  fps,
+}: {
+  info: ServerInfo
+  fps: boolean
+}): JSX.Element => {
+  const health = frameHealth(info.frameMs, info.targetFps)
+  return (
+    <span title={m.home_server_fps({ fps: Math.round(info.fps) })}>
+      {fps && (
+        <span className="mr-2 text-[13px] text-dim max-nav:hidden">
+          {m.home_server_fps({ fps: Math.round(info.fps) })}
+        </span>
+      )}
+      <span className={HEALTH_TEXT[health]}>{HEALTH_LABEL[health]()}</span>
+    </span>
+  )
+}
+
+interface SortHeadProps {
+  by: ServerSort
+  sort: ServerSort
+  label: string
+  onSort: (sort: ServerSort) => void
+  className?: string
+}
+
+const SortHead = ({
+  by,
+  sort,
+  label,
+  onSort,
+  className,
+}: SortHeadProps): JSX.Element => {
+  const active = by === sort
+  const Arrow = by === 'name' ? IconArrowUp : IconArrowDown
+  return (
+    <th
+      scope="col"
+      aria-sort={active ? ARIA_SORT[by] : undefined}
+      className={cn(TH, className)}
+    >
+      <button
+        type="button"
+        onClick={() => {
+          onSort(by)
+        }}
+        className={cn(
+          'inline-flex items-center gap-1 rounded-sm hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+          active && 'text-fg'
+        )}
+      >
+        {label}
+        {active && <Arrow size={14} aria-hidden="true" />}
+      </button>
+    </th>
+  )
+}
+
+interface Props {
+  rows: ServerRow[]
+  // many servers: sortable columns, a search and a cap
+  dense?: boolean
+}
+
+export const ServerList = ({ rows, dense = false }: Props): JSX.Element => {
+  const [sort, setSort] = useState<ServerSort>('health')
+  const [query, setQuery] = useState('')
+  const [all, setAll] = useState(false)
+  const needle = query.trim().toLowerCase()
+  const matched = needle
+    ? rows.filter((row) => {
+        return row.name.toLowerCase().includes(needle)
+      })
+    : rows
+  const sorted = sortRows(matched, sort)
+  const shown = dense && !all ? sorted.slice(0, SHOWN) : sorted
 
   return (
     <section aria-labelledby="home-servers">
       <SectionHeading
         id="home-servers"
         title={m.nav_servers()}
-        count={servers.length}
-      />
-      {servers.length === 0 ? (
+        count={rows.length}
+      >
+        {rows.length > SHOWN && (
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            label={m.home_servers_find()}
+            placeholder={m.home_servers_find()}
+            className="w-full max-w-60"
+          />
+        )}
+      </SectionHeading>
+      {rows.length === 0 ? (
         <EmptyState>{m.servers_empty()}</EmptyState>
       ) : (
-        <table className={cn(TABLE, 'mt-1')}>
-          <tbody>
-            {servers.map((server, index) => {
-              const state = server.status.state
-              const count = online[index]?.data?.length
-              return (
-                <tr key={server.id} className={TR}>
-                  <td className={cn(TD, 'max-w-0 w-full')}>
-                    <Link
-                      to="/servers/$serverId"
-                      params={{ serverId: server.id }}
-                      className="font-medium hover:underline"
-                    >
-                      {server.name}
-                    </Link>
-                  </td>
-                  <td className={cn(TD, 'text-[13.5px]')}>
-                    <StateDot
-                      tone={STATE_TONE[state]}
-                      label={STATE_LABEL[state]()}
-                      live={state === 'online'}
-                    />
-                  </td>
-                  <td className={cn(TD, NUM, 'text-muted')}>
-                    {state === 'online' && count !== undefined
-                      ? m.home_server_online({ count })
-                      : null}
-                  </td>
+        <>
+          <table className={cn(TABLE, 'mt-1 table-fixed')}>
+            <colgroup>
+              <col />
+              <col className={dense ? 'w-28 nav:w-36' : 'w-32'} />
+              <col className={dense ? 'w-28 nav:w-40' : 'w-24'} />
+            </colgroup>
+            {dense && (
+              <thead>
+                <tr>
+                  <SortHead
+                    by="name"
+                    sort={sort}
+                    label={m.home_column_server()}
+                    onSort={setSort}
+                  />
+                  <SortHead
+                    by="players"
+                    sort={sort}
+                    label={m.home_column_players()}
+                    onSort={setSort}
+                    className={NUM}
+                  />
+                  <SortHead
+                    by="health"
+                    sort={sort}
+                    label={m.home_column_health()}
+                    onSort={setSort}
+                    className={NUM}
+                  />
                 </tr>
-              )
-            })}
-          </tbody>
-        </table>
+              </thead>
+            )}
+            <tbody>
+              {shown.map((row) => {
+                return (
+                  <tr key={row.id} className={TR}>
+                    <td className={cn(TD, 'max-w-0')}>
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <StateDot
+                          tone={STATE_TONE[row.state]}
+                          label={STATE_LABEL[row.state]()}
+                          hideLabel
+                        />
+                        <Link
+                          to="/servers/$serverId"
+                          params={{ serverId: row.id }}
+                          className="truncate font-medium hover:underline"
+                        >
+                          {row.name}
+                        </Link>
+                      </span>
+                    </td>
+                    {row.info ? (
+                      <>
+                        <td className={cn(TD, NUM, 'overflow-visible')}>
+                          <Capacity
+                            players={row.info.players}
+                            max={row.maxPlayers}
+                          />
+                        </td>
+                        <td className={cn(TD, NUM, 'text-[13.5px]')}>
+                          <Health info={row.info} fps={dense} />
+                        </td>
+                      </>
+                    ) : (
+                      <td
+                        colSpan={2}
+                        className={cn(TD, 'text-right text-[13.5px]')}
+                      >
+                        {row.state === 'online' ? (
+                          <span className="text-dim">
+                            {m.home_server_waiting()}
+                          </span>
+                        ) : (
+                          <StateDot
+                            tone={STATE_TONE[row.state]}
+                            label={STATE_LABEL[row.state]()}
+                          />
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+          {needle && matched.length === 0 && (
+            <EmptyState>{m.home_servers_none()}</EmptyState>
+          )}
+          {dense && sorted.length > SHOWN && (
+            <Button
+              variant="plain"
+              size="sm"
+              className="mt-2 -ml-3"
+              onClick={() => {
+                setAll(!all)
+              }}
+            >
+              {all
+                ? m.home_servers_fewer()
+                : m.home_servers_all({ count: sorted.length })}
+            </Button>
+          )}
+        </>
       )}
     </section>
   )

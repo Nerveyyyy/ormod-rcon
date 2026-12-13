@@ -1,37 +1,54 @@
 import type { Server } from '@ormod/api/schemas/servers'
+import type { InfoEvent, StatusEvent } from '@ormod/api/schemas/servers/stream'
 import type { QueryClient } from '@tanstack/react-query'
-import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
-import type { Weather } from './queries'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import type { Live, ServerInfo } from './queries'
 import {
   allServersQueryOptions,
+  liveQueryOptions,
   onlinePlayersQueryOptions,
   serverQueryOptions,
 } from './queries'
 
 type Status = Server['status']
 
-// shortcut: the api exports no type for the info event, so this names only the
-// fields the panel reads. Import the api's type once the stream schema has one
-export interface ServerInfo {
-  version: string
-  maxPlayers: number
-  players: number
-  uptimeMs: number
-  fps: number
-  frameMs: number
-  frameMaxMs: number
-  targetFps: number
-  day: number
-  weather: Weather
+export type { ServerInfo }
+
+export type LiveEvent =
+  | ({ type: 'status' } & StatusEvent)
+  | ({ type: 'info' } & InfoEvent)
+
+// the stream sends a server's last info even after it went offline
+export const applyLive = (live: Live, event: LiveEvent): Live => {
+  const current = live[event.serverId]
+  if (event.type === 'status') {
+    const online = event.status.state === 'online'
+    return {
+      ...live,
+      [event.serverId]: {
+        status: event.status,
+        info: online ? (current?.info ?? null) : null,
+      },
+    }
+  }
+  if (current?.status && current.status.state !== 'online') return live
+  return {
+    ...live,
+    [event.serverId]: { status: current?.status ?? null, info: event.info },
+  }
 }
 
-type Handlers = Record<string, (data: unknown) => void>
+const writeLive = (queryClient: QueryClient, event: LiveEvent): void => {
+  queryClient.setQueryData(liveQueryOptions.queryKey, (live) => {
+    return applyLive(live ?? {}, event)
+  })
+}
 
 // the stream has no replay, so whatever changed while it was down is refetched
 export const listen = (
   url: string,
-  handlers: Handlers,
+  handlers: Record<string, (data: unknown) => void>,
   onReconnect: () => void
 ): (() => void) => {
   const source = new EventSource(url)
@@ -55,6 +72,15 @@ const patchStatus = (
   serverId: string,
   status: Status
 ): void => {
+  const known = queryClient
+    .getQueryData(allServersQueryOptions.queryKey)
+    ?.find((server) => {
+      return server.id === serverId
+    })?.status
+  // the stream repeats every status on connect
+  if (known?.state === status.state && known.lastError === status.lastError) {
+    return
+  }
   queryClient.setQueryData(allServersQueryOptions.queryKey, (servers) => {
     return servers?.map((server) => {
       return server.id === serverId ? { ...server, status } : server
@@ -68,7 +94,7 @@ const patchStatus = (
   })
 }
 
-// keeps every server's connection state live in the cached lists
+// the app's one subscription to every server's status and info
 export const useServerStatuses = (): void => {
   const queryClient = useQueryClient()
   useEffect(() => {
@@ -76,8 +102,12 @@ export const useServerStatuses = (): void => {
       '/api/servers/stream',
       {
         status: (data) => {
-          const change = data as { serverId: string; status: Status }
-          patchStatus(queryClient, change.serverId, change.status)
+          const event = data as StatusEvent
+          patchStatus(queryClient, event.serverId, event.status)
+          writeLive(queryClient, { type: 'status', ...event })
+        },
+        info: (data) => {
+          writeLive(queryClient, { type: 'info', ...(data as InfoEvent) })
         },
       },
       () => {
@@ -89,13 +119,19 @@ export const useServerStatuses = (): void => {
   }, [queryClient])
 }
 
-// the latest info event, null until the first one arrives or while offline
+const useServerInfo = (serverId: string): ServerInfo | null => {
+  const { data } = useQuery({
+    ...liveQueryOptions,
+    select: (live) => {
+      return live[serverId]?.info ?? null
+    },
+  })
+  return data
+}
+
+// one server's sessions; its info comes from the app's subscription
 export const useServerStream = (serverId: string): ServerInfo | null => {
   const queryClient = useQueryClient()
-  const [latest, setLatest] = useState<{
-    serverId: string
-    info: ServerInfo
-  } | null>(null)
 
   useEffect(() => {
     const refetchPlayers = (): void => {
@@ -109,10 +145,7 @@ export const useServerStream = (serverId: string): ServerInfo | null => {
         status: (data) => {
           const status = data as Status
           patchStatus(queryClient, serverId, status)
-          if (status.state !== 'online') setLatest(null)
-        },
-        info: (data) => {
-          setLatest({ serverId, info: data as ServerInfo })
+          writeLive(queryClient, { type: 'status', serverId, status })
         },
         session: refetchPlayers,
       },
@@ -125,5 +158,5 @@ export const useServerStream = (serverId: string): ServerInfo | null => {
     )
   }, [queryClient, serverId])
 
-  return latest?.serverId === serverId ? latest.info : null
+  return useServerInfo(serverId)
 }

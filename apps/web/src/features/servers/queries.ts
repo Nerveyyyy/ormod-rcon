@@ -14,6 +14,7 @@ import type {
   MessageBody,
   OnlinePlayers as OnlinePlayersSchema,
 } from '@ormod/api/schemas/servers/_serverId/players'
+import type { InfoEvent } from '@ormod/api/schemas/servers/stream'
 import {
   queryOptions,
   useMutation,
@@ -101,6 +102,26 @@ export const allServersQueryOptions = queryOptions({
     } while (cursor)
     return items
   },
+})
+
+export type ServerInfo = InfoEvent['info']
+
+interface LiveServer {
+  status: Server['status'] | null
+  info: ServerInfo | null
+}
+
+export type Live = Record<string, LiveServer>
+
+// every server's last status and info, written only by the streams
+export const liveQueryOptions = queryOptions({
+  queryKey: ['live-servers'],
+  queryFn: (): Live => {
+    return {}
+  },
+  initialData: {},
+  staleTime: Number.POSITIVE_INFINITY,
+  gcTime: Number.POSITIVE_INFINITY,
 })
 
 // sessions come from the database, so asking often costs the game nothing

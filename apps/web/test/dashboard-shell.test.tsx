@@ -241,8 +241,8 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: /NA1/ })).toBeTruthy()
   })
 
-  it('shows a filter from nine servers and narrows the list', () => {
-    const many = Array.from({ length: 9 }, (_, index) => {
+  it('shows a filter from eight servers and narrows the list', () => {
+    const many = Array.from({ length: 8 }, (_, index) => {
       return server(String(index), `Server ${index}`)
     })
     render(<Sidebar servers={many} canAddServer={false} onSignOut={vi.fn()} />)
@@ -250,6 +250,39 @@ describe('Sidebar', () => {
       target: { value: 'server 4' },
     })
     expect(screen.getAllByRole('link', { name: /Server \d/ })).toHaveLength(1)
+  })
+
+  it('lists the only server as its own group, with no server list', () => {
+    render(
+      <Sidebar
+        servers={[server('a', 'EU1')]}
+        canAddServer={false}
+        onSignOut={vi.fn()}
+      />
+    )
+    expect(screen.queryByText('Servers')).toBeNull()
+    expect(screen.queryByRole('searchbox')).toBeNull()
+    expect(screen.getByRole('list', { name: 'EU1' })).toBeTruthy()
+    expect(screen.getAllByRole('link', { name: 'Logs' })).toHaveLength(1)
+  })
+
+  it('pins the open server below a long list', () => {
+    const many = Array.from({ length: 30 }, (_, index) => {
+      return server(String(index), `Server ${index}`)
+    })
+    render(
+      <Sidebar
+        servers={many}
+        currentServerId="12"
+        canAddServer={false}
+        onSignOut={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('list', { name: 'Server 12' })).toBeTruthy()
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'server 3' },
+    })
+    expect(screen.getAllByRole('link', { name: 'Logs' })).toHaveLength(1)
   })
 
   it('offers add server only when allowed', () => {
@@ -320,9 +353,16 @@ describe('AppLayout', () => {
     expect(navigate).not.toHaveBeenCalled()
   })
 
-  it('names the community and counts players online', async () => {
-    renderLayout(new QueryClient())
-    expect(await screen.findByText('1 server · 1 online')).toBeTruthy()
+  it('names the community and counts players from the live cache', async () => {
+    const client = new QueryClient()
+    client.setQueryData(['live-servers'], {
+      s1: {
+        status: { state: 'online', lastError: null },
+        info: { players: 7 },
+      },
+    })
+    renderLayout(client)
+    expect(await screen.findByText('7 online')).toBeTruthy()
     expect(screen.getAllByText('Brazen').length).toBeGreaterThan(0)
   })
 

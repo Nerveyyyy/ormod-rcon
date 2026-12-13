@@ -1,6 +1,7 @@
 import {
   IconClock,
   IconCloud,
+  IconDeviceGamepad2,
   IconSun,
   IconTag,
   IconUsers,
@@ -20,6 +21,7 @@ import { Performance, RANGES } from '@/features/servers/overview/performance'
 import { ServerActions } from '@/features/servers/overview/server-actions'
 import { weatherLabel } from '@/features/servers/overview/server-dialogs'
 import { serverQueryOptions } from '@/features/servers/queries'
+import { stripRichText } from '@/features/servers/rich-text'
 import { useServerStream } from '@/features/servers/use-server-stream'
 import { pageTitle } from '@/lib/page-title'
 import { duration } from '@/lib/time'
@@ -33,11 +35,27 @@ const OverviewPage = (): JSX.Element => {
   const info = useServerStream(serverId)
   const state = server.status.state
   const connected = state === 'online'
+  const reported = server.reportedName && stripRichText(server.reportedName)
+  const reportedName = reported &&
+    reported.toLowerCase() !== server.name.trim().toLowerCase() && (
+      <span
+        title={m.overview_meta_reported()}
+        className="inline-flex min-w-0 items-start gap-1.5 text-muted"
+      >
+        <IconDeviceGamepad2
+          size={16}
+          aria-hidden="true"
+          className="mt-[3px] shrink-0"
+        />
+        <span className="[overflow-wrap:anywhere]">{reported}</span>
+      </span>
+    )
 
   let meta: JSX.Element
   if (info) {
     meta = (
       <>
+        {reportedName}
         <MetaItem icon={IconTag}>{info.version}</MetaItem>
         <MetaItem icon={IconUsers}>
           {m.overview_meta_players({
@@ -56,11 +74,14 @@ const OverviewPage = (): JSX.Element => {
     )
   } else {
     meta = (
-      <span className="text-muted">
-        {connected
-          ? m.overview_waiting()
-          : (server.status.lastError ?? m.overview_offline())}
-      </span>
+      <>
+        {reportedName}
+        <span className="text-muted">
+          {connected
+            ? m.overview_waiting()
+            : (server.status.lastError ?? m.overview_offline())}
+        </span>
+      </>
     )
   }
 

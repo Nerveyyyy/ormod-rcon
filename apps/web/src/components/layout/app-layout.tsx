@@ -1,4 +1,4 @@
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useRouterState } from '@tanstack/react-router'
 import type { JSX, ReactNode } from 'react'
 import { toast } from 'sonner'
@@ -13,7 +13,7 @@ import { communityQueryOptions } from '@/features/community/queries'
 import { STATE_LABEL, STATE_TONE } from '@/features/servers/connection-state'
 import {
   allServersQueryOptions,
-  onlinePlayersQueryOptions,
+  liveQueryOptions,
 } from '@/features/servers/queries'
 import { useServerStatuses } from '@/features/servers/use-server-stream'
 import { errorMessage } from '@/lib/errors'
@@ -48,13 +48,16 @@ export const AppLayout = ({ children }: Props): JSX.Element => {
 
   const { data: community } = useQuery(communityQueryOptions)
   const { data: servers = [] } = useQuery(allServersQueryOptions)
-  const online = useQueries({
-    queries: servers.map((server) => {
-      return {
-        ...onlinePlayersQueryOptions(server.id),
-        enabled: server.status.state === 'online',
-      }
-    }),
+  // a slice of the live cache, so a tick re-renders only when a count moves
+  const { data: online } = useQuery({
+    ...liveQueryOptions,
+    select: (live) => {
+      return Object.fromEntries(
+        Object.entries(live).map(([id, { info }]) => {
+          return [id, info?.players]
+        })
+      )
+    },
   })
   const canAddServer = useCan({ server: ['create'] })
   const { serverId } = useParams({ strict: false })
@@ -64,14 +67,14 @@ export const AppLayout = ({ children }: Props): JSX.Element => {
     },
   })
 
-  const sidebarServers = servers.map((server, index): SidebarServer => {
+  const sidebarServers = servers.map((server): SidebarServer => {
     const state = server.status.state
     return {
       id: server.id,
       name: server.name,
       tone: STATE_TONE[state],
       stateLabel: STATE_LABEL[state](),
-      online: state === 'online' ? online[index]?.data?.length : undefined,
+      online: state === 'online' ? online[server.id] : undefined,
     }
   })
   const current = sidebarServers.find((server) => {
