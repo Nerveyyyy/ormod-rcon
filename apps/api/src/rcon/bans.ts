@@ -1,68 +1,49 @@
-import type { DbClient, SQL } from '@ormod/database'
-import {
-  and,
-  ban,
-  banServer,
-  eq,
-  inArray,
-  isNotNull,
-  isNull,
-  or,
-  sql,
-} from '@ormod/database'
-import type { FastifyBaseLogger } from 'fastify'
+import type { DbClient, DbTransaction } from '@ormod/database'
+import { and, ban, banServer, eq, isNull, sql } from '@ormod/database'
 import type { RconContext } from './manager.js'
 
-export interface BanDeps {
-  db: DbClient
-  log: FastifyBaseLogger
-}
-
-// scope all, or a ban_server row for this server
-export const coversServer = (serverId: string): SQL | undefined => {
-  return or(
-    eq(ban.scope, 'all'),
-    sql`exists (select 1 from ${banServer} where ${banServer.banId} = ${ban.id} and ${banServer.serverId} = ${serverId})`
-  )
-}
-
-const playerBansOn = (organizationId: string, serverId: string) => {
-  return and(
-    eq(ban.organizationId, organizationId),
-    eq(ban.type, 'player'),
-    coversServer(serverId)
-  )
-}
-
-export const activeOn = (
+// Serializes ban writes for one player, so servers reporting together, a
+// panel ban and a lift each see the rows the others wrote.
+export const lockPlayer = async (
+  tx: DbTransaction,
   organizationId: string,
-  serverId: string,
   steamId: string
-) => {
-  return and(
-    playerBansOn(organizationId, serverId),
-    eq(ban.steamId, steamId),
-    isNull(ban.liftedAt)
+): Promise<void> => {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`${organizationId}:${steamId}`}, 0))`
   )
 }
 
-export const attempt = async (
-  log: FastifyBaseLogger,
-  serverId: string,
-  what: string,
-  run: () => Promise<unknown>
-): Promise<void> => {
-  try {
-    await run()
-  } catch (err) {
-    log.warn({ err, serverId, what }, 'could not send to game')
-  }
+const activeRow = (serverId: string, steamId: string) => {
+  return and(
+    eq(banServer.serverId, serverId),
+    eq(banServer.steamId, steamId),
+    isNull(banServer.liftedAt)
+  )
 }
 
-// Adds a game ban the panel does not know yet. A player banned on several
-// servers stays one ban with a row per server. The lock keeps servers that
-// become ready together from each creating their own.
-export const importGameBan = async (
+// The ban is lifted once none of its server rows is active.
+export const closeIfDone = async (
+  tx: DbTransaction,
+  banId: string,
+  lift: { liftedByUserId: string | null; liftReason: string | null }
+): Promise<void> => {
+  await tx
+    .update(ban)
+    .set({ liftedAt: new Date(), ...lift })
+    .where(
+      and(
+        eq(ban.id, banId),
+        isNull(ban.liftedAt),
+        sql`not exists (select 1 from ${banServer} where ${banServer.banId} = ${banId} and ${banServer.liftedAt} is null)`
+      )
+    )
+}
+
+// A player banned in game on several servers is one ban with a row per
+// server. An active row on this server already covers it, which also makes
+// the game's echo of a panel ban a no-op.
+export const recordGameBan = async (
   db: DbClient,
   ctx: RconContext,
   steamId: string,
@@ -70,13 +51,11 @@ export const importGameBan = async (
 ): Promise<void> => {
   const { organizationId, serverId } = ctx
   await db.transaction(async (tx) => {
-    await tx.execute(
-      sql`select pg_advisory_xact_lock(hashtextextended(${`${organizationId}:${steamId}`}, 0))`
-    )
+    await lockPlayer(tx, organizationId, steamId)
     const [covered] = await tx
-      .select({ id: ban.id })
-      .from(ban)
-      .where(activeOn(organizationId, serverId, steamId))
+      .select({ id: banServer.id })
+      .from(banServer)
+      .where(activeRow(serverId, steamId))
       .limit(1)
     if (covered) return
 
@@ -108,129 +87,65 @@ export const importGameBan = async (
         .returning({ id: ban.id })
       banId = created!.id
     }
-    await tx.insert(banServer).values({ banId, serverId }).onConflictDoNothing()
+    await tx
+      .insert(banServer)
+      .values({ banId, serverId, steamId, reason, source: 'game' })
   })
 }
 
-// Drops this server from the player's game ban. The last server lifts the
-// ban, so the other servers keep theirs until they report their own unban.
-export const removeGameBan = async (
+// Lifts only this server's row, whoever placed the ban.
+export const recordGameUnban = async (
   db: DbClient,
   ctx: RconContext,
   steamId: string
 ): Promise<void> => {
-  const { organizationId, serverId } = ctx
   await db.transaction(async (tx) => {
+    await lockPlayer(tx, ctx.organizationId, steamId)
     const [row] = await tx
-      .select({ id: ban.id })
-      .from(ban)
-      .where(
-        and(activeOn(organizationId, serverId, steamId), eq(ban.source, 'game'))
-      )
-      .limit(1)
-      .for('update')
-    if (!row) return
-    const rows = await tx
-      .select()
-      .from(banServer)
-      .where(eq(banServer.banId, row.id))
-    if (rows.length > 1) {
-      await tx
-        .delete(banServer)
-        .where(
-          and(eq(banServer.banId, row.id), eq(banServer.serverId, serverId))
-        )
-      return
+      .update(banServer)
+      .set({ liftedAt: new Date(), liftSource: 'game' })
+      .where(activeRow(ctx.serverId, steamId))
+      .returning({ banId: banServer.banId })
+    if (row) {
+      await closeIfDone(tx, row.banId, {
+        liftedByUserId: null,
+        liftReason: null,
+      })
     }
-    await tx
-      .update(ban)
-      .set({ liftedAt: new Date(), liftReason: 'unbanned in game' })
-      .where(eq(ban.id, row.id))
   })
 }
 
-// A player joining a server where they are banned gets the ban sent again, and
-// the game kicks them. The send is not awaited, so it cannot stall ingest.
-export const enforceOnJoin = async (
-  deps: BanDeps,
-  ctx: RconContext,
-  steamId: string
-): Promise<void> => {
-  const [row] = await deps.db
-    .select({ reason: ban.reason })
-    .from(ban)
-    .where(activeOn(ctx.organizationId, ctx.serverId, steamId))
-    .limit(1)
-  if (!row) return
-  void attempt(deps.log, ctx.serverId, 'send ban on join', () => {
-    return ctx.rcon.bans.add(steamId, row.reason)
-  })
-}
-
+// Read only: the game's ban list wins, and nothing is sent back to it.
 export const syncBans = async (
-  deps: BanDeps,
+  db: DbClient,
   ctx: RconContext
 ): Promise<void> => {
-  const { db, log } = deps
-  const { organizationId, serverId, rcon } = ctx
-  const { bans: gameBans } = await rcon.bans.list()
-  const gameIds = new Set(
-    gameBans.map((entry) => {
+  const listedAt = new Date()
+  const { bans } = await ctx.rcon.bans.list()
+  const active = await db
+    .select({ steamId: banServer.steamId, bannedAt: banServer.bannedAt })
+    .from(banServer)
+    .where(
+      and(eq(banServer.serverId, ctx.serverId), isNull(banServer.liftedAt))
+    )
+  const listed = new Set(
+    bans.map((entry) => {
       return entry.steamId
     })
   )
-
-  const active = await db
-    .select({ steamId: ban.steamId, reason: ban.reason, source: ban.source })
-    .from(ban)
-    .where(and(playerBansOn(organizationId, serverId), isNull(ban.liftedAt)))
-  const activeIds = new Set(
+  const known = new Set(
     active.map((entry) => {
       return entry.steamId
     })
   )
 
-  const liftedRows =
-    gameIds.size === 0
-      ? []
-      : await db
-          .selectDistinct({ steamId: ban.steamId })
-          .from(ban)
-          .where(
-            and(
-              playerBansOn(organizationId, serverId),
-              isNotNull(ban.liftedAt),
-              inArray(ban.steamId, [...gameIds])
-            )
-          )
-  const lifted = new Set(
-    liftedRows
-      .map((entry) => {
-        return entry.steamId!
-      })
-      .filter((id) => {
-        return !activeIds.has(id)
-      })
-  )
-
-  for (const steamId of lifted) {
-    await attempt(log, serverId, 'send unban', () => {
-      return rcon.bans.remove(steamId)
-    })
+  for (const { steamId, bannedAt } of active) {
+    // a panel ban sent after the list was read is not missing from the game
+    if (listed.has(steamId) || bannedAt >= listedAt) continue
+    await recordGameUnban(db, ctx, steamId)
   }
-  for (const entry of active) {
-    if (entry.source !== 'panel' || gameIds.has(entry.steamId!)) continue
-    await attempt(log, serverId, 'send ban', () => {
-      return rcon.bans.add(entry.steamId!, entry.reason)
-    })
-  }
-  // the game is the source of truth for the bans it holds itself
-  for (const entry of active) {
-    if (entry.source !== 'game' || gameIds.has(entry.steamId!)) continue
-    await removeGameBan(db, ctx, entry.steamId!)
-  }
-  for (const entry of gameBans) {
-    if (activeIds.has(entry.steamId) || lifted.has(entry.steamId)) continue
-    await importGameBan(db, ctx, entry.steamId, entry.reason)
+  for (const entry of bans) {
+    if (known.has(entry.steamId)) continue
+    await recordGameBan(db, ctx, entry.steamId, entry.reason)
   }
 }

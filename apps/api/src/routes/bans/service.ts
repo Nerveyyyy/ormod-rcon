@@ -9,15 +9,22 @@ import {
   isNotNull,
   isNull,
   server,
+  sql,
 } from '@ormod/database'
+import type { FastifyBaseLogger } from 'fastify'
+import type { Rcon } from 'ormod-rcon'
 import {
   BanAlreadyLifted,
   BanNotFound,
+  GameCommandFailed,
+  PlayerAlreadyBanned,
   ServerNotFound,
+  ServerOffline,
 } from '../../lib/errors.js'
 import { escapeLike, paginate } from '../../lib/paginate.js'
 import type { Handler } from '../../lib/server.js'
-import { activeOn, attempt, coversServer } from '../../rcon/bans.js'
+import { closeIfDone, lockPlayer } from '../../rcon/bans.js'
+import type { RconManager } from '../../rcon/manager.js'
 import type {
   Ban,
   banPlayerSchema,
@@ -26,39 +33,98 @@ import type {
   listBansSchema,
 } from './schemas.js'
 
-type BanWithServers = typeof ban.$inferSelect & { serverIds: string[] }
+type BanRow = typeof ban.$inferSelect
+type BanServerRow = typeof banServer.$inferSelect
 
-const banServerIds = async (
-  db: DbClient,
-  banIds: string[]
-): Promise<Map<string, string[]>> => {
-  const ids = new Map<string, string[]>()
-  if (banIds.length === 0) return ids
-  const rows = await db
-    .select()
-    .from(banServer)
-    .where(inArray(banServer.banId, banIds))
-  for (const row of rows) {
-    ids.set(row.banId, [...(ids.get(row.banId) ?? []), row.serverId])
-  }
-  return ids
+const withServers = async (db: DbClient, rows: BanRow[]): Promise<Ban[]> => {
+  const servers =
+    rows.length === 0
+      ? []
+      : await db
+          .select()
+          .from(banServer)
+          .where(
+            inArray(
+              banServer.banId,
+              rows.map((row) => {
+                return row.id
+              })
+            )
+          )
+          .orderBy(banServer.bannedAt)
+  return rows.map((row) => {
+    return {
+      id: row.id,
+      type: row.type,
+      steamId: row.steamId,
+      reason: row.reason,
+      scope: row.scope,
+      source: row.source,
+      servers: servers
+        .filter((entry) => {
+          return entry.banId === row.id
+        })
+        .map((entry) => {
+          return {
+            serverId: entry.serverId,
+            status: entry.liftedAt ? 'lifted' : 'active',
+            reason: entry.reason,
+            source: entry.source,
+            bannedAt: entry.bannedAt.toISOString(),
+            bannedByUserId: entry.bannedByUserId,
+            liftedAt: entry.liftedAt?.toISOString() ?? null,
+            liftedByUserId: entry.liftedByUserId,
+            liftSource: entry.liftSource,
+            liftReason: entry.liftReason,
+          }
+        }),
+      createdByUserId: row.createdByUserId,
+      liftedAt: row.liftedAt?.toISOString() ?? null,
+      liftedByUserId: row.liftedByUserId,
+      liftReason: row.liftReason,
+      createdAt: row.createdAt.toISOString(),
+    }
+  })
 }
 
-const toBan = (row: BanWithServers): Ban => {
-  return {
-    id: row.id,
-    type: row.type,
-    steamId: row.steamId,
-    reason: row.reason,
-    scope: row.scope,
-    source: row.source,
-    serverIds: row.serverIds,
-    createdByUserId: row.createdByUserId,
-    liftedAt: row.liftedAt?.toISOString() ?? null,
-    liftedByUserId: row.liftedByUserId,
-    liftReason: row.liftReason,
-    createdAt: row.createdAt.toISOString(),
-  }
+const loadBan = async (db: DbClient, banId: string): Promise<Ban> => {
+  const [row] = await db.select().from(ban).where(eq(ban.id, banId))
+  const [loaded] = await withServers(db, [row!])
+  return loaded!
+}
+
+// Returns the rows whose server did not take the command.
+const sendEach = async (
+  log: FastifyBaseLogger,
+  rows: BanServerRow[],
+  online: Map<string, Rcon>,
+  run: (rcon: Rcon, row: BanServerRow) => Promise<unknown>
+): Promise<BanServerRow[]> => {
+  const failed = await Promise.all(
+    rows.map(async (row) => {
+      try {
+        await run(online.get(row.serverId)!, row)
+        return null
+      } catch (err) {
+        log.warn({ err, serverId: row.serverId }, 'ban command failed')
+        return row
+      }
+    })
+  )
+  return failed.filter((row) => {
+    return row !== null
+  })
+}
+
+const onlineIn = (
+  rcon: RconManager,
+  organizationId: string
+): Map<string, Rcon> => {
+  return new Map(
+    rcon.online(organizationId).map((entry) => {
+      return [entry.serverId, entry.rcon]
+    })
+  )
 }
 
 export const listBans: Handler<typeof listBansSchema> = async (request) => {
@@ -72,7 +138,11 @@ export const listBans: Handler<typeof listBansSchema> = async (request) => {
   }
   if (query.steamId) filters.push(eq(ban.steamId, query.steamId))
   if (query.source) filters.push(eq(ban.source, query.source))
-  if (query.serverId) filters.push(coversServer(query.serverId))
+  if (query.serverId) {
+    filters.push(
+      sql`exists (select 1 from ${banServer} where ${banServer.banId} = ${ban.id} and ${banServer.serverId} = ${query.serverId})`
+    )
+  }
   if (query.q) filters.push(ilike(ban.reason, `%${escapeLike(query.q)}%`))
 
   const { items, nextCursor } = await paginate(
@@ -91,18 +161,7 @@ export const listBans: Handler<typeof listBansSchema> = async (request) => {
         .limit(limit)
     }
   )
-  const serverIds = await banServerIds(
-    db,
-    items.map((row) => {
-      return row.id
-    })
-  )
-  return {
-    items: items.map((row) => {
-      return toBan({ ...row, serverIds: serverIds.get(row.id) ?? [] })
-    }),
-    nextCursor,
-  }
+  return { items: await withServers(db, items), nextCursor }
 }
 
 export const getBan: Handler<typeof getBanSchema> = async (request) => {
@@ -117,33 +176,43 @@ export const getBan: Handler<typeof getBanSchema> = async (request) => {
       )
     )
   if (!row) throw new BanNotFound()
-  const serverIds = await banServerIds(db, [row.id])
-  return toBan({ ...row, serverIds: serverIds.get(row.id) ?? [] })
+  const [loaded] = await withServers(db, [row])
+  return loaded!
 }
 
 export const banPlayer: Handler<typeof banPlayerSchema> = async (
   request,
   reply
 ) => {
-  const { db, rcon, log } = request.server
-  const organizationId = request.member.organizationId
+  const { db, log, rcon } = request.server
+  const { organizationId, userId } = request.member
   const { steamId, reason, scope } = request.body
   const serverIds = [...new Set(request.body.serverIds ?? [])]
 
-  if (serverIds.length > 0) {
-    const own = await db
-      .select({ id: server.id })
-      .from(server)
-      .where(
-        and(
-          eq(server.organizationId, organizationId),
-          inArray(server.id, serverIds)
-        )
+  const wanted = await db
+    .select({ id: server.id })
+    .from(server)
+    .where(
+      and(
+        eq(server.organizationId, organizationId),
+        scope === 'servers' ? inArray(server.id, serverIds) : undefined
       )
-    if (own.length !== serverIds.length) throw new ServerNotFound()
+    )
+  if (scope === 'servers' && wanted.length !== serverIds.length) {
+    throw new ServerNotFound()
   }
+  const online = onlineIn(rcon, organizationId)
+  const offline = wanted.filter((row) => {
+    return !online.has(row.id)
+  })
+  const targets = wanted.filter((row) => {
+    return online.has(row.id)
+  })
+  if (targets.length === 0) throw new ServerOffline()
 
-  const row = await db.transaction(async (tx) => {
+  // rows go in before the commands, so the game's echo finds them
+  const { banId, rows } = await db.transaction(async (tx) => {
+    await lockPlayer(tx, organizationId, steamId)
     const [created] = await tx
       .insert(ban)
       .values({
@@ -153,35 +222,64 @@ export const banPlayer: Handler<typeof banPlayerSchema> = async (
         reason,
         scope,
         source: 'panel',
-        createdByUserId: request.member.userId,
+        createdByUserId: userId,
       })
-      .returning()
-    if (serverIds.length > 0) {
-      await tx.insert(banServer).values(
-        serverIds.map((serverId) => {
-          return { banId: created!.id, serverId }
+      .returning({ id: ban.id })
+    const rows = await tx
+      .insert(banServer)
+      .values(
+        targets.map((target) => {
+          return {
+            banId: created!.id,
+            serverId: target.id,
+            steamId,
+            reason,
+            source: 'panel' as const,
+            bannedByUserId: userId,
+          }
         })
       )
-    }
-    return created!
+      .onConflictDoNothing()
+      .returning()
+    if (rows.length === 0) throw new PlayerAlreadyBanned()
+    return { banId: created!.id, rows }
   })
 
-  const targets = rcon.online(organizationId).filter((entry) => {
-    return scope === 'all' || serverIds.includes(entry.serverId)
+  const failed = await sendEach(log, rows, online, (game) => {
+    return game.bans.add(steamId, reason)
   })
-  await Promise.all(
-    targets.map((entry) => {
-      return attempt(log, entry.serverId, 'send ban', () => {
-        return entry.rcon.bans.add(steamId, reason)
-      })
-    })
-  )
-  return reply.code(201).send(toBan({ ...row, serverIds }))
+  // the one place rows are deleted: those bans never reached the game
+  if (failed.length === rows.length) {
+    await db.delete(ban).where(eq(ban.id, banId))
+    throw new GameCommandFailed()
+  }
+  if (failed.length > 0) {
+    await db.delete(banServer).where(
+      inArray(
+        banServer.id,
+        failed.map((row) => {
+          return row.id
+        })
+      )
+    )
+  }
+  return reply.code(201).send({
+    ...(await loadBan(db, banId)),
+    failedServerIds: [
+      ...offline.map((row) => {
+        return row.id
+      }),
+      ...failed.map((row) => {
+        return row.serverId
+      }),
+    ],
+  })
 }
 
 export const liftBan: Handler<typeof liftBanSchema> = async (request) => {
-  const { db, rcon, log } = request.server
-  const organizationId = request.member.organizationId
+  const { db, log, rcon } = request.server
+  const { organizationId, userId } = request.member
+  const liftReason = request.body?.reason ?? null
   const { banId } = request.params
 
   const [found] = await db
@@ -189,36 +287,79 @@ export const liftBan: Handler<typeof liftBanSchema> = async (request) => {
     .from(ban)
     .where(and(eq(ban.id, banId), eq(ban.organizationId, organizationId)))
   if (!found) throw new BanNotFound()
-  const [row] = await db
-    .update(ban)
-    .set({
-      liftedAt: new Date(),
-      liftedByUserId: request.member.userId,
-      liftReason: request.body?.reason ?? null,
-    })
-    .where(and(eq(ban.id, banId), isNull(ban.liftedAt)))
-    .returning()
-  if (!row) throw new BanAlreadyLifted()
+  const active = await db
+    .select()
+    .from(banServer)
+    .where(and(eq(banServer.banId, banId), isNull(banServer.liftedAt)))
+  if (active.length === 0) throw new BanAlreadyLifted()
 
-  const serverIds = (await banServerIds(db, [banId])).get(banId) ?? []
-  const steamId = row.steamId
-  if (steamId === null) return toBan({ ...row, serverIds })
-
-  const targets = rcon.online(organizationId).filter((entry) => {
-    return row.scope === 'all' || serverIds.includes(entry.serverId)
+  const online = onlineIn(rcon, organizationId)
+  const offline = active.filter((row) => {
+    return !online.has(row.serverId)
   })
-  await Promise.all(
-    targets.map(async (entry) => {
-      const [stillBanned] = await db
-        .select({ id: ban.id })
-        .from(ban)
-        .where(activeOn(organizationId, entry.serverId, steamId))
-        .limit(1)
-      if (stillBanned) return
-      await attempt(log, entry.serverId, 'send unban', () => {
-        return entry.rcon.bans.remove(steamId)
+  const reachable = active.filter((row) => {
+    return online.has(row.serverId)
+  })
+  // marked before the commands, so the game's echo finds nothing to lift
+  const marked =
+    reachable.length === 0
+      ? []
+      : await db
+          .update(banServer)
+          .set({
+            liftedAt: new Date(),
+            liftedByUserId: userId,
+            liftSource: 'panel',
+            liftReason,
+          })
+          .where(
+            and(
+              inArray(
+                banServer.id,
+                reachable.map((row) => {
+                  return row.id
+                })
+              ),
+              isNull(banServer.liftedAt)
+            )
+          )
+          .returning()
+  const failed = await sendEach(log, marked, online, (game, row) => {
+    return game.bans.remove(row.steamId)
+  })
+  if (failed.length > 0) {
+    await db
+      .update(banServer)
+      .set({
+        liftedAt: null,
+        liftedByUserId: null,
+        liftSource: null,
+        liftReason: null,
       })
+      .where(
+        inArray(
+          banServer.id,
+          failed.map((row) => {
+            return row.id
+          })
+        )
+      )
+  }
+  if (failed.length < marked.length) {
+    await db.transaction(async (tx) => {
+      await lockPlayer(tx, organizationId, active[0]!.steamId)
+      await closeIfDone(tx, banId, { liftedByUserId: userId, liftReason })
     })
-  )
-  return toBan({ ...row, serverIds })
+  }
+  return {
+    ...(await loadBan(db, banId)),
+    failedServerIds: [
+      ...offline.map((row) => {
+        return row.serverId
+      }),
+      ...failed.map((row) => {
+        return row.serverId
+      }),
+    ],
+  }
 }

@@ -173,7 +173,9 @@ describe('rcon schema', () => {
       scope: 'servers',
       source: 'panel',
     })
-    await handle.db.insert(banServer).values({ banId, serverId })
+    await handle.db
+      .insert(banServer)
+      .values({ banId, serverId, steamId, reason: 'test', source: 'panel' })
 
     await handle.db.delete(server).where(eq(server.id, serverId))
 

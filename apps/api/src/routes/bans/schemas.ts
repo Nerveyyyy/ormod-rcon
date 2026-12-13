@@ -6,14 +6,29 @@ const ServerId = ServerParams.shape.serverId
 
 const Reason = PgText.trim().min(1).max(500)
 
+const Source = z.enum(['panel', 'game'])
+
+const BanServer = z.object({
+  serverId: z.string(),
+  status: z.enum(['active', 'lifted']),
+  reason: z.string(),
+  source: Source,
+  bannedAt: z.iso.datetime(),
+  bannedByUserId: z.string().nullable(),
+  liftedAt: z.iso.datetime().nullable(),
+  liftedByUserId: z.string().nullable(),
+  liftSource: Source.nullable(),
+  liftReason: z.string().nullable(),
+})
+
 export const Ban = z.object({
   id: z.string(),
   type: z.enum(['player', 'ip']),
   steamId: z.string().nullable(),
   reason: z.string(),
   scope: z.enum(['all', 'servers']),
-  source: z.enum(['panel', 'game']),
-  serverIds: z.array(z.string()),
+  source: Source,
+  servers: z.array(BanServer),
   createdByUserId: z.string().nullable(),
   liftedAt: z.iso.datetime().nullable(),
   liftedByUserId: z.string().nullable(),
@@ -23,6 +38,11 @@ export const Ban = z.object({
 
 export type Ban = z.output<typeof Ban>
 
+// servers that were offline or rejected the command
+export const BanResult = Ban.extend({ failedServerIds: z.array(z.string()) })
+
+export type BanResult = z.output<typeof BanResult>
+
 export const BanParams = z.object({ banId: PgText })
 
 export const ListBansQuery = listQuery({
@@ -31,7 +51,7 @@ export const ListBansQuery = listQuery({
   filters: {
     active: z.stringbool().optional(),
     steamId: SteamId.optional(),
-    source: z.enum(['panel', 'game']).optional(),
+    source: Source.optional(),
     serverId: ServerId.optional(),
   },
 })
@@ -73,7 +93,7 @@ export const listBansSchema = {
 
 export const banPlayerSchema = {
   body: CreateBanBody,
-  response: { 201: Ban },
+  response: { 201: BanResult },
 }
 
 export const getBanSchema = {
@@ -84,5 +104,5 @@ export const getBanSchema = {
 export const liftBanSchema = {
   params: BanParams,
   body: LiftBanBody.nullish(),
-  response: { 200: Ban },
+  response: { 200: BanResult },
 }

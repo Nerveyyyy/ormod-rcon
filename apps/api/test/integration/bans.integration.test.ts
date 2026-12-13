@@ -1,12 +1,11 @@
 import { randomUUIDv7 } from 'node:crypto'
-import { setTimeout as sleep } from 'node:timers/promises'
 import {
   and,
   auditLog,
   ban,
   banServer,
   eq,
-  inArray,
+  gameAudit,
   organization,
   server,
 } from '@ormod/database'
@@ -24,6 +23,14 @@ import { asUser, call, startApp } from '../helpers/integration.js'
 import type { StubRcon } from '../helpers/stub-rcon.js'
 import { stubFactory } from '../helpers/stub-rcon.js'
 
+interface BanBody {
+  id: string
+  steamId: string
+  liftedAt: string | null
+  servers: { serverId: string; status: 'active' | 'lifted' }[]
+  failedServerIds: string[]
+}
+
 describe('/api/bans', () => {
   let app: FastifyInstance
   let owner = ''
@@ -39,11 +46,20 @@ describe('/api/bans', () => {
     return `7656119800001${String(steamCounter).padStart(4, '0')}`
   }
 
+  const goOnline = async (id: string, stub: StubRcon) => {
+    stub.becomeReady()
+    await vi.waitFor(() => {
+      expect(app.rcon.status(id).state).toBe('online')
+      expect(
+        stub.sent.some((c) => {
+          return c.cmd === 'getbans'
+        })
+      ).toBe(true)
+    })
+  }
+
   const makeServer = async (
-    options: {
-      online?: boolean
-      bans?: { steamId: string; reason: string }[]
-    } = {}
+    options: { online?: boolean } = {}
   ): Promise<{ id: string; stub: StubRcon }> => {
     counter += 1
     const res = await app.inject({
@@ -64,25 +80,13 @@ describe('/api/bans', () => {
       return { players: [] }
     })
     stub.handlers.set('getbans', () => {
-      return { bans: options.bans ?? [] }
+      return { bans: [] }
     })
     if (options.online ?? true) await goOnline(id, stub)
     return { id, stub }
   }
 
-  const goOnline = async (id: string, stub: StubRcon) => {
-    stub.becomeReady()
-    await vi.waitFor(() => {
-      expect(app.rcon.status(id).state).toBe('online')
-      expect(
-        stub.sent.some((c) => {
-          return c.cmd === 'getbans'
-        })
-      ).toBe(true)
-    })
-  }
-
-  const otherOrgServer = async (): Promise<StubRcon> => {
+  const otherOrgServer = async (): Promise<{ id: string; stub: StubRcon }> => {
     const [other] = await app.db
       .insert(organization)
       .values({
@@ -113,7 +117,7 @@ describe('/api/bans', () => {
       return { bans: [] }
     })
     await goOnline(id, stub)
-    return stub
+    return { id, stub }
   }
 
   const sentTo = (stub: StubRcon, cmd: string, steamId: string) => {
@@ -124,16 +128,34 @@ describe('/api/bans', () => {
     })
   }
 
-  const bansOf = (steamId: string) => {
-    return app.db.select().from(ban).where(eq(ban.steamId, steamId))
+  const banCommands = (stub: StubRcon) => {
+    return stub.sent.filter((c) => {
+      return c.cmd === 'ban' || c.cmd === 'unban'
+    })
   }
 
-  const rowsOf = async (banId: string) => {
-    const rows = await app.db
+  const bansOf = (steamId: string) => {
+    return app.db
+      .select()
+      .from(ban)
+      .where(eq(ban.steamId, steamId))
+      .orderBy(ban.createdAt)
+  }
+
+  const rowsOf = (steamId: string) => {
+    return app.db
       .select()
       .from(banServer)
-      .where(eq(banServer.banId, banId))
+      .where(eq(banServer.steamId, steamId))
+      .orderBy(banServer.bannedAt, banServer.id)
+  }
+
+  const activeServers = async (steamId: string) => {
+    const rows = await rowsOf(steamId)
     return rows
+      .filter((row) => {
+        return row.liftedAt === null
+      })
       .map((row) => {
         return row.serverId
       })
@@ -143,11 +165,41 @@ describe('/api/bans', () => {
   const placeBan = async (body: object) => {
     const res = await call(app, admin, 'POST', '/api/bans', body)
     expect(res.statusCode).toBe(201)
-    return res.json() as { id: string; serverIds: string[] }
+    return res.json() as BanBody
+  }
+
+  const lift = async (banId: string, body?: object) => {
+    const res = await call(app, admin, 'POST', `/api/bans/${banId}/lift`, body)
+    expect(res.statusCode).toBe(200)
+    return res.json() as BanBody
   }
 
   const gameBan = (stub: StubRcon, steamId: string, reason = 'cheating') => {
     stub.gameEvent({ name: 'player.ban', steamId, reason }, randomUUIDv7())
+  }
+
+  const gameUnban = (stub: StubRcon, steamId: string) => {
+    stub.gameEvent(
+      { name: 'player.unban', steamId, reason: 'unbanned' },
+      randomUUIDv7()
+    )
+  }
+
+  // events for one server run in order, so once a later kick is stored the
+  // events before it are done
+  const settle = async (stub: StubRcon) => {
+    const eventId = randomUUIDv7()
+    stub.gameEvent(
+      { name: 'player.kick', steamId: steam(), reason: 'marker' },
+      eventId
+    )
+    await vi.waitFor(async () => {
+      const rows = await app.db
+        .select()
+        .from(gameAudit)
+        .where(eq(gameAudit.eventId, eventId))
+      expect(rows).toHaveLength(1)
+    })
   }
 
   beforeAll(async () => {
@@ -159,7 +211,12 @@ describe('/api/bans', () => {
     organizationId = org!.id
   })
 
+  // scope all means every server of the community, so each test starts with
+  // none
   beforeEach(async () => {
+    const rows = await app.db.select({ id: server.id }).from(server)
+    for (const row of rows) app.rcon.remove(row.id)
+    await app.db.delete(server)
     await app.db.delete(ban)
   })
 
@@ -168,11 +225,10 @@ describe('/api/bans', () => {
   })
 
   describe('creating', () => {
-    it('sends ban to the online servers of the community only', async () => {
+    it('bans on every server of the community for scope all', async () => {
       const steamId = steam()
       const first = await makeServer()
       const second = await makeServer()
-      const offline = await makeServer({ online: false })
       const theirs = await otherOrgServer()
 
       const created = await placeBan({
@@ -180,16 +236,27 @@ describe('/api/bans', () => {
         reason: 'griefing',
         scope: 'all',
       })
-      expect(created.serverIds).toEqual([])
-
+      expect(created.failedServerIds).toEqual([])
+      expect(
+        created.servers
+          .map((row) => {
+            return row.serverId
+          })
+          .sort()
+      ).toEqual([first.id, second.id].sort())
+      expect(created.servers[0]).toMatchObject({
+        status: 'active',
+        source: 'panel',
+        reason: 'griefing',
+        bannedByUserId: expect.any(String),
+        liftedAt: null,
+      })
       for (const { stub } of [first, second]) {
         expect(sentTo(stub, 'ban', steamId)).toEqual([
           { cmd: 'ban', data: { steamId, reason: 'griefing' } },
         ])
-        expect(sentTo(stub, 'kick', steamId)).toHaveLength(0)
       }
-      expect(sentTo(offline.stub, 'ban', steamId)).toHaveLength(0)
-      expect(sentTo(theirs, 'ban', steamId)).toHaveLength(0)
+      expect(sentTo(theirs.stub, 'ban', steamId)).toHaveLength(0)
 
       await vi.waitFor(async () => {
         const [row] = await app.db
@@ -202,17 +269,7 @@ describe('/api/bans', () => {
       })
     })
 
-    it('hands a ban to a server that was offline when it comes online', async () => {
-      const steamId = steam()
-      const offline = await makeServer({ online: false })
-      await placeBan({ steamId, reason: 'griefing', scope: 'all' })
-      await goOnline(offline.id, offline.stub)
-      await vi.waitFor(() => {
-        expect(sentTo(offline.stub, 'ban', steamId)).toHaveLength(1)
-      })
-    })
-
-    it('sends ban only to the listed servers', async () => {
+    it('sends to and stores rows for the listed server only', async () => {
       const steamId = steam()
       const first = await makeServer()
       const second = await makeServer()
@@ -223,16 +280,57 @@ describe('/api/bans', () => {
         scope: 'servers',
         serverIds: [first.id],
       })
-      expect(created.serverIds).toEqual([first.id])
+      expect(
+        created.servers.map((row) => {
+          return row.serverId
+        })
+      ).toEqual([first.id])
       expect(sentTo(first.stub, 'ban', steamId)).toHaveLength(1)
-      expect(sentTo(second.stub, 'ban', steamId)).toHaveLength(0)
-      expect(await rowsOf(created.id)).toEqual([first.id])
+      expect(banCommands(second.stub)).toHaveLength(0)
+      expect(await activeServers(steamId)).toEqual([first.id])
     })
 
-    it('still succeeds when a server rejects the send', async () => {
+    it('bans the online servers and reports the offline ones', async () => {
       const steamId = steam()
-      const { stub } = await makeServer()
-      stub.handlers.set('ban', () => {
+      const online = await makeServer()
+      const offline = await makeServer({ online: false })
+
+      const created = await placeBan({
+        steamId,
+        reason: 'griefing',
+        scope: 'all',
+      })
+      expect(created.failedServerIds).toEqual([offline.id])
+      expect(await activeServers(steamId)).toEqual([online.id])
+      expect(banCommands(offline.stub)).toHaveLength(0)
+
+      // nothing is queued for later
+      await goOnline(offline.id, offline.stub)
+      await settle(offline.stub)
+      expect(banCommands(offline.stub)).toHaveLength(0)
+      expect(await activeServers(steamId)).toEqual([online.id])
+    })
+
+    it('fails with no ban left when every server is offline', async () => {
+      const steamId = steam()
+      const offline = await makeServer({ online: false })
+      const res = await call(app, admin, 'POST', '/api/bans', {
+        steamId,
+        reason: 'griefing',
+        scope: 'servers',
+        serverIds: [offline.id],
+      })
+      expect(res.statusCode).toBe(409)
+      expect(res.json().code).toBe('SERVER_OFFLINE')
+      expect(await bansOf(steamId)).toHaveLength(0)
+      expect(await rowsOf(steamId)).toHaveLength(0)
+    })
+
+    it('drops the row of a server that rejects the command', async () => {
+      const steamId = steam()
+      const good = await makeServer()
+      const bad = await makeServer()
+      bad.stub.handlers.set('ban', () => {
         throw new Error('socket closed')
       })
       const created = await placeBan({
@@ -240,8 +338,61 @@ describe('/api/bans', () => {
         reason: 'griefing',
         scope: 'all',
       })
-      expect(await bansOf(steamId)).toHaveLength(1)
-      expect(created.id).toBeTruthy()
+      expect(created.failedServerIds).toEqual([bad.id])
+      expect(
+        created.servers.map((row) => {
+          return row.serverId
+        })
+      ).toEqual([good.id])
+      expect(await activeServers(steamId)).toEqual([good.id])
+    })
+
+    it('fails with no ban left when every server rejects the command', async () => {
+      const steamId = steam()
+      const { stub } = await makeServer()
+      stub.handlers.set('ban', () => {
+        throw new Error('socket closed')
+      })
+      const res = await call(app, admin, 'POST', '/api/bans', {
+        steamId,
+        reason: 'griefing',
+        scope: 'all',
+      })
+      expect(res.statusCode).toBe(502)
+      expect(res.json().code).toBe('GAME_COMMAND_FAILED')
+      expect(await bansOf(steamId)).toHaveLength(0)
+      expect(await rowsOf(steamId)).toHaveLength(0)
+    })
+
+    it('skips servers where the player is already banned', async () => {
+      const steamId = steam()
+      const first = await makeServer()
+      const second = await makeServer()
+      await placeBan({
+        steamId,
+        reason: 'first',
+        scope: 'servers',
+        serverIds: [first.id],
+      })
+      first.stub.sent.length = 0
+
+      const wider = await placeBan({ steamId, reason: 'wider', scope: 'all' })
+      expect(
+        wider.servers.map((row) => {
+          return row.serverId
+        })
+      ).toEqual([second.id])
+      expect(wider.failedServerIds).toEqual([])
+      expect(banCommands(first.stub)).toHaveLength(0)
+
+      const again = await call(app, admin, 'POST', '/api/bans', {
+        steamId,
+        reason: 'again',
+        scope: 'all',
+      })
+      expect(again.statusCode).toBe(409)
+      expect(again.json().code).toBe('PLAYER_ALREADY_BANNED')
+      expect(await bansOf(steamId)).toHaveLength(2)
     })
 
     it('rejects bodies the ban list cannot store', async () => {
@@ -254,6 +405,7 @@ describe('/api/bans', () => {
         { steamId, reason: 'x', scope: 'servers' },
         { steamId, reason: 'x', scope: 'servers', serverIds: [] },
         { steamId, reason: 'x', scope: 'all', serverIds: [id] },
+        { steamId, reason: 'a\0b', scope: 'all' },
       ]
       for (const body of bad) {
         const res = await call(app, admin, 'POST', '/api/bans', body)
@@ -264,16 +416,12 @@ describe('/api/bans', () => {
 
     it('answers 404 for a server of another community', async () => {
       const steamId = steam()
-      await otherOrgServer()
-      const theirs = await app.db
-        .select()
-        .from(server)
-        .where(inArray(server.name, ['Theirs']))
+      const theirs = await otherOrgServer()
       const res = await call(app, admin, 'POST', '/api/bans', {
         steamId,
         reason: 'x',
         scope: 'servers',
-        serverIds: [theirs[0]!.id],
+        serverIds: [theirs.id],
       })
       expect(res.statusCode).toBe(404)
       expect(res.json().code).toBe('SERVER_NOT_FOUND')
@@ -282,57 +430,97 @@ describe('/api/bans', () => {
   })
 
   describe('lifting', () => {
-    it('sends unban, except where another active ban still covers', async () => {
+    it('unbans on the online servers and keeps offline rows active', async () => {
       const steamId = steam()
       const first = await makeServer()
       const second = await makeServer()
-      const wide = await placeBan({ steamId, reason: 'wide', scope: 'all' })
-      const narrow = await placeBan({
-        steamId,
-        reason: 'narrow',
-        scope: 'servers',
-        serverIds: [first.id],
-      })
+      const later = await makeServer()
+      const created = await placeBan({ steamId, reason: 'x', scope: 'all' })
+      app.rcon.remove(later.id)
 
-      const res = await call(app, admin, 'POST', `/api/bans/${wide.id}/lift`, {
-        reason: 'appealed',
-      })
-      expect(res.statusCode).toBe(200)
-      expect(res.json()).toMatchObject({
-        id: wide.id,
+      const lifted = await lift(created.id, { reason: 'appealed' })
+      expect(lifted.failedServerIds).toEqual([later.id])
+      expect(lifted.liftedAt).toBeNull()
+      for (const { stub } of [first, second]) {
+        expect(sentTo(stub, 'unban', steamId)).toEqual([
+          { cmd: 'unban', data: { steamId } },
+        ])
+      }
+      expect(sentTo(later.stub, 'unban', steamId)).toHaveLength(0)
+      expect(await activeServers(steamId)).toEqual([later.id])
+      const byServer = new Map(
+        lifted.servers.map((row) => {
+          return [row.serverId, row]
+        })
+      )
+      expect(byServer.get(first.id)).toMatchObject({
+        status: 'lifted',
+        liftSource: 'panel',
         liftReason: 'appealed',
+        liftedByUserId: expect.any(String),
       })
-      expect(res.json().liftedAt).toEqual(expect.any(String))
-      expect(res.json().liftedByUserId).toEqual(expect.any(String))
-      expect(sentTo(first.stub, 'unban', steamId)).toHaveLength(0)
-      expect(sentTo(second.stub, 'unban', steamId)).toEqual([
-        { cmd: 'unban', data: { steamId } },
-      ])
-
-      await call(app, admin, 'POST', `/api/bans/${narrow.id}/lift`)
-      expect(sentTo(first.stub, 'unban', steamId)).toHaveLength(1)
+      expect(byServer.get(later.id)).toMatchObject({ status: 'active' })
 
       await vi.waitFor(async () => {
         const [row] = await app.db
           .select()
           .from(auditLog)
           .where(
-            and(eq(auditLog.action, 'ban.lift'), eq(auditLog.target, wide.id))
+            and(
+              eq(auditLog.action, 'ban.lift'),
+              eq(auditLog.target, created.id)
+            )
           )
         expect(row).toMatchObject({ targetLabel: steamId, channel: 'web' })
       })
     })
 
+    it('lifts the ban once its last row is lifted and keeps the rows', async () => {
+      const steamId = steam()
+      const { stub } = await makeServer()
+      const created = await placeBan({ steamId, reason: 'x', scope: 'all' })
+      const lifted = await lift(created.id, { reason: 'appealed' })
+      expect(lifted).toMatchObject({
+        failedServerIds: [],
+        liftReason: 'appealed',
+        liftedByUserId: expect.any(String),
+      })
+      expect(lifted.liftedAt).toEqual(expect.any(String))
+      expect(sentTo(stub, 'unban', steamId)).toHaveLength(1)
+
+      // the game's echo finds nothing left to lift
+      gameUnban(stub, steamId)
+      await settle(stub)
+      const rows = await rowsOf(steamId)
+      expect(rows).toHaveLength(1)
+      expect(rows[0]).toMatchObject({ liftSource: 'panel', reason: 'x' })
+    })
+
+    it('puts a row back when the server rejects the unban', async () => {
+      const steamId = steam()
+      const { id, stub } = await makeServer()
+      const created = await placeBan({ steamId, reason: 'x', scope: 'all' })
+      stub.handlers.set('unban', () => {
+        throw new Error('socket closed')
+      })
+      const lifted = await lift(created.id)
+      expect(lifted.failedServerIds).toEqual([id])
+      expect(lifted.liftedAt).toBeNull()
+      expect(await activeServers(steamId)).toEqual([id])
+      expect((await rowsOf(steamId))[0]).toMatchObject({
+        liftSource: null,
+        liftedByUserId: null,
+      })
+    })
+
     it('answers 409 for a ban that is already lifted and 404 for an unknown one', async () => {
+      await makeServer()
       const created = await placeBan({
         steamId: steam(),
         reason: 'x',
         scope: 'all',
       })
-      expect(
-        (await call(app, admin, 'POST', `/api/bans/${created.id}/lift`))
-          .statusCode
-      ).toBe(200)
+      await lift(created.id)
       const again = await call(
         app,
         admin,
@@ -350,150 +538,94 @@ describe('/api/bans', () => {
       expect(missing.statusCode).toBe(404)
       expect(missing.json().code).toBe('BAN_NOT_FOUND')
     })
-  })
 
-  describe('ban sync on ready', () => {
-    it('unbans, pushes missing bans and imports the rest', async () => {
-      const lifted = steam()
-      const missing = steam()
-      const known = steam()
-      const unknown = steam()
-      const shared = steam()
-      const first = await makeServer({ online: false })
-      const second = await makeServer({ online: false })
-
-      const liftedBan = await placeBan({
-        steamId: lifted,
-        reason: 'old',
-        scope: 'all',
-      })
-      await call(app, admin, 'POST', `/api/bans/${liftedBan.id}/lift`)
-      await placeBan({ steamId: missing, reason: 'new', scope: 'all' })
-      await placeBan({ steamId: known, reason: 'known', scope: 'all' })
-
-      first.stub.handlers.set('getbans', () => {
-        return {
-          bans: [
-            { steamId: lifted, reason: 'old' },
-            { steamId: known, reason: 'known' },
-            { steamId: unknown, reason: 'in game' },
-            { steamId: shared, reason: 'in game' },
-          ],
-        }
-      })
-      second.stub.handlers.set('getbans', () => {
-        return {
-          bans: [{ steamId: shared, reason: 'in game' }],
-        }
-      })
-      await goOnline(first.id, first.stub)
-      await goOnline(second.id, second.stub)
-
-      await vi.waitFor(async () => {
-        expect(sentTo(first.stub, 'unban', lifted)).toHaveLength(1)
-        expect(sentTo(first.stub, 'ban', missing)).toEqual([
-          { cmd: 'ban', data: { steamId: missing, reason: 'new' } },
-        ])
-        expect(await bansOf(shared)).toHaveLength(1)
-        const [merged] = await bansOf(shared)
-        expect(await rowsOf(merged!.id)).toEqual([first.id, second.id].sort())
-      })
-      // the game already has it, and the panel already has it
-      expect(sentTo(first.stub, 'ban', known)).toHaveLength(0)
-      expect(sentTo(first.stub, 'unban', known)).toHaveLength(0)
-      expect(await bansOf(known)).toHaveLength(1)
-      expect(sentTo(first.stub, 'ban', unknown)).toHaveLength(0)
-      expect(sentTo(first.stub, 'ban', shared)).toHaveLength(0)
-
-      const [imported] = await bansOf(unknown)
-      expect(imported).toMatchObject({
-        source: 'game',
-        scope: 'servers',
-        reason: 'in game',
-        type: 'player',
-        createdByUserId: null,
-      })
-      expect(await rowsOf(imported!.id)).toEqual([first.id])
-      // a lifted ban stays lifted and is not imported again
-      const liftedRows = await bansOf(lifted)
-      expect(liftedRows).toHaveLength(1)
-      expect(liftedRows[0]!.liftedAt).not.toBeNull()
-    })
-
-    it('drops a game ban the game no longer lists, keeping other servers', async () => {
+    it('makes a new row when the player is banned again', async () => {
       const steamId = steam()
-      const first = await makeServer()
-      const second = await makeServer()
-      gameBan(first.stub, steamId)
-      gameBan(second.stub, steamId)
-      await vi.waitFor(async () => {
-        const [row] = await bansOf(steamId)
-        expect(await rowsOf(row!.id)).toHaveLength(2)
-      })
-      const [row] = await bansOf(steamId)
+      const { id } = await makeServer()
+      const first = await placeBan({ steamId, reason: 'one', scope: 'all' })
+      await lift(first.id)
+      const second = await placeBan({ steamId, reason: 'two', scope: 'all' })
+      expect(second.id).not.toBe(first.id)
 
-      first.stub.becomeReady()
-      await vi.waitFor(async () => {
-        expect(await rowsOf(row!.id)).toEqual([second.id])
-      })
-      expect((await bansOf(steamId))[0]!.liftedAt).toBeNull()
+      const rows = await rowsOf(steamId)
+      expect(
+        rows.map((row) => {
+          return [row.banId, row.reason]
+        })
+      ).toEqual([
+        [first.id, 'one'],
+        [second.id, 'two'],
+      ])
+      expect(await activeServers(steamId)).toEqual([id])
     })
   })
 
   describe('game events', () => {
-    it('sends ban again when a banned player joins', async () => {
-      const steamId = steam()
-      const clean = steam()
-      const { stub } = await makeServer()
-      await placeBan({ steamId, reason: 'griefing', scope: 'all' })
-      stub.sent.length = 0
-
-      const join = (id: string) => {
-        stub.gameEvent(
-          {
-            name: 'player.join',
-            steamId: id,
-            displayName: 'Alex',
-            ip: '1.2.3.4',
-          },
-          randomUUIDv7()
-        )
-      }
-      join(clean)
-      join(steamId)
-      await vi.waitFor(() => {
-        expect(sentTo(stub, 'ban', steamId)).toEqual([
-          { cmd: 'ban', data: { steamId, reason: 'griefing' } },
-        ])
-      })
-      expect(sentTo(stub, 'ban', clean)).toHaveLength(0)
-    })
-
-    it('does not join-check a server the ban does not cover', async () => {
-      const steamId = steam()
-      const covered = await makeServer()
-      const other = await makeServer()
-      await placeBan({
-        steamId,
-        reason: 'x',
-        scope: 'servers',
-        serverIds: [covered.id],
-      })
-      other.stub.gameEvent(
-        { name: 'player.join', steamId, displayName: 'Alex', ip: '1.2.3.4' },
-        randomUUIDv7()
-      )
-      await sleep(150)
-      expect(sentTo(other.stub, 'ban', steamId)).toHaveLength(0)
-    })
-
     it('changes nothing for the echo of a panel ban', async () => {
       const steamId = steam()
       const { stub } = await makeServer()
       await placeBan({ steamId, reason: 'griefing', scope: 'all' })
       gameBan(stub, steamId, 'griefing')
-      await sleep(150)
+      await settle(stub)
       expect(await bansOf(steamId)).toHaveLength(1)
+      expect(await rowsOf(steamId)).toHaveLength(1)
+    })
+
+    it('lifts only that server when the game unbans a panel ban', async () => {
+      const steamId = steam()
+      const first = await makeServer()
+      const second = await makeServer()
+      const created = await placeBan({ steamId, reason: 'x', scope: 'all' })
+      first.stub.sent.length = 0
+      second.stub.sent.length = 0
+
+      gameUnban(first.stub, steamId)
+      await settle(first.stub)
+      expect(await activeServers(steamId)).toEqual([second.id])
+      const [row] = (await rowsOf(steamId)).filter((entry) => {
+        return entry.serverId === first.id
+      })
+      expect(row).toMatchObject({ liftSource: 'game', liftedByUserId: null })
+      expect((await bansOf(steamId))[0]!.liftedAt).toBeNull()
+
+      // the player rejoins, the server reconnects, and the panel stays quiet
+      first.stub.gameEvent(
+        { name: 'player.join', steamId, displayName: 'Alex', ip: '1.2.3.4' },
+        randomUUIDv7()
+      )
+      await settle(first.stub)
+      first.stub.becomeReady()
+      await vi.waitFor(() => {
+        expect(
+          first.stub.sent.some((c) => {
+            return c.cmd === 'getbans'
+          })
+        ).toBe(true)
+      })
+      await settle(first.stub)
+      expect(banCommands(first.stub)).toEqual([])
+      expect(banCommands(second.stub)).toEqual([])
+      expect(await activeServers(steamId)).toEqual([second.id])
+
+      const res = await call(app, member, 'GET', `/api/bans/${created.id}`)
+      const statuses = (res.json() as BanBody).servers.map((entry) => {
+        return `${entry.serverId}:${entry.status}`
+      })
+      expect(statuses.sort()).toEqual(
+        [`${first.id}:lifted`, `${second.id}:active`].sort()
+      )
+    })
+
+    it('lifts the ban when the game unbans its last active row', async () => {
+      const steamId = steam()
+      const { stub } = await makeServer()
+      await placeBan({ steamId, reason: 'x', scope: 'all' })
+      gameUnban(stub, steamId)
+      await settle(stub)
+      const [row] = await bansOf(steamId)
+      expect(row!.liftedAt).not.toBeNull()
+      expect(row).toMatchObject({ liftedByUserId: null, liftReason: null })
+      expect(await rowsOf(steamId)).toHaveLength(1)
     })
 
     it('imports an in-game ban and merges it across servers', async () => {
@@ -501,68 +633,101 @@ describe('/api/bans', () => {
       const first = await makeServer()
       const second = await makeServer()
       gameBan(first.stub, steamId)
-      await vi.waitFor(async () => {
-        expect(await bansOf(steamId)).toHaveLength(1)
-      })
+      await settle(first.stub)
       gameBan(second.stub, steamId)
-      await vi.waitFor(async () => {
-        const [row] = await bansOf(steamId)
-        expect(await rowsOf(row!.id)).toEqual([first.id, second.id].sort())
-      })
-      const rows = await bansOf(steamId)
-      expect(rows).toHaveLength(1)
-      expect(rows[0]).toMatchObject({ source: 'game', scope: 'servers' })
-    })
+      await settle(second.stub)
 
-    it('drops one server on an in-game unban and lifts on the last', async () => {
-      const steamId = steam()
-      const first = await makeServer()
-      const second = await makeServer()
-      gameBan(first.stub, steamId)
-      gameBan(second.stub, steamId)
-      await vi.waitFor(async () => {
-        const [row] = await bansOf(steamId)
-        expect(await rowsOf(row!.id)).toHaveLength(2)
+      const bans = await bansOf(steamId)
+      expect(bans).toHaveLength(1)
+      expect(bans[0]).toMatchObject({
+        source: 'game',
+        scope: 'servers',
+        reason: 'cheating',
+        createdByUserId: null,
       })
-      const [row] = await bansOf(steamId)
+      expect(await activeServers(steamId)).toEqual([first.id, second.id].sort())
+      expect((await rowsOf(steamId))[0]).toMatchObject({
+        source: 'game',
+        bannedByUserId: null,
+      })
 
-      first.stub.gameEvent(
-        { name: 'player.unban', steamId, reason: 'unbanned' },
-        randomUUIDv7()
-      )
-      await vi.waitFor(async () => {
-        expect(await rowsOf(row!.id)).toEqual([second.id])
-      })
+      gameUnban(first.stub, steamId)
+      await settle(first.stub)
       expect((await bansOf(steamId))[0]!.liftedAt).toBeNull()
-
-      second.stub.gameEvent(
-        { name: 'player.unban', steamId, reason: 'unbanned' },
-        randomUUIDv7()
-      )
-      await vi.waitFor(async () => {
-        expect((await bansOf(steamId))[0]!.liftedAt).not.toBeNull()
-      })
-      expect((await bansOf(steamId))[0]).toMatchObject({
-        liftReason: 'unbanned in game',
-        liftedByUserId: null,
-      })
+      gameUnban(second.stub, steamId)
+      await settle(second.stub)
+      expect((await bansOf(steamId))[0]!.liftedAt).not.toBeNull()
+      expect(banCommands(first.stub)).toEqual([])
+      expect(banCommands(second.stub)).toEqual([])
     })
 
-    it('keeps a panel ban when the game unbans the player', async () => {
+    it('adds a new row for an in-game ban after a lift', async () => {
       const steamId = steam()
       const { stub } = await makeServer()
-      await placeBan({ steamId, reason: 'griefing', scope: 'all' })
-      stub.gameEvent(
-        { name: 'player.unban', steamId, reason: 'unbanned' },
-        randomUUIDv7()
-      )
-      await sleep(150)
-      expect((await bansOf(steamId))[0]!.liftedAt).toBeNull()
+      gameBan(stub, steamId, 'one')
+      gameUnban(stub, steamId)
+      gameBan(stub, steamId, 'two')
+      await settle(stub)
+      const rows = await rowsOf(steamId)
+      expect(
+        rows.map((row) => {
+          return [row.reason, row.liftedAt === null]
+        })
+      ).toEqual([
+        ['one', false],
+        ['two', true],
+      ])
+      expect(await bansOf(steamId)).toHaveLength(2)
+    })
+  })
+
+  describe('ban list on ready', () => {
+    it('imports and lifts from the game list and sends nothing', async () => {
+      const panelGone = steam()
+      const gameGone = steam()
+      const kept = steam()
+      const unknown = steam()
+      const first = await makeServer()
+      const second = await makeServer()
+
+      await placeBan({ steamId: panelGone, reason: 'panel', scope: 'all' })
+      await placeBan({ steamId: kept, reason: 'kept', scope: 'all' })
+      gameBan(first.stub, gameGone)
+      await settle(first.stub)
+      for (const { stub } of [first, second]) stub.sent.length = 0
+
+      first.stub.handlers.set('getbans', () => {
+        return {
+          bans: [
+            { steamId: kept, reason: 'kept' },
+            { steamId: unknown, reason: 'in game' },
+          ],
+        }
+      })
+      first.stub.becomeReady()
+      await vi.waitFor(async () => {
+        expect(await activeServers(panelGone)).toEqual([second.id])
+        expect(await activeServers(gameGone)).toEqual([])
+        expect(await activeServers(unknown)).toEqual([first.id])
+      })
+      expect(await activeServers(kept)).toEqual([first.id, second.id].sort())
+      const lifted = (await rowsOf(panelGone)).find((row) => {
+        return row.serverId === first.id
+      })
+      expect(lifted).toMatchObject({ liftSource: 'game' })
+      expect((await bansOf(panelGone))[0]!.liftedAt).toBeNull()
+      expect((await bansOf(gameGone))[0]!.liftedAt).not.toBeNull()
+      expect((await bansOf(unknown))[0]).toMatchObject({
+        source: 'game',
+        reason: 'in game',
+      })
+      expect(banCommands(first.stub)).toEqual([])
+      expect(banCommands(second.stub)).toEqual([])
     })
   })
 
   describe('reading', () => {
-    it('lists with filters and returns server ids', async () => {
+    it('lists with filters', async () => {
       const first = await makeServer()
       const second = await makeServer()
       const one = steam()
@@ -576,10 +741,8 @@ describe('/api/bans', () => {
         serverIds: [first.id],
       })
       gameBan(second.stub, three)
-      await vi.waitFor(async () => {
-        expect(await bansOf(three)).toHaveLength(1)
-      })
-      await call(app, admin, 'POST', `/api/bans/${panel.id}/lift`)
+      await settle(second.stub)
+      await lift(panel.id)
 
       const list = async (query: string) => {
         const res = await call(app, member, 'GET', `/api/bans${query}`)
@@ -595,15 +758,17 @@ describe('/api/bans', () => {
       expect(await list('?active=false')).toEqual([one])
       expect(await list(`?steamId=${two}`)).toEqual([two])
       expect(await list('?source=game')).toEqual([three])
-      // scope all covers every server, so only the lifted one drops out
-      expect((await list(`?serverId=${first.id}&active=true`)).sort()).toEqual([
-        two,
-      ])
-      expect(await list(`?serverId=${second.id}&active=true`)).toEqual([three])
+      expect((await list(`?serverId=${first.id}`)).sort()).toEqual(
+        [one, two].sort()
+      )
+      expect(await list(`?serverId=${first.id}&active=true`)).toEqual([two])
+      expect((await list(`?serverId=${second.id}`)).sort()).toEqual(
+        [one, three].sort()
+      )
       expect(await list('?limit=1')).toHaveLength(1)
     })
 
-    it('gets one ban with its server ids and keeps communities apart', async () => {
+    it('gets one ban with its servers and keeps communities apart', async () => {
       const first = await makeServer()
       const created = await placeBan({
         steamId: steam(),
@@ -615,9 +780,10 @@ describe('/api/bans', () => {
       expect(res.statusCode).toBe(200)
       expect(res.json()).toMatchObject({
         id: created.id,
-        serverIds: [first.id],
         source: 'panel',
+        servers: [{ serverId: first.id, status: 'active', source: 'panel' }],
       })
+      expect(res.json()).not.toHaveProperty('failedServerIds')
 
       const [other] = await app.db
         .insert(organization)
@@ -642,13 +808,13 @@ describe('/api/bans', () => {
       const get = await call(app, admin, 'GET', `/api/bans/${theirs!.id}`)
       expect(get.statusCode).toBe(404)
       expect(get.json().code).toBe('BAN_NOT_FOUND')
-      const lift = await call(
+      const liftTheirs = await call(
         app,
         admin,
         'POST',
         `/api/bans/${theirs!.id}/lift`
       )
-      expect(lift.statusCode).toBe(404)
+      expect(liftTheirs.statusCode).toBe(404)
       const list = await call(app, admin, 'GET', '/api/bans')
       expect(
         (list.json() as { items: { id: string }[] }).items.map((i) => {
@@ -682,11 +848,7 @@ describe('/api/bans', () => {
         `/api/bans/${created.id}/lift`
       )
       expect(lift403.statusCode).toBe(403)
-      expect(
-        stub.sent.filter((c) => {
-          return c.cmd === 'ban' || c.cmd === 'unban'
-        })
-      ).toEqual([])
+      expect(banCommands(stub)).toEqual([])
       expect((await bansOf(steamId))[0]!.liftedAt).toBeNull()
     })
   })

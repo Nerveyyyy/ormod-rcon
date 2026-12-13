@@ -64,6 +64,11 @@ export const BanAlreadyLifted = createError(
   'this ban is already lifted',
   409
 )
+export const PlayerAlreadyBanned = createError(
+  'PLAYER_ALREADY_BANNED',
+  'that player is already banned on those servers',
+  409
+)
 
 // every error above, so the web cannot miss a message for one
 export type ErrorCode = InstanceType<
