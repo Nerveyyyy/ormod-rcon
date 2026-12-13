@@ -74,21 +74,34 @@ export interface CombatLog {
   lines: string[]
 }
 
-export const playerCommands = (rcon: Pick<Rcon, 'send'>) => ({
-  list: () => rcon.send<PlayerList>('getplayers'),
-  get: (steamId: string) => rcon.send<PlayerData>('playerdata', { steamId }),
-  inventory: (steamId: string) =>
-    rcon.send<Inventory>('playerinv', { steamId }),
-  party: (steamId?: string) => rcon.send<PartyList>('playerparty', { steamId }),
-  combatLog: (steamId: string) =>
-    rcon.send<CombatLog>('servercombatlog', { steamId }),
-  message: (steamId: string, message: string) =>
-    rcon.send<void>('privatemessage', { steamId, message }),
-  kick: (steamId: string, reason?: string) =>
-    rcon.send<void>('kick', { steamId, reason }),
-  teleport: (steamId: string, to: string | Vector3) =>
-    rcon.send<void>(
-      'teleport',
-      typeof to === 'string' ? { steamId, target: to } : { steamId, ...to }
-    ),
-})
+export const playerCommands = (rcon: Pick<Rcon, 'send'>) => {
+  return {
+    list: () => {
+      return rcon.send<PlayerList>('getplayers')
+    },
+    get: (steamId: string) => {
+      return rcon.send<PlayerData>('playerdata', { steamId })
+    },
+    inventory: (steamId: string) => {
+      return rcon.send<Inventory>('playerinv', { steamId })
+    },
+    party: (steamId?: string) => {
+      return rcon.send<PartyList>('playerparty', { steamId })
+    },
+    combatLog: (steamId: string) => {
+      return rcon.send<CombatLog>('servercombatlog', { steamId })
+    },
+    message: (steamId: string, message: string) => {
+      return rcon.send<void>('privatemessage', { steamId, message })
+    },
+    kick: (steamId: string, reason?: string) => {
+      return rcon.send<void>('kick', { steamId, reason })
+    },
+    teleport: (steamId: string, to: string | Vector3) => {
+      return rcon.send<void>(
+        'teleport',
+        typeof to === 'string' ? { steamId, target: to } : { steamId, ...to }
+      )
+    },
+  }
+}

@@ -2,6 +2,7 @@ import type { PgColumn, SQL } from '@ormod/database'
 import { and, asc, desc, eq, gt, lt, or } from '@ormod/database'
 import { z } from 'zod'
 import { InvalidCursor } from './errors.js'
+import { PgText } from './schemas.js'
 
 type SortOrder = 'asc' | 'desc'
 
@@ -12,22 +13,17 @@ interface Cursor {
   id: string
 }
 
-// postgres rejects a NUL in text, so a forged one would be a 500
-const pgText = z.string().refine((value) => {
-  return !value.includes('\0')
-})
-
 const CursorShape = z.object({
   sort: z.string(),
   order: z.enum(['asc', 'desc']),
   value: z.union([z.string(), z.number()]),
-  id: pgText,
+  id: PgText,
 })
 
 // what each sortable column type reads back from a cursor; dates travel as
 // ISO strings
 const CURSOR_VALUES: Record<string, z.ZodType<unknown>> = {
-  string: pgText,
+  string: PgText,
   // shortcut: number columns are assumed integer, widen when a bigint or real
   // column becomes sortable
   number: z.int32(),

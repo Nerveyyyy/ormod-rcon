@@ -1,22 +1,22 @@
 import { randomUUIDv7 } from 'node:crypto'
-import type { SQL } from '@ormod/database'
+import type { DbClient, SQL } from '@ormod/database'
 import { and, eq, ilike, isUniqueViolation, or, server } from '@ormod/database'
-import type { FastifyInstance } from 'fastify'
-import type { z } from 'zod'
-import type { Handler } from '../../app.js'
+import { ownServer } from '../../lib/assert-server.js'
 import { ServerExists, ServerNotFound } from '../../lib/errors.js'
 import { escapeLike, paginate } from '../../lib/paginate.js'
-import type { ConnectionStatus } from '../../rcon/status.js'
+import type { ConnectionStatus } from '../../lib/schemas.js'
+import type { Handler } from '../../lib/server.js'
+import type { RconManager } from '../../rcon/manager.js'
 import type {
-  CreateServerBody,
-  ListServersQuery,
+  createServerSchema,
+  deleteServerSchema,
+  getServerSchema,
+  listServersSchema,
   Server,
-  ServerPage,
-  ServerParams,
-  UpdateServerBody,
+  updateServerSchema,
 } from './schemas.js'
 
-const columns = {
+const COLUMNS = {
   id: server.id,
   name: server.name,
   host: server.host,
@@ -27,7 +27,7 @@ const columns = {
   updatedAt: server.updatedAt,
 }
 
-type Row = Pick<typeof server.$inferSelect, keyof typeof columns>
+type Row = Pick<typeof server.$inferSelect, keyof typeof COLUMNS>
 
 // explicit fields, because create and update hand in the full row
 const toServer = (row: Row, status: ConnectionStatus): Server => {
@@ -44,14 +44,13 @@ const toServer = (row: Row, status: ConnectionStatus): Server => {
   }
 }
 
-export const listServers: Handler<{
-  querystring: typeof ListServersQuery
-  response: { 200: typeof ServerPage }
-}> = async (request) => {
-  const { db } = request.server
+export const listServers: Handler<typeof listServersSchema> = async (
+  request
+) => {
+  const { db, rcon } = request.server
   const query = request.query
   const filters: (SQL | undefined)[] = [
-    eq(server.organizationId, request.organizationId!),
+    eq(server.organizationId, request.member.organizationId),
   ]
   if (query.secure !== undefined) filters.push(eq(server.secure, query.secure))
   if (query.q) {
@@ -73,14 +72,13 @@ export const listServers: Handler<{
     },
     ({ where, orderBy, limit }) => {
       return db
-        .select(columns)
+        .select(COLUMNS)
         .from(server)
         .where(where)
         .orderBy(...orderBy)
         .limit(limit)
     }
   )
-  const { rcon } = request.server
   return {
     items: items.map((row) => {
       return toServer(row, rcon.status(row.id))
@@ -90,36 +88,33 @@ export const listServers: Handler<{
 }
 
 const findServer = async (
-  fastify: FastifyInstance,
+  db: DbClient,
+  rcon: RconManager,
   organizationId: string,
   serverId: string
 ): Promise<Server> => {
-  const { db, rcon } = fastify
   const [row] = await db
-    .select(columns)
+    .select(COLUMNS)
     .from(server)
-    .where(
-      and(eq(server.id, serverId), eq(server.organizationId, organizationId))
-    )
+    .where(ownServer(organizationId, serverId))
   if (!row) throw new ServerNotFound()
   return toServer(row, rcon.status(row.id))
 }
 
-export const getServer: Handler<{
-  params: typeof ServerParams
-  response: { 200: typeof Server }
-}> = async (request) => {
+export const getServer: Handler<typeof getServerSchema> = async (request) => {
+  const { db, rcon } = request.server
   return findServer(
-    request.server,
-    request.organizationId!,
+    db,
+    rcon,
+    request.member.organizationId,
     request.params.serverId
   )
 }
 
-export const createServer: Handler<{
-  body: typeof CreateServerBody
-  response: { 201: typeof Server }
-}> = async (request, reply) => {
+export const createServer: Handler<typeof createServerSchema> = async (
+  request,
+  reply
+) => {
   const { db, encrypter, rcon } = request.server
   const { password, ...body } = request.body
   const id = randomUUIDv7()
@@ -129,25 +124,23 @@ export const createServer: Handler<{
       .values({
         ...body,
         id,
-        organizationId: request.organizationId!,
+        organizationId: request.member.organizationId,
         password: encrypter.encrypt(password, id),
       })
       .returning()
     await rcon.create(row!)
     return reply.code(201).send(toServer(row!, rcon.status(id)))
-  } catch (error) {
-    if (isUniqueViolation(error)) throw new ServerExists()
-    throw error
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new ServerExists()
+    throw err
   }
 }
 
-export const updateServer: Handler<{
-  params: typeof ServerParams
-  body: typeof UpdateServerBody
-  response: { 200: typeof Server }
-}> = async (request) => {
+export const updateServer: Handler<typeof updateServerSchema> = async (
+  request
+) => {
   const { db, encrypter, rcon } = request.server
-  const organizationId = request.organizationId!
+  const { organizationId } = request.member
   const { serverId } = request.params
   const { password, ...body } = request.body
   const values = {
@@ -157,40 +150,34 @@ export const updateServer: Handler<{
       : { password: encrypter.encrypt(password, serverId) }),
   }
   if (Object.keys(values).length === 0) {
-    return findServer(request.server, organizationId, serverId)
+    return findServer(db, rcon, organizationId, serverId)
   }
   try {
     const [row] = await db
       .update(server)
       .set(values)
-      .where(
-        and(eq(server.id, serverId), eq(server.organizationId, organizationId))
-      )
+      .where(ownServer(organizationId, serverId))
       .returning()
     if (!row) throw new ServerNotFound()
     rcon.update(row)
     return toServer(row, rcon.status(serverId))
-  } catch (error) {
-    if (isUniqueViolation(error)) throw new ServerExists()
-    throw error
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new ServerExists()
+    throw err
   }
 }
 
-export const deleteServer: Handler<{
-  params: typeof ServerParams
-  response: { 204: z.ZodUndefined }
-}> = async (request, reply) => {
+export const deleteServer: Handler<typeof deleteServerSchema> = async (
+  request,
+  reply
+) => {
+  const { db, rcon } = request.server
   const { serverId } = request.params
-  const rows = await request.server.db
+  const rows = await db
     .delete(server)
-    .where(
-      and(
-        eq(server.id, serverId),
-        eq(server.organizationId, request.organizationId!)
-      )
-    )
+    .where(ownServer(request.member.organizationId, serverId))
     .returning({ id: server.id })
   if (!rows[0]) throw new ServerNotFound()
-  await request.server.rcon.delete(serverId)
+  await rcon.delete(serverId)
   return reply.code(204).send()
 }

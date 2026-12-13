@@ -1,5 +1,4 @@
-// makes the request's user, org and role readable from code that never gets
-// `request`, such as log mixins or audit writes inside services
+// holds the request's user, org and role for the length of the request
 import { fastifyRequestContext } from '@fastify/request-context'
 import type { Session } from '@ormod/auth'
 

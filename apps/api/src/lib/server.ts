@@ -3,7 +3,19 @@ import type { IncomingMessage } from 'node:http'
 import { STATUS_CODES } from 'node:http'
 import { isIP } from 'node:net'
 import proxyAddr from '@fastify/proxy-addr'
-import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify'
+import type { ZodTypeProvider } from '@fastify/type-provider-zod'
+import type {
+  ContextConfigDefault,
+  FastifyError,
+  FastifyReply,
+  FastifyRequest,
+  FastifySchema,
+  RawReplyDefaultExpression,
+  RawRequestDefaultExpression,
+  RawServerDefault,
+  RouteGenericInterface,
+  RouteHandlerMethod,
+} from 'fastify'
 import { RconError } from 'ormod-rcon'
 import { GameCommandFailed, PlayerNotOnline } from './errors.js'
 import { logUrl } from './logger.js'
@@ -35,7 +47,8 @@ export const clientIpHook = (trustedProxies: string[], header?: string) => {
     ) {
       warned = true
       request.log.warn(
-        `X-Forwarded-For arrived from ${from}, which is not a trusted proxy, so the client address is ${from}. Set TRUSTED_PROXIES if a reverse proxy runs there.`
+        { from },
+        'x-forwarded-for came from an untrusted proxy, set TRUSTED_PROXIES if a reverse proxy runs there'
       )
     }
     raw.headers['x-forwarded-for'] = ip
@@ -106,7 +119,7 @@ export const errorHandler = (
   } else if (err.code === 'FST_UNDER_PRESSURE') {
     request.log.warn({ request: context.request }, err.message)
   } else if (statusCode >= 500) {
-    request.log.error(context, 'Unhandled error occurred')
+    request.log.error(context, 'unhandled error')
   }
 
   // a 502 is a failed game command and a 503 is shed load or an unavailable
@@ -119,3 +132,15 @@ export const errorHandler = (
     message: exposed ? err.message : 'Internal Server Error',
   })
 }
+
+// a route handler typed from its route schema object
+export type Handler<Schema extends FastifySchema = FastifySchema> =
+  RouteHandlerMethod<
+    RawServerDefault,
+    RawRequestDefaultExpression,
+    RawReplyDefaultExpression,
+    RouteGenericInterface,
+    ContextConfigDefault,
+    Schema,
+    ZodTypeProvider
+  >

@@ -1,9 +1,8 @@
 import type { Redis } from '@ormod/redis'
 import type { FastifyInstance } from 'fastify'
 import type { Events, ServerInfo } from 'ormod-rcon'
-
-const HOUR = 3_600_000
-const DAY = 24 * HOUR
+import type { METRICS } from '../lib/schemas.js'
+import { DAY_MS, HOUR_MS, INFO_METRICS } from '../lib/schemas.js'
 
 export interface Retention {
   rawHours: number
@@ -21,24 +20,6 @@ export const retentionOf = (
     fineHours: config.METRICS_FINE_RETENTION_HOURS,
   }
 }
-
-export const INFO_METRICS = [
-  'players',
-  'connections',
-  'fps',
-  'frameMs',
-  'frameMaxMs',
-  'memory',
-  'monoHeap',
-  'totalAllocated',
-  'gcCount',
-  'entities',
-  'networkObjects',
-  'robots',
-  'vehicles',
-] as const satisfies readonly (keyof ServerInfo)[]
-
-export const METRICS = ['frames', 'cpu', 'save', ...INFO_METRICS] as const
 
 type Metric = (typeof METRICS)[number]
 
@@ -63,11 +44,15 @@ interface Series {
 // raw series and their compactions, finest first
 export const layout = (retention: Retention): Series[] => {
   const frameTiers = [
-    { name: '100ms', bucketMs: 100, retentionMs: retention.fineHours * HOUR },
-    { name: '500ms', bucketMs: 500, retentionMs: DAY },
-    { name: '1s', bucketMs: 1_000, retentionMs: DAY },
-    { name: '1m', bucketMs: 60_000, retentionMs: 30 * DAY },
-    { name: '1h', bucketMs: HOUR, retentionMs: 0 },
+    {
+      name: '100ms',
+      bucketMs: 100,
+      retentionMs: retention.fineHours * HOUR_MS,
+    },
+    { name: '500ms', bucketMs: 500, retentionMs: DAY_MS },
+    { name: '1s', bucketMs: 1_000, retentionMs: DAY_MS },
+    { name: '1m', bucketMs: 60_000, retentionMs: 30 * DAY_MS },
+    { name: '1h', bucketMs: HOUR_MS, retentionMs: 0 },
   ]
   // the 1m and 1h tiers
   const infoTiers = frameTiers.slice(-2)
@@ -87,13 +72,13 @@ export const layout = (retention: Retention): Series[] => {
       series.push({ metric, source, aggregation, bucketMs, retentionMs })
     }
   }
-  raw('frames', 1_000 / 120, retention.rawHours * HOUR)
-  raw('cpu', 1_000, DAY)
-  raw('save', 0, 30 * DAY)
+  raw('frames', 1_000 / 120, retention.rawHours * HOUR_MS)
+  raw('cpu', 1_000, DAY_MS)
+  raw('save', 0, 30 * DAY_MS)
   compact('frames', 'max', frameTiers)
   compact('frames', 'avg', frameTiers)
   for (const metric of INFO_METRICS) {
-    raw(metric, INFO_INTERVAL_MS, DAY)
+    raw(metric, INFO_INTERVAL_MS, DAY_MS)
     compact(metric, metric === 'frameMaxMs' ? 'max' : 'avg', infoTiers)
   }
   return series

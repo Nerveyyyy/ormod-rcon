@@ -1,5 +1,5 @@
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod'
-import { ServerParams } from '../../schemas.js'
+import { streamServerSchema } from './schemas.js'
 import { streamServer } from './service.js'
 
 const stream: FastifyPluginAsyncZod = async (fastify) => {
@@ -11,7 +11,7 @@ const stream: FastifyPluginAsyncZod = async (fastify) => {
       schema: {
         tags: ['servers'],
         summary: 'Stream live changes for one server',
-        params: ServerParams,
+        ...streamServerSchema,
       },
     },
     streamServer

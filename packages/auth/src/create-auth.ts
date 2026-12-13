@@ -23,12 +23,12 @@ export interface CreateAuthOptions {
   mcpResource?: string
   // Cloudflare Turnstile secret; email sign-in needs a token while it is set
   turnstileSecretKey?: string
+  // secure cookies and rate limiting; false only for local development
+  secure?: boolean
 }
 
 // what an MCP client needs to act as the user through the dashboard API
 export const MCP_SCOPE = 'dashboard'
-
-const secure = process.env.NODE_ENV !== 'development'
 
 export const authBaseOptions = {
   appName: 'ormod-rcon',
@@ -126,14 +126,12 @@ export const authBaseOptions = {
     storeSessionInDatabase: true,
   },
   rateLimit: {
-    enabled: secure,
     storage: 'secondary-storage',
     window: 60,
     max: 100,
   },
   advanced: {
     cookiePrefix: 'ormod',
-    useSecureCookies: secure,
     database: {
       generateId: () => {
         return randomUUIDv7()
@@ -143,8 +141,11 @@ export const authBaseOptions = {
 } satisfies Partial<BetterAuthOptions>
 
 export const createAuth = (opts: CreateAuthOptions) => {
+  const secure = opts.secure ?? true
   return betterAuth({
     ...authBaseOptions,
+    rateLimit: { ...authBaseOptions.rateLimit, enabled: secure },
+    advanced: { ...authBaseOptions.advanced, useSecureCookies: secure },
     database: drizzleAdapter(opts.db, { provider: 'pg' }),
     secret: opts.secret,
     logger: opts.logger,

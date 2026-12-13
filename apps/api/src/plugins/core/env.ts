@@ -5,6 +5,7 @@ import { z } from 'zod'
 // expressible as plain JSON Schema: no transforms or refinements.
 const schema = z.object({
   HOST: z.string().default('127.0.0.1'),
+  NODE_ENV: z.string().optional(),
   PORT: z.number().default(3000),
   LOG_LEVEL: z.string().default('info'),
   PUBLIC_URL: z.string().regex(/^https?:\/\/[^/\s]+/),
@@ -24,7 +25,7 @@ const schema = z.object({
   METRICS_FINE_RETENTION_HOURS: z.int().positive().default(24),
 })
 
-type Config = z.infer<typeof schema>
+type Config = z.output<typeof schema>
 
 declare module 'fastify' {
   interface FastifyInstance {

@@ -15,3 +15,7 @@ export const Ready = z.object({
 })
 
 export type Ready = z.output<typeof Ready>
+
+export const getReadySchema = {
+  response: { 200: Ready, 503: Ready },
+}

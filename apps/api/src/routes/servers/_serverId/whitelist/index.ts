@@ -1,12 +1,14 @@
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod'
-import { z } from 'zod'
-import { ServerParams } from '../../schemas.js'
 import {
-  WhitelistBody,
-  WhitelistEntryParams,
-  WhitelistResponse,
+  addToWhitelistSchema,
+  listWhitelistSchema,
+  removeFromWhitelistSchema,
 } from './schemas.js'
-import { addToWhitelist, getWhitelist, removeFromWhitelist } from './service.js'
+import {
+  addToWhitelist,
+  listWhitelist,
+  removeFromWhitelist,
+} from './service.js'
 
 const whitelist: FastifyPluginAsyncZod = async (fastify) => {
   fastify.get(
@@ -14,14 +16,13 @@ const whitelist: FastifyPluginAsyncZod = async (fastify) => {
     {
       config: { permissions: { server: ['read'] } },
       schema: {
-        operationId: 'getWhitelist',
+        operationId: 'listWhitelist',
         tags: ['whitelist'],
         summary: 'Get the whitelist',
-        params: ServerParams,
-        response: { 200: WhitelistResponse },
+        ...listWhitelistSchema,
       },
     },
-    getWhitelist
+    listWhitelist
   )
 
   fastify.post(
@@ -35,9 +36,7 @@ const whitelist: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'addToWhitelist',
         tags: ['whitelist'],
         summary: 'Add a player to the whitelist',
-        params: ServerParams,
-        body: WhitelistBody,
-        response: { 204: z.undefined() },
+        ...addToWhitelistSchema,
       },
     },
     addToWhitelist
@@ -54,8 +53,7 @@ const whitelist: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'removeFromWhitelist',
         tags: ['whitelist'],
         summary: 'Remove a player from the whitelist',
-        params: WhitelistEntryParams,
-        response: { 204: z.undefined() },
+        ...removeFromWhitelistSchema,
       },
     },
     removeFromWhitelist

@@ -1,5 +1,6 @@
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod'
-import { Health } from './schemas.js'
+import { getHealthSchema } from './schemas.js'
+import { getHealth } from './service.js'
 
 const health: FastifyPluginAsyncZod = async (fastify) => {
   fastify.get(
@@ -12,11 +13,9 @@ const health: FastifyPluginAsyncZod = async (fastify) => {
           return undefined
         },
       },
-      schema: { tags: ['system'], response: { 200: Health } },
+      schema: { tags: ['system'], ...getHealthSchema },
     },
-    async () => {
-      return { status: 'ok' as const, uptime: process.uptime() }
-    }
+    getHealth
   )
 }
 

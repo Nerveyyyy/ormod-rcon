@@ -1,7 +1,6 @@
 import { z } from 'zod'
-import { METRICS } from '../../../../rcon/timeseries.js'
-
-const HOUR = 3_600_000
+import { HOUR_MS, METRICS } from '../../../../lib/schemas.js'
+import { ServerParams } from '../../schemas.js'
 
 const Time = z.coerce.number().int()
 
@@ -14,9 +13,14 @@ export const MetricsQuery = z
   })
   .transform(({ metric, from, to }) => {
     const end = to ?? Date.now()
-    return { metric, from: from ?? end - HOUR, to: end }
+    return { metric, from: from ?? end - HOUR_MS, to: end }
   })
-  .refine(({ from, to }) => to > from, { message: 'to must be after from' })
+  .refine(
+    ({ from, to }) => {
+      return to > from
+    },
+    { message: 'to must be after from' }
+  )
 
 const Points = z.array(z.tuple([z.number(), z.number()]))
 
@@ -25,3 +29,11 @@ export const MetricsResponse = z.object({
   avg: Points.optional(),
   max: Points.optional(),
 })
+
+export type MetricsResponse = z.output<typeof MetricsResponse>
+
+export const getServerMetricsSchema = {
+  params: ServerParams,
+  querystring: MetricsQuery,
+  response: { 200: MetricsResponse },
+}

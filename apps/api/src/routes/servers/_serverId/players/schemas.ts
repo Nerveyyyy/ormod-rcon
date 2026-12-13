@@ -5,13 +5,9 @@ import type {
   PlayerData,
   Vector3,
 } from 'ormod-rcon'
-import { STEAM_ID } from 'ormod-rcon'
 import { z } from 'zod'
-import { ServerParams } from '../../schemas.js'
-
-const SteamId = z.string().regex(STEAM_ID, 'not a SteamID64')
-
-export const PlayerParams = ServerParams.extend({ steamId: SteamId })
+import { NoContent, SteamId } from '../../../../lib/schemas.js'
+import { PlayerParams } from '../../schemas.js'
 
 export const KickBody = z.object({ reason: z.string().max(200).optional() })
 
@@ -85,3 +81,45 @@ export const PlayerDataSnapshot = snapshot(PlayerDataFields)
 export const CombatLogSnapshot = snapshot(CombatLogFields)
 export const InventorySnapshot = snapshot(InventoryFields)
 export const PartySnapshot = snapshot(PartyFields)
+
+export const kickPlayerSchema = {
+  params: PlayerParams,
+  body: KickBody.nullish(),
+  response: { 204: NoContent },
+}
+
+export const messagePlayerSchema = {
+  params: PlayerParams,
+  body: MessageBody,
+  response: { 204: NoContent },
+}
+
+export const teleportPlayerSchema = {
+  params: PlayerParams,
+  body: TeleportBody,
+  response: { 204: NoContent },
+}
+
+export const getPlayerDataSchema = {
+  params: PlayerParams,
+  querystring: SnapshotQuery,
+  response: { 200: PlayerDataSnapshot },
+}
+
+export const getPlayerCombatLogSchema = {
+  params: PlayerParams,
+  querystring: SnapshotQuery,
+  response: { 200: CombatLogSnapshot },
+}
+
+export const getPlayerInventorySchema = {
+  params: PlayerParams,
+  querystring: SnapshotQuery,
+  response: { 200: InventorySnapshot },
+}
+
+export const getPlayerPartySchema = {
+  params: PlayerParams,
+  querystring: SnapshotQuery,
+  response: { 200: PartySnapshot },
+}

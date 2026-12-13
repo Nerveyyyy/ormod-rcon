@@ -1,6 +1,12 @@
 import { z } from 'zod'
-import { listQuery, Page } from '../../lib/list.js'
-import { ConnectionStatus } from '../../rcon/status.js'
+import {
+  ConnectionStatus,
+  listQuery,
+  NoContent,
+  Page,
+  PgText,
+  SteamId,
+} from '../../lib/schemas.js'
 
 export const Server = z.object({
   id: z.string(),
@@ -28,24 +34,21 @@ export const ServerPage = Page(Server)
 
 export type ServerPage = z.output<typeof ServerPage>
 
-// postgres rejects a NUL in text
-const noNul = (value: string): boolean => {
-  return !value.includes('\0')
-}
-
 export const ServerParams = z.object({
-  serverId: z.string().refine(noNul),
+  serverId: PgText,
 })
 
-const serverFields = {
-  name: z.string().trim().min(1).max(100).refine(noNul),
-  host: z.string().trim().toLowerCase().min(1).max(255).refine(noNul),
+export const PlayerParams = ServerParams.extend({ steamId: SteamId })
+
+const ServerFields = {
+  name: PgText.trim().min(1).max(100),
+  host: PgText.trim().toLowerCase().min(1).max(255),
   port: z.int().min(1).max(65_535),
   password: z.string().min(1).max(256),
 }
 
 export const CreateServerBody = z.object({
-  ...serverFields,
+  ...ServerFields,
   secure: z.boolean().default(false),
   enabled: z.boolean().default(true),
 })
@@ -54,7 +57,33 @@ export type CreateServerBody = z.output<typeof CreateServerBody>
 
 // no defaults here, an omitted field keeps its stored value
 export const UpdateServerBody = z
-  .object({ ...serverFields, secure: z.boolean(), enabled: z.boolean() })
+  .object({ ...ServerFields, secure: z.boolean(), enabled: z.boolean() })
   .partial()
 
 export type UpdateServerBody = z.output<typeof UpdateServerBody>
+
+export const listServersSchema = {
+  querystring: ListServersQuery,
+  response: { 200: ServerPage },
+}
+
+export const createServerSchema = {
+  body: CreateServerBody,
+  response: { 201: Server },
+}
+
+export const getServerSchema = {
+  params: ServerParams,
+  response: { 200: Server },
+}
+
+export const updateServerSchema = {
+  params: ServerParams,
+  body: UpdateServerBody,
+  response: { 200: Server },
+}
+
+export const deleteServerSchema = {
+  params: ServerParams,
+  response: { 204: NoContent },
+}

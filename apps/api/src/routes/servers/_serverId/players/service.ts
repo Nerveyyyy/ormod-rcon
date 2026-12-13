@@ -1,35 +1,29 @@
+import type { DbClient } from '@ormod/database'
 import { playerSnapshot } from '@ormod/database'
-import type { FastifyInstance } from 'fastify'
-import type { z } from 'zod'
-import type { Handler } from '../../../../app.js'
+import type { Redis } from '@ormod/redis'
+import type { Handler } from '../../../../lib/server.js'
 import type {
-  CombatLogSnapshot,
-  InventorySnapshot,
-  KickBody,
-  MessageBody,
-  PartySnapshot,
-  PlayerDataSnapshot,
-  PlayerParams,
-  SnapshotQuery,
-  TeleportBody,
+  getPlayerCombatLogSchema,
+  getPlayerDataSchema,
+  getPlayerInventorySchema,
+  getPlayerPartySchema,
+  kickPlayerSchema,
+  messagePlayerSchema,
+  teleportPlayerSchema,
 } from './schemas.js'
 
-type NoContent = { 204: z.ZodUndefined }
-
-export const kickPlayer: Handler<{
-  params: typeof PlayerParams
-  body: z.ZodOptional<z.ZodNullable<typeof KickBody>>
-  response: NoContent
-}> = async (request, reply) => {
+export const kickPlayer: Handler<typeof kickPlayerSchema> = async (
+  request,
+  reply
+) => {
   await request.rcon.players.kick(request.params.steamId, request.body?.reason)
   return reply.code(204).send()
 }
 
-export const messagePlayer: Handler<{
-  params: typeof PlayerParams
-  body: typeof MessageBody
-  response: NoContent
-}> = async (request, reply) => {
+export const messagePlayer: Handler<typeof messagePlayerSchema> = async (
+  request,
+  reply
+) => {
   await request.rcon.players.message(
     request.params.steamId,
     request.body.message
@@ -37,11 +31,10 @@ export const messagePlayer: Handler<{
   return reply.code(204).send()
 }
 
-export const teleportPlayer: Handler<{
-  params: typeof PlayerParams
-  body: typeof TeleportBody
-  response: NoContent
-}> = async (request, reply) => {
+export const teleportPlayer: Handler<typeof teleportPlayerSchema> = async (
+  request,
+  reply
+) => {
   const { to } = request.body
   const { players } = request.rcon
   const { steamId } = request.params
@@ -68,37 +61,37 @@ interface Read<T> {
 // A hit returns the cache. A miss asks the game, caches the answer and keeps a
 // snapshot row. A refresh asks the game and overwrites the cache, with no row.
 const readOnDemand = async <T>(
-  fastify: FastifyInstance,
+  db: DbClient,
+  redis: Redis,
   read: Read<T>
 ): Promise<Cached<T>> => {
   const { serverId, steamId, kind, userId, refresh } = read
   const key = `snapshot:${serverId}:${kind}:${steamId}`
-  const hit = refresh ? null : await fastify.redis.get(key)
+  const hit = refresh ? null : await redis.get(key)
   if (hit) return JSON.parse(hit) as Cached<T>
 
   const data = await read.fetch()
   const fresh = { fetchedAt: new Date().toISOString(), data }
-  await fastify.redis.set(key, JSON.stringify(fresh), 'EX', CACHE_SECONDS)
+  await redis.set(key, JSON.stringify(fresh), 'EX', CACHE_SECONDS)
   if (!refresh) {
-    await fastify.db
+    await db
       .insert(playerSnapshot)
       .values({ serverId, steamId, kind, data, requestedByUserId: userId })
   }
   return fresh
 }
 
-export const getPlayerData: Handler<{
-  params: typeof PlayerParams
-  querystring: typeof SnapshotQuery
-  response: { 200: typeof PlayerDataSnapshot }
-}> = async (request) => {
+export const getPlayerData: Handler<typeof getPlayerDataSchema> = async (
+  request
+) => {
+  const { db, redis } = request.server
   const { players } = request.rcon
   const { serverId, steamId } = request.params
-  return readOnDemand(request.server, {
+  return readOnDemand(db, redis, {
     serverId,
     steamId,
     kind: 'playerdata',
-    userId: request.user!.id,
+    userId: request.member.userId,
     refresh: request.query.refresh,
     fetch: () => {
       return players.get(steamId)
@@ -106,18 +99,17 @@ export const getPlayerData: Handler<{
   })
 }
 
-export const getPlayerCombatLog: Handler<{
-  params: typeof PlayerParams
-  querystring: typeof SnapshotQuery
-  response: { 200: typeof CombatLogSnapshot }
-}> = async (request) => {
+export const getPlayerCombatLog: Handler<
+  typeof getPlayerCombatLogSchema
+> = async (request) => {
+  const { db, redis } = request.server
   const { players } = request.rcon
   const { serverId, steamId } = request.params
-  return readOnDemand(request.server, {
+  return readOnDemand(db, redis, {
     serverId,
     steamId,
     kind: 'combatlog',
-    userId: request.user!.id,
+    userId: request.member.userId,
     refresh: request.query.refresh,
     fetch: () => {
       return players.combatLog(steamId)
@@ -125,18 +117,17 @@ export const getPlayerCombatLog: Handler<{
   })
 }
 
-export const getPlayerInventory: Handler<{
-  params: typeof PlayerParams
-  querystring: typeof SnapshotQuery
-  response: { 200: typeof InventorySnapshot }
-}> = async (request) => {
+export const getPlayerInventory: Handler<
+  typeof getPlayerInventorySchema
+> = async (request) => {
+  const { db, redis } = request.server
   const { players } = request.rcon
   const { serverId, steamId } = request.params
-  return readOnDemand(request.server, {
+  return readOnDemand(db, redis, {
     serverId,
     steamId,
     kind: 'inventory',
-    userId: request.user!.id,
+    userId: request.member.userId,
     refresh: request.query.refresh,
     fetch: () => {
       return players.inventory(steamId)
@@ -144,18 +135,17 @@ export const getPlayerInventory: Handler<{
   })
 }
 
-export const getPlayerParty: Handler<{
-  params: typeof PlayerParams
-  querystring: typeof SnapshotQuery
-  response: { 200: typeof PartySnapshot }
-}> = async (request) => {
+export const getPlayerParty: Handler<typeof getPlayerPartySchema> = async (
+  request
+) => {
+  const { db, redis } = request.server
   const { players } = request.rcon
   const { serverId, steamId } = request.params
-  return readOnDemand(request.server, {
+  return readOnDemand(db, redis, {
     serverId,
     steamId,
     kind: 'party',
-    userId: request.user!.id,
+    userId: request.member.userId,
     refresh: request.query.refresh,
     fetch: () => {
       return players.party(steamId)

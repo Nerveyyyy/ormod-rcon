@@ -1,21 +1,10 @@
-import { STEAM_ID } from 'ormod-rcon'
 import { z } from 'zod'
-import { listQuery, Page } from '../../lib/list.js'
+import { listQuery, Page, PgText, SteamId } from '../../lib/schemas.js'
 import { ServerParams } from '../servers/schemas.js'
-
-const SteamId = z.string().regex(STEAM_ID, 'not a SteamID64')
 
 const ServerId = ServerParams.shape.serverId
 
-const Reason = z
-  .string()
-  .trim()
-  .min(1)
-  .max(500)
-  // postgres rejects a NUL in text
-  .refine((value) => {
-    return !value.includes('\0')
-  })
+const Reason = PgText.trim().min(1).max(500)
 
 export const Ban = z.object({
   id: z.string(),
@@ -34,12 +23,7 @@ export const Ban = z.object({
 
 export type Ban = z.output<typeof Ban>
 
-export const BanParams = z.object({
-  // postgres rejects a NUL in text
-  banId: z.string().refine((value) => {
-    return !value.includes('\0')
-  }),
-})
+export const BanParams = z.object({ banId: PgText })
 
 export const ListBansQuery = listQuery({
   sort: ['createdAt'],
@@ -81,3 +65,24 @@ export type CreateBanBody = z.output<typeof CreateBanBody>
 export const LiftBanBody = z.object({ reason: Reason.optional() })
 
 export type LiftBanBody = z.output<typeof LiftBanBody>
+
+export const listBansSchema = {
+  querystring: ListBansQuery,
+  response: { 200: BanPage },
+}
+
+export const banPlayerSchema = {
+  body: CreateBanBody,
+  response: { 201: Ban },
+}
+
+export const getBanSchema = {
+  params: BanParams,
+  response: { 200: Ban },
+}
+
+export const liftBanSchema = {
+  params: BanParams,
+  body: LiftBanBody.nullish(),
+  response: { 200: Ban },
+}

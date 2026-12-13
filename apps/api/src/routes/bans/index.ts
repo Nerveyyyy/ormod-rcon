@@ -1,11 +1,9 @@
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod'
 import {
-  Ban,
-  BanPage,
-  BanParams,
-  CreateBanBody,
-  LiftBanBody,
-  ListBansQuery,
+  banPlayerSchema,
+  getBanSchema,
+  liftBanSchema,
+  listBansSchema,
 } from './schemas.js'
 import { banPlayer, getBan, liftBan, listBans } from './service.js'
 
@@ -18,8 +16,7 @@ const bans: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'listBans',
         tags: ['bans'],
         summary: 'List bans',
-        querystring: ListBansQuery,
-        response: { 200: BanPage },
+        ...listBansSchema,
       },
     },
     listBans
@@ -36,8 +33,7 @@ const bans: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'banPlayer',
         tags: ['bans'],
         summary: 'Ban a player',
-        body: CreateBanBody,
-        response: { 201: Ban },
+        ...banPlayerSchema,
       },
     },
     banPlayer
@@ -51,8 +47,7 @@ const bans: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'getBan',
         tags: ['bans'],
         summary: 'Get a ban',
-        params: BanParams,
-        response: { 200: Ban },
+        ...getBanSchema,
       },
     },
     getBan
@@ -69,9 +64,7 @@ const bans: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'liftBan',
         tags: ['bans'],
         summary: 'Lift a ban',
-        params: BanParams,
-        body: LiftBanBody.nullish(),
-        response: { 200: Ban },
+        ...liftBanSchema,
       },
     },
     liftBan

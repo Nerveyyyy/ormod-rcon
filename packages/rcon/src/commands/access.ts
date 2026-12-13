@@ -26,23 +26,44 @@ export interface AdminList {
   admins: Admin[]
 }
 
-export const banCommands = (rcon: Pick<Rcon, 'send'>) => ({
-  list: () => rcon.send<BanList>('getbans'),
-  add: (steamId: string, reason: string) =>
-    rcon.send<void>('ban', { steamId, reason }),
-  remove: (steamId: string) => rcon.send<void>('unban', { steamId }),
-})
+export const banCommands = (rcon: Pick<Rcon, 'send'>) => {
+  return {
+    list: () => {
+      return rcon.send<BanList>('getbans')
+    },
+    add: (steamId: string, reason: string) => {
+      return rcon.send<void>('ban', { steamId, reason })
+    },
+    remove: (steamId: string) => {
+      return rcon.send<void>('unban', { steamId })
+    },
+  }
+}
 
-export const whitelistCommands = (rcon: Pick<Rcon, 'send'>) => ({
-  list: () => rcon.send<Whitelist>('getwhitelist'),
-  add: (steamId: string) => rcon.send<void>('whitelist', { steamId }),
-  remove: (steamId: string) => rcon.send<void>('removewhitelist', { steamId }),
-})
+export const whitelistCommands = (rcon: Pick<Rcon, 'send'>) => {
+  return {
+    list: () => {
+      return rcon.send<Whitelist>('getwhitelist')
+    },
+    add: (steamId: string) => {
+      return rcon.send<void>('whitelist', { steamId })
+    },
+    remove: (steamId: string) => {
+      return rcon.send<void>('removewhitelist', { steamId })
+    },
+  }
+}
 
-export const adminCommands = (rcon: Pick<Rcon, 'send'>) => ({
-  list: () => rcon.send<AdminList>('getadmins'),
-  set: (steamId: string, level: PermissionLevel) =>
-    rcon.send<void>('setpermissions', { steamId, permission: level }),
-  remove: (steamId: string) =>
-    rcon.send<void>('removepermissions', { steamId }),
-})
+export const adminCommands = (rcon: Pick<Rcon, 'send'>) => {
+  return {
+    list: () => {
+      return rcon.send<AdminList>('getadmins')
+    },
+    set: (steamId: string, level: PermissionLevel) => {
+      return rcon.send<void>('setpermissions', { steamId, permission: level })
+    },
+    remove: (steamId: string) => {
+      return rcon.send<void>('removepermissions', { steamId })
+    },
+  }
+}

@@ -1,5 +1,11 @@
 import underPressure from '@fastify/under-pressure'
 
+declare module 'fastify' {
+  interface FastifyContextConfig {
+    pressureHandler?: underPressure.FastifyUnderPressureOptions['pressureHandler']
+  }
+}
+
 export const autoConfig = () => {
   return {
     maxEventLoopDelay: 1_000,

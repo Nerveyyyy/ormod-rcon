@@ -1,0 +1,77 @@
+import type { ServerInfo } from 'ormod-rcon'
+import { STEAM_ID } from 'ormod-rcon'
+import { z } from 'zod'
+
+export const HOUR_MS = 3_600_000
+export const DAY_MS = 24 * HOUR_MS
+
+// postgres rejects a NUL in text, so a stored or compared string refuses one
+export const PgText = z.string().refine((value) => {
+  return !value.includes('\0')
+})
+
+export const SteamId = z.string().regex(STEAM_ID, 'not a SteamID64')
+
+export const NoContent = z.undefined()
+
+export const ConnectionStatus = z.object({
+  state: z.enum([
+    'disabled',
+    'connecting',
+    'online',
+    'retrying',
+    'auth_failed',
+  ]),
+  lastError: z.string().nullable(),
+})
+
+export type ConnectionStatus = z.output<typeof ConnectionStatus>
+
+export const INFO_METRICS = [
+  'players',
+  'connections',
+  'fps',
+  'frameMs',
+  'frameMaxMs',
+  'memory',
+  'monoHeap',
+  'totalAllocated',
+  'gcCount',
+  'entities',
+  'networkObjects',
+  'robots',
+  'vehicles',
+] as const satisfies readonly (keyof ServerInfo)[]
+
+export const METRICS = ['frames', 'cpu', 'save', ...INFO_METRICS] as const
+
+interface ListQueryOptions<S extends string, F extends z.ZodRawShape> {
+  // only NOT NULL columns, a NULL breaks the keyset comparison
+  sort: readonly [S, ...S[]]
+  defaultSort: NoInfer<S>
+  filters: F
+}
+
+// q is the free-text search on every list, each resource decides what it
+// matches
+export const listQuery = <const S extends string, F extends z.ZodRawShape>({
+  sort,
+  defaultSort,
+  filters,
+}: ListQueryOptions<S, F>) => {
+  return z.object({
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    cursor: z.string().max(1024).optional(),
+    sort: z.enum(sort).default(defaultSort),
+    order: z.enum(['asc', 'desc']).default('asc'),
+    q: PgText.trim().max(100).optional(),
+    ...filters,
+  })
+}
+
+export const Page = <T extends z.ZodType>(item: T) => {
+  return z.object({
+    items: z.array(item),
+    nextCursor: z.string().nullable(),
+  })
+}

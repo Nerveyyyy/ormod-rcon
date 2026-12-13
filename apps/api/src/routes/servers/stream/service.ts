@@ -1,13 +1,9 @@
-import type { FastifySchema } from 'fastify'
-import type { Handler } from '../../../app.js'
+import type { Handler } from '../../../lib/server.js'
 import type { LiveEvents } from '../../../rcon/live.js'
 
-export const streamStatuses: Handler<FastifySchema> = async (
-  request,
-  reply
-) => {
+export const streamStatuses: Handler = async (request, reply) => {
   const { live } = request.server
-  const organizationId = request.organizationId!
+  const organizationId = request.member.organizationId
 
   const onStatus = (change: LiveEvents['status'][0]) => {
     if (change.organizationId !== organizationId) return

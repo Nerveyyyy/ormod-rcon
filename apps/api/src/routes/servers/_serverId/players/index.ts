@@ -1,15 +1,12 @@
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod'
-import { z } from 'zod'
 import {
-  CombatLogSnapshot,
-  InventorySnapshot,
-  KickBody,
-  MessageBody,
-  PartySnapshot,
-  PlayerDataSnapshot,
-  PlayerParams,
-  SnapshotQuery,
-  TeleportBody,
+  getPlayerCombatLogSchema,
+  getPlayerDataSchema,
+  getPlayerInventorySchema,
+  getPlayerPartySchema,
+  kickPlayerSchema,
+  messagePlayerSchema,
+  teleportPlayerSchema,
 } from './schemas.js'
 import {
   getPlayerCombatLog,
@@ -20,8 +17,6 @@ import {
   messagePlayer,
   teleportPlayer,
 } from './service.js'
-
-const NoContent = { 204: z.undefined() }
 
 const players: FastifyPluginAsyncZod = async (fastify) => {
   fastify.post(
@@ -35,9 +30,7 @@ const players: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'kickPlayer',
         tags: ['players'],
         summary: 'Kick a player',
-        params: PlayerParams,
-        body: KickBody.nullish(),
-        response: NoContent,
+        ...kickPlayerSchema,
       },
     },
     kickPlayer
@@ -54,9 +47,7 @@ const players: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'messagePlayer',
         tags: ['players'],
         summary: 'Send a private message to a player',
-        params: PlayerParams,
-        body: MessageBody,
-        response: NoContent,
+        ...messagePlayerSchema,
       },
     },
     messagePlayer
@@ -73,9 +64,7 @@ const players: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'teleportPlayer',
         tags: ['players'],
         summary: 'Teleport a player to a position or another player',
-        params: PlayerParams,
-        body: TeleportBody,
-        response: NoContent,
+        ...teleportPlayerSchema,
       },
     },
     teleportPlayer
@@ -89,9 +78,7 @@ const players: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'getPlayerData',
         tags: ['players'],
         summary: 'Get a player live data from the game',
-        params: PlayerParams,
-        querystring: SnapshotQuery,
-        response: { 200: PlayerDataSnapshot },
+        ...getPlayerDataSchema,
       },
     },
     getPlayerData
@@ -105,9 +92,7 @@ const players: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'getPlayerCombatLog',
         tags: ['players'],
         summary: 'Get a player combat log from the game',
-        params: PlayerParams,
-        querystring: SnapshotQuery,
-        response: { 200: CombatLogSnapshot },
+        ...getPlayerCombatLogSchema,
       },
     },
     getPlayerCombatLog
@@ -121,9 +106,7 @@ const players: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'getPlayerInventory',
         tags: ['players'],
         summary: 'Get a player inventory from the game',
-        params: PlayerParams,
-        querystring: SnapshotQuery,
-        response: { 200: InventorySnapshot },
+        ...getPlayerInventorySchema,
       },
     },
     getPlayerInventory
@@ -137,9 +120,7 @@ const players: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'getPlayerParty',
         tags: ['players'],
         summary: 'Get a player party from the game',
-        params: PlayerParams,
-        querystring: SnapshotQuery,
-        response: { 200: PartySnapshot },
+        ...getPlayerPartySchema,
       },
     },
     getPlayerParty

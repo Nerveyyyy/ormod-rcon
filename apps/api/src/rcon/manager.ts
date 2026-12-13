@@ -12,7 +12,7 @@ import type {
   ServerInfo,
 } from 'ormod-rcon'
 import { ServerNotFound, ServerOffline } from '../lib/errors.js'
-import type { ConnectionStatus } from './status.js'
+import type { ConnectionStatus } from '../lib/schemas.js'
 import type { Retention } from './timeseries.js'
 import {
   deleteSeries,
@@ -108,24 +108,23 @@ export class RconManager extends EventEmitter<ManagerEvents> {
   }
 
   async create(row: ManagedServer): Promise<void> {
+    const { redis, retention, log } = this.deps
     try {
-      await ensureSeries(this.deps.redis, row.id, this.deps.retention)
+      await ensureSeries(redis, row.id, retention)
     } catch (err) {
       // boot retries it, and the row is already saved
-      this.deps.log.error(
-        { err, serverId: row.id },
-        'could not prepare metric series'
-      )
+      log.error({ err, serverId: row.id }, 'could not prepare metric series')
     }
     this.add(row)
   }
 
   async delete(serverId: string): Promise<void> {
+    const { redis, retention, log } = this.deps
     this.remove(serverId)
     try {
-      await deleteSeries(this.deps.redis, serverId, this.deps.retention)
+      await deleteSeries(redis, serverId, retention)
     } catch (err) {
-      this.deps.log.error({ err, serverId }, 'could not delete metric series')
+      log.error({ err, serverId }, 'could not delete metric series')
     }
   }
 
@@ -248,6 +247,9 @@ export class RconManager extends EventEmitter<ManagerEvents> {
     rcon.on('disconnect', ({ code }) => {
       if (conn.rcon === rcon) this.onDisconnect(conn, code)
     })
+    rcon.on('server.frames', (frames) => {
+      if (conn.rcon === rcon) this.onFrames(conn, frames)
+    })
     rcon.on('event', (event, timestamp, id) => {
       if (conn.rcon === rcon) this.onEvent(conn, rcon, event, timestamp, id)
     })
@@ -284,10 +286,11 @@ export class RconManager extends EventEmitter<ManagerEvents> {
 
   // a failure is logged and the chain carries on with the next write
   private queueWrite(conn: Connection, what: string, run: () => unknown): void {
+    const { log } = this.deps
     conn.writes = conn.writes.then(run).then(
       () => {},
       (err) => {
-        this.deps.log.error(
+        log.error(
           { err, serverId: conn.id, what },
           'could not process rcon write'
         )
@@ -322,15 +325,16 @@ export class RconManager extends EventEmitter<ManagerEvents> {
     conn.infoTimer = setInterval(() => {
       void this.readServerInfo(conn, rcon)
     }, this.deps.infoIntervalMs)
-    rcon.send('watchframes', { enabled: true }).catch((err: unknown) => {
+    rcon.server.watchFrames(true).catch((err: unknown) => {
       log.warn({ err, serverId: conn.id }, 'could not start the frame feed')
     })
   }
 
   private onDisconnect(conn: Connection, code: DisconnectCode): void {
+    const { db, log } = this.deps
     const wasOnline = conn.status.state === 'online'
     clearInterval(conn.infoTimer)
-    this.deps.log.info({ serverId: conn.id, code }, 'rcon connection dropped')
+    log.info({ serverId: conn.id, code }, 'rcon connection dropped')
 
     const authFailed = code === 'AUTH_FAILED'
     this.setStatus(conn, authFailed ? 'auth_failed' : 'retrying', code)
@@ -341,7 +345,7 @@ export class RconManager extends EventEmitter<ManagerEvents> {
     if (authFailed) cause = 'auth_failed'
     else if (conn.shutdownSeen) cause = 'shutdown_event'
     this.queueWrite(conn, 'open gap', () => {
-      return this.deps.db
+      return db
         .insert(connectionGap)
         .values({ serverId: conn.id, startedAt: new Date(), cause })
         .onConflictDoNothing()
@@ -355,17 +359,9 @@ export class RconManager extends EventEmitter<ManagerEvents> {
     timestamp: string,
     id: string
   ): void {
+    // server.frames has its own listener
+    if (event.name === 'server.frames') return
     if (event.name === 'server.shutdown') conn.shutdownSeen = true
-    if (event.name === 'server.frames') {
-      void this.writeRedis(conn, 'frames', () => {
-        return writeFrames(
-          this.deps.redis,
-          conn.id,
-          event as unknown as Events['server.frames']
-        )
-      })
-      return
-    }
     this.queueWrite(conn, event.name, () => {
       return this.deps.handlers.onEvent(
         this.contextOf(conn, rcon),
@@ -373,6 +369,12 @@ export class RconManager extends EventEmitter<ManagerEvents> {
         timestamp,
         id
       )
+    })
+  }
+
+  private onFrames(conn: Connection, frames: Events['server.frames']): void {
+    void this.writeRedis(conn, 'frames', () => {
+      return writeFrames(this.deps.redis, conn.id, frames)
     })
   }
 
@@ -387,21 +389,22 @@ export class RconManager extends EventEmitter<ManagerEvents> {
       await write()
     } catch (err) {
       if (!conn.failing.has(what)) {
-        log.warn({ err, serverId: conn.id }, `could not write ${what}`)
+        log.warn({ err, serverId: conn.id, what }, 'could not write to redis')
       }
       conn.failing.add(what)
       return
     }
     if (conn.failing.delete(what)) {
-      log.info({ serverId: conn.id }, `writing ${what} works again`)
+      log.info({ serverId: conn.id, what }, 'redis writes work again')
     }
   }
 
   private async readServerInfo(conn: Connection, rcon: Rcon): Promise<void> {
     if (conn.infoRunning) return
+    const { log } = this.deps
     conn.infoRunning = true
     try {
-      const info = await rcon.send<ServerInfo>('serverinfo')
+      const info = await rcon.server.info()
       await this.writeRedis(conn, 'serverinfo', () => {
         return writeInfo(this.deps.redis, conn.id, info, Date.now())
       })
@@ -410,7 +413,7 @@ export class RconManager extends EventEmitter<ManagerEvents> {
       })
       await this.storeReported(conn, info)
     } catch (err) {
-      this.deps.log.warn({ err, serverId: conn.id }, 'serverinfo failed')
+      log.warn({ err, serverId: conn.id }, 'serverinfo failed')
     } finally {
       conn.infoRunning = false
     }

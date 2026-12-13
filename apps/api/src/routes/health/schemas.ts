@@ -6,3 +6,7 @@ export const Health = z.object({
 })
 
 export type Health = z.output<typeof Health>
+
+export const getHealthSchema = {
+  response: { 200: Health },
+}

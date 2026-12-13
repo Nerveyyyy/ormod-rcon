@@ -1,8 +1,9 @@
 import type { Auth, CreateAuthOptions } from '@ormod/auth'
 import { createAuth } from '@ormod/auth'
-import type { FastifyBaseLogger, FastifyPluginAsync } from 'fastify'
+import type { FastifyBaseLogger } from 'fastify'
 import fp from 'fastify-plugin'
 import { withoutParams } from '../../lib/logger.js'
+import { mcpResource } from '../../lib/mcp-caller.js'
 
 type AuthLogger = NonNullable<CreateAuthOptions['logger']>
 
@@ -32,27 +33,26 @@ export const authLogger = (log: FastifyBaseLogger): AuthLogger => {
   }
 }
 
-export const mcpResource = (publicUrl: string): string => {
-  return new URL('/mcp', publicUrl).href
-}
-
-const authPlugin: FastifyPluginAsync = async (fastify) => {
-  const { MCP_ENABLED, PUBLIC_URL, TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY } =
-    fastify.config
-  const auth = createAuth({
-    logger: authLogger(fastify.log),
-    db: fastify.db,
-    secret: fastify.config.BETTER_AUTH_SECRET,
-    baseURL: PUBLIC_URL,
-    trustedOrigins: [PUBLIC_URL],
-    redisClient: fastify.redis,
-    mcpResource: MCP_ENABLED ? mcpResource(PUBLIC_URL) : undefined,
-    turnstileSecretKey: TURNSTILE_SITE_KEY ? TURNSTILE_SECRET_KEY : undefined,
-  })
-  fastify.decorate('auth', auth)
-}
-
-export default fp(authPlugin, {
-  name: 'auth',
-  dependencies: ['database', 'redis'],
-})
+export default fp(
+  async (fastify) => {
+    const {
+      MCP_ENABLED,
+      PUBLIC_URL,
+      TURNSTILE_SITE_KEY,
+      TURNSTILE_SECRET_KEY,
+    } = fastify.config
+    const auth = createAuth({
+      logger: authLogger(fastify.log),
+      db: fastify.db,
+      secret: fastify.config.BETTER_AUTH_SECRET,
+      baseURL: PUBLIC_URL,
+      trustedOrigins: [PUBLIC_URL],
+      redisClient: fastify.redis,
+      mcpResource: MCP_ENABLED ? mcpResource(PUBLIC_URL) : undefined,
+      turnstileSecretKey: TURNSTILE_SITE_KEY ? TURNSTILE_SECRET_KEY : undefined,
+      secure: fastify.config.NODE_ENV !== 'development',
+    })
+    fastify.decorate('auth', auth)
+  },
+  { name: 'auth', dependencies: ['@fastify/env', 'database', 'redis'] }
+)

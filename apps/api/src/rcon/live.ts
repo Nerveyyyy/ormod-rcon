@@ -8,7 +8,7 @@ import type {
   playerSession,
 } from '@ormod/database'
 import type { ServerInfo } from 'ormod-rcon'
-import type { ConnectionStatus } from './status.js'
+import type { ConnectionStatus } from '../lib/schemas.js'
 
 interface Origin {
   serverId: string

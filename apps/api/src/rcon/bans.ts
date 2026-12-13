@@ -55,7 +55,7 @@ export const attempt = async (
   try {
     await run()
   } catch (err) {
-    log.warn({ err, serverId }, `could not ${what}`)
+    log.warn({ err, serverId, what }, 'could not send to game')
   }
 }
 

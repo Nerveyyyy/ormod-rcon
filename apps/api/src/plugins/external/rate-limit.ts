@@ -1,10 +1,10 @@
 import rateLimit from '@fastify/rate-limit'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
-import fp from 'fastify-plugin'
 import { mcpCaller } from '../../lib/mcp-caller.js'
 
-export const rateLimitOptions = () => {
+export const autoConfig = (fastify: FastifyInstance) => {
   return {
+    redis: fastify.redis,
     nameSpace: 'ormod-rl:',
     skipOnError: true,
     max: 600,
@@ -20,12 +20,4 @@ export const rateLimitOptions = () => {
   }
 }
 
-export default fp(
-  async (fastify: FastifyInstance) => {
-    await fastify.register(rateLimit, {
-      redis: fastify.redis,
-      ...rateLimitOptions(),
-    })
-  },
-  { name: 'rate-limit', dependencies: ['redis'] }
-)
+export default rateLimit

@@ -41,16 +41,37 @@ export interface ServerInfo {
   weather: Weather
 }
 
-export const serverCommands = (rcon: Pick<Rcon, 'send'>) => ({
-  info: () => rcon.send<ServerInfo>('serverinfo'),
-  settings: () => rcon.send<ServerSettings>('getserversettings'),
-  setSetting: (setting: string, value: string | number | boolean) =>
-    rcon.send<void>('setserversetting', { setting, value: String(value) }),
-  announce: (message: string) => rcon.send<void>('announce', { message }),
-  setTime: (time: number) => rcon.send<void>('settime', { time }),
-  setWeather: (weather: Weather) => rcon.send<void>('setweather', { weather }),
-  respawnLoot: () => rcon.send<void>('forcerespawnloot'),
-  shutdown: () => rcon.send<void>('shutdown'),
-  watchFrames: (enabled: boolean) =>
-    rcon.send<void>('watchframes', { enabled }),
-})
+export const serverCommands = (rcon: Pick<Rcon, 'send'>) => {
+  return {
+    info: () => {
+      return rcon.send<ServerInfo>('serverinfo')
+    },
+    settings: () => {
+      return rcon.send<ServerSettings>('getserversettings')
+    },
+    setSetting: (setting: string, value: string | number | boolean) => {
+      return rcon.send<void>('setserversetting', {
+        setting,
+        value: String(value),
+      })
+    },
+    announce: (message: string) => {
+      return rcon.send<void>('announce', { message })
+    },
+    setTime: (time: number) => {
+      return rcon.send<void>('settime', { time })
+    },
+    setWeather: (weather: Weather) => {
+      return rcon.send<void>('setweather', { weather })
+    },
+    respawnLoot: () => {
+      return rcon.send<void>('forcerespawnloot')
+    },
+    shutdown: () => {
+      return rcon.send<void>('shutdown')
+    },
+    watchFrames: (enabled: boolean) => {
+      return rcon.send<void>('watchframes', { enabled })
+    },
+  }
+}

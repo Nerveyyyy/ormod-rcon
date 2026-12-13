@@ -1,7 +1,6 @@
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod'
-import { ServerParams } from '../../schemas.js'
-import { MetricsQuery, MetricsResponse } from './schemas.js'
-import { getMetrics } from './service.js'
+import { getServerMetricsSchema } from './schemas.js'
+import { getServerMetrics } from './service.js'
 
 const metrics: FastifyPluginAsyncZod = async (fastify) => {
   fastify.get(
@@ -12,12 +11,10 @@ const metrics: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'getServerMetrics',
         tags: ['servers'],
         summary: 'Get a metric series for one server',
-        params: ServerParams,
-        querystring: MetricsQuery,
-        response: { 200: MetricsResponse },
+        ...getServerMetricsSchema,
       },
     },
-    getMetrics
+    getServerMetrics
   )
 }
 

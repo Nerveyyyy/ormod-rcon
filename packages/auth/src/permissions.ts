@@ -7,8 +7,7 @@ import {
   ownerAc,
 } from 'better-auth/plugins/organization/access'
 
-const statement = {
-  ...defaultStatements,
+const APP_STATEMENT = {
   server: [
     'create',
     'read',
@@ -25,27 +24,16 @@ const statement = {
   player: ['read', 'note'],
 } as const
 
-export type Permissions = RoleAuthorizeRequest<typeof statement>
+const STATEMENT = { ...defaultStatements, ...APP_STATEMENT }
 
-export const ac = createAccessControl(statement)
+export type Permissions = RoleAuthorizeRequest<typeof STATEMENT>
+
+export const ac = createAccessControl(STATEMENT)
 
 export const roles = {
   owner: ac.newRole({
     ...ownerAc.statements,
-    server: [
-      'create',
-      'read',
-      'update',
-      'delete',
-      'operate',
-      'manage',
-      'shutdown',
-    ],
-    ban: ['read', 'create', 'lift'],
-    webhook: ['read', 'create', 'update', 'delete'],
-    schedule: ['read', 'create', 'update', 'delete'],
-    orgSettings: ['read', 'update'],
-    player: ['read', 'note'],
+    ...APP_STATEMENT,
   }),
   // renaming the community is the owner's call
   admin: ac.newRole({

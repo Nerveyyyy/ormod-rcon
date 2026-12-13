@@ -1,7 +1,7 @@
-import type { FastifyPluginAsync } from 'fastify'
+import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod'
 import { proxyAuth } from './service.js'
 
-const authRoutes: FastifyPluginAsync = async (fastify) => {
+const auth: FastifyPluginAsyncZod = async (fastify) => {
   // better-auth parses the body itself, form-encoded token requests included
   fastify.removeAllContentTypeParsers()
   fastify.addContentTypeParser(
@@ -21,4 +21,4 @@ const authRoutes: FastifyPluginAsync = async (fastify) => {
   })
 }
 
-export default authRoutes
+export default auth

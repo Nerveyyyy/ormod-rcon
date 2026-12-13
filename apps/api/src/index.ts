@@ -11,7 +11,7 @@ closeWithGrace({ delay: 5_000 }, async ({ signal, err }) => {
   if (err) {
     app.log.error({ err }, 'shutting down after error')
   } else {
-    app.log.info(`received ${signal}, shutting down`)
+    app.log.info({ signal }, 'shutting down')
   }
   await app.close()
 })
@@ -22,6 +22,6 @@ try {
     port: app.config.PORT,
   })
 } catch (err) {
-  app.log.error(err)
+  app.log.error({ err }, 'could not start')
   process.exit(1)
 }

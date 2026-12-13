@@ -1,9 +1,7 @@
 import type { Whitelist } from 'ormod-rcon'
-import { STEAM_ID } from 'ormod-rcon'
 import { z } from 'zod'
-import { ServerParams } from '../../schemas.js'
-
-const SteamId = z.string().regex(STEAM_ID, 'not a SteamID64')
+import { NoContent, SteamId } from '../../../../lib/schemas.js'
+import { PlayerParams, ServerParams } from '../../schemas.js'
 
 export const WhitelistResponse = z.object({
   whitelist: z.array(z.string()),
@@ -11,4 +9,18 @@ export const WhitelistResponse = z.object({
 
 export const WhitelistBody = z.object({ steamId: SteamId })
 
-export const WhitelistEntryParams = ServerParams.extend({ steamId: SteamId })
+export const listWhitelistSchema = {
+  params: ServerParams,
+  response: { 200: WhitelistResponse },
+}
+
+export const addToWhitelistSchema = {
+  params: ServerParams,
+  body: WhitelistBody,
+  response: { 204: NoContent },
+}
+
+export const removeFromWhitelistSchema = {
+  params: PlayerParams,
+  response: { 204: NoContent },
+}

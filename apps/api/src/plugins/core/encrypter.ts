@@ -1,6 +1,5 @@
 import type { SecretEncrypter } from '@ormod/database'
 import { createEncrypter, loadMasterKeyFromEnv } from '@ormod/database'
-import type { FastifyInstance } from 'fastify'
 import fp from 'fastify-plugin'
 
 declare module 'fastify' {
@@ -10,11 +9,11 @@ declare module 'fastify' {
 }
 
 export default fp(
-  async (fastify: FastifyInstance) => {
+  async (fastify) => {
     fastify.decorate(
       'encrypter',
       createEncrypter(loadMasterKeyFromEnv(fastify.config.ORMOD_SECRET_KEY))
     )
   },
-  { name: 'crypto' }
+  { name: 'encrypter', dependencies: ['@fastify/env'] }
 )

@@ -1,7 +1,7 @@
-import type { FastifyPluginAsync } from 'fastify'
+import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod'
 import { streamStatuses } from './service.js'
 
-const stream: FastifyPluginAsync = async (fastify) => {
+const stream: FastifyPluginAsyncZod = async (fastify) => {
   fastify.get(
     '',
     {

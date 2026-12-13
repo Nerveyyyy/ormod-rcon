@@ -103,5 +103,5 @@ export default fp(
       }
     })
   },
-  { name: 'audit', dependencies: ['database', 'request-pipeline', 'rcon'] }
+  { name: 'audit', dependencies: ['database', 'rcon', 'request-pipeline'] }
 )

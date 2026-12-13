@@ -1,15 +1,16 @@
-import type { Handler } from '../../../../app.js'
 import { assertServer } from '../../../../lib/assert-server.js'
+import type { Handler } from '../../../../lib/server.js'
 import type { LiveEvents, LiveRecord } from '../../../../rcon/live.js'
-import type { ServerParams } from '../../schemas.js'
+import type { streamServerSchema } from './schemas.js'
 
-export const streamServer: Handler<{
-  params: typeof ServerParams
-}> = async (request, reply) => {
-  const { live } = request.server
+export const streamServer: Handler<typeof streamServerSchema> = async (
+  request,
+  reply
+) => {
+  const { db, live } = request.server
   const { serverId } = request.params
 
-  await assertServer(request.server, request.organizationId!, serverId)
+  await assertServer(db, request.member.organizationId, serverId)
 
   // a closed stream throws, and onClose already removed these listeners
   const push = (event: string, data: unknown, id?: string) => {

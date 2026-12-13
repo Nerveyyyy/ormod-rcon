@@ -21,33 +21,52 @@ export const ban = pgTable(
     id: text('id').primaryKey().$defaultFn(randomUUIDv7),
     organizationId: text('organization_id')
       .notNull()
-      .references(() => organization.id, { onDelete: 'cascade' }),
+      .references(
+        () => {
+          return organization.id
+        },
+        { onDelete: 'cascade' }
+      ),
     type: banTypeEnum('type').notNull(),
     steamId: text('steam_id'),
     ip: text('ip'),
     reason: text('reason').notNull(),
     scope: banScopeEnum('scope').notNull(),
     source: banSourceEnum('source').notNull(),
-    createdByUserId: text('created_by_user_id').references(() => user.id, {
-      onDelete: 'set null',
-    }),
+    createdByUserId: text('created_by_user_id').references(
+      () => {
+        return user.id
+      },
+      {
+        onDelete: 'set null',
+      }
+    ),
     expiresAt: timestamp('expires_at', { precision: 3 }),
     liftedAt: timestamp('lifted_at', { precision: 3 }),
-    liftedByUserId: text('lifted_by_user_id').references(() => user.id, {
-      onDelete: 'set null',
-    }),
+    liftedByUserId: text('lifted_by_user_id').references(
+      () => {
+        return user.id
+      },
+      {
+        onDelete: 'set null',
+      }
+    ),
     liftReason: text('lift_reason'),
     createdAt: timestamp('created_at', { precision: 3 }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { precision: 3 })
       .defaultNow()
-      .$onUpdate(() => new Date())
+      .$onUpdate(() => {
+        return new Date()
+      })
       .notNull(),
   },
-  (table) => [
-    index('ban_org_steam_active_idx')
-      .on(table.organizationId, table.steamId)
-      .where(sql`${table.liftedAt} is null`),
-  ]
+  (table) => {
+    return [
+      index('ban_org_steam_active_idx')
+        .on(table.organizationId, table.steamId)
+        .where(sql`${table.liftedAt} is null`),
+    ]
+  }
 )
 
 export const banServer = pgTable(
@@ -55,10 +74,22 @@ export const banServer = pgTable(
   {
     banId: text('ban_id')
       .notNull()
-      .references(() => ban.id, { onDelete: 'cascade' }),
+      .references(
+        () => {
+          return ban.id
+        },
+        { onDelete: 'cascade' }
+      ),
     serverId: text('server_id')
       .notNull()
-      .references(() => server.id, { onDelete: 'cascade' }),
+      .references(
+        () => {
+          return server.id
+        },
+        { onDelete: 'cascade' }
+      ),
   },
-  (table) => [primaryKey({ columns: [table.banId, table.serverId] })]
+  (table) => {
+    return [primaryKey({ columns: [table.banId, table.serverId] })]
+  }
 )

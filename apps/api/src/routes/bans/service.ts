@@ -10,22 +10,20 @@ import {
   isNull,
   server,
 } from '@ormod/database'
-import type { z } from 'zod'
-import type { Handler } from '../../app.js'
 import {
   BanAlreadyLifted,
   BanNotFound,
   ServerNotFound,
 } from '../../lib/errors.js'
 import { escapeLike, paginate } from '../../lib/paginate.js'
+import type { Handler } from '../../lib/server.js'
 import { activeOn, attempt, coversServer } from '../../rcon/bans.js'
 import type {
   Ban,
-  BanPage,
-  BanParams,
-  CreateBanBody,
-  LiftBanBody,
-  ListBansQuery,
+  banPlayerSchema,
+  getBanSchema,
+  liftBanSchema,
+  listBansSchema,
 } from './schemas.js'
 
 type BanWithServers = typeof ban.$inferSelect & { serverIds: string[] }
@@ -63,14 +61,11 @@ const toBan = (row: BanWithServers): Ban => {
   }
 }
 
-export const listBans: Handler<{
-  querystring: typeof ListBansQuery
-  response: { 200: typeof BanPage }
-}> = async (request) => {
+export const listBans: Handler<typeof listBansSchema> = async (request) => {
   const { db } = request.server
   const query = request.query
   const filters: (SQL | undefined)[] = [
-    eq(ban.organizationId, request.organizationId!),
+    eq(ban.organizationId, request.member.organizationId),
   ]
   if (query.active !== undefined) {
     filters.push(query.active ? isNull(ban.liftedAt) : isNotNull(ban.liftedAt))
@@ -110,10 +105,7 @@ export const listBans: Handler<{
   }
 }
 
-export const getBan: Handler<{
-  params: typeof BanParams
-  response: { 200: typeof Ban }
-}> = async (request) => {
+export const getBan: Handler<typeof getBanSchema> = async (request) => {
   const { db } = request.server
   const [row] = await db
     .select()
@@ -121,7 +113,7 @@ export const getBan: Handler<{
     .where(
       and(
         eq(ban.id, request.params.banId),
-        eq(ban.organizationId, request.organizationId!)
+        eq(ban.organizationId, request.member.organizationId)
       )
     )
   if (!row) throw new BanNotFound()
@@ -129,12 +121,12 @@ export const getBan: Handler<{
   return toBan({ ...row, serverIds: serverIds.get(row.id) ?? [] })
 }
 
-export const banPlayer: Handler<{
-  body: typeof CreateBanBody
-  response: { 201: typeof Ban }
-}> = async (request, reply) => {
+export const banPlayer: Handler<typeof banPlayerSchema> = async (
+  request,
+  reply
+) => {
   const { db, rcon, log } = request.server
-  const organizationId = request.organizationId!
+  const organizationId = request.member.organizationId
   const { steamId, reason, scope } = request.body
   const serverIds = [...new Set(request.body.serverIds ?? [])]
 
@@ -161,7 +153,7 @@ export const banPlayer: Handler<{
         reason,
         scope,
         source: 'panel',
-        createdByUserId: request.user!.id,
+        createdByUserId: request.member.userId,
       })
       .returning()
     if (serverIds.length > 0) {
@@ -187,13 +179,9 @@ export const banPlayer: Handler<{
   return reply.code(201).send(toBan({ ...row, serverIds }))
 }
 
-export const liftBan: Handler<{
-  params: typeof BanParams
-  body: z.ZodOptional<z.ZodNullable<typeof LiftBanBody>>
-  response: { 200: typeof Ban }
-}> = async (request) => {
+export const liftBan: Handler<typeof liftBanSchema> = async (request) => {
   const { db, rcon, log } = request.server
-  const organizationId = request.organizationId!
+  const organizationId = request.member.organizationId
   const { banId } = request.params
 
   const [found] = await db
@@ -205,7 +193,7 @@ export const liftBan: Handler<{
     .update(ban)
     .set({
       liftedAt: new Date(),
-      liftedByUserId: request.user!.id,
+      liftedByUserId: request.member.userId,
       liftReason: request.body?.reason ?? null,
     })
     .where(and(eq(ban.id, banId), isNull(ban.liftedAt)))

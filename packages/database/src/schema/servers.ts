@@ -20,7 +20,12 @@ export const server = pgTable(
     id: text('id').primaryKey(),
     organizationId: text('organization_id')
       .notNull()
-      .references(() => organization.id, { onDelete: 'cascade' }),
+      .references(
+        () => {
+          return organization.id
+        },
+        { onDelete: 'cascade' }
+      ),
     name: text('name').notNull(),
     host: text('host').notNull(),
     port: integer('port').notNull(),
@@ -33,10 +38,14 @@ export const server = pgTable(
     createdAt: timestamp('created_at', { precision: 3 }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { precision: 3 })
       .defaultNow()
-      .$onUpdate(() => new Date())
+      .$onUpdate(() => {
+        return new Date()
+      })
       .notNull(),
   },
-  (table) => [unique().on(table.organizationId, table.host, table.port)]
+  (table) => {
+    return [unique().on(table.organizationId, table.host, table.port)]
+  }
 )
 
 export const gapCauseEnum = pgEnum('gap_cause', [
@@ -51,14 +60,21 @@ export const connectionGap = pgTable(
     id: text('id').primaryKey().$defaultFn(randomUUIDv7),
     serverId: text('server_id')
       .notNull()
-      .references(() => server.id, { onDelete: 'cascade' }),
+      .references(
+        () => {
+          return server.id
+        },
+        { onDelete: 'cascade' }
+      ),
     startedAt: timestamp('started_at', { precision: 3 }).notNull(),
     endedAt: timestamp('ended_at', { precision: 3 }),
     cause: gapCauseEnum('cause').notNull(),
   },
-  (table) => [
-    uniqueIndex('connection_gap_open_uidx')
-      .on(table.serverId)
-      .where(sql`${table.endedAt} is null`),
-  ]
+  (table) => {
+    return [
+      uniqueIndex('connection_gap_open_uidx')
+        .on(table.serverId)
+        .where(sql`${table.endedAt} is null`),
+    ]
+  }
 )

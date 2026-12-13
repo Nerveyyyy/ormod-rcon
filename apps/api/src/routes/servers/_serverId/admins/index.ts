@@ -1,8 +1,10 @@
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod'
-import { z } from 'zod'
-import { ServerParams } from '../../schemas.js'
-import { AdminBody, AdminEntryParams, AdminsResponse } from './schemas.js'
-import { getAdmins, removeAdmin, setAdmin } from './service.js'
+import {
+  listAdminsSchema,
+  removeAdminSchema,
+  setAdminSchema,
+} from './schemas.js'
+import { listAdmins, removeAdmin, setAdmin } from './service.js'
 
 const admins: FastifyPluginAsyncZod = async (fastify) => {
   fastify.get(
@@ -10,14 +12,13 @@ const admins: FastifyPluginAsyncZod = async (fastify) => {
     {
       config: { permissions: { server: ['read'] } },
       schema: {
-        operationId: 'getAdmins',
+        operationId: 'listAdmins',
         tags: ['admins'],
         summary: 'List the game admins',
-        params: ServerParams,
-        response: { 200: AdminsResponse },
+        ...listAdminsSchema,
       },
     },
-    getAdmins
+    listAdmins
   )
 
   fastify.post(
@@ -31,9 +32,7 @@ const admins: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'setAdmin',
         tags: ['admins'],
         summary: 'Give a player an admin level',
-        params: ServerParams,
-        body: AdminBody,
-        response: { 204: z.undefined() },
+        ...setAdminSchema,
       },
     },
     setAdmin
@@ -50,8 +49,7 @@ const admins: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'removeAdmin',
         tags: ['admins'],
         summary: 'Remove a player admin level',
-        params: AdminEntryParams,
-        response: { 204: z.undefined() },
+        ...removeAdminSchema,
       },
     },
     removeAdmin

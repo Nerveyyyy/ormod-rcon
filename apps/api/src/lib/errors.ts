@@ -1,5 +1,12 @@
 import createError from '@fastify/error'
+import type * as errors from './errors.js'
 
+export const NotSignedIn = createError('NOT_SIGNED_IN', 'not signed in', 401)
+export const PermissionDenied = createError(
+  'PERMISSION_DENIED',
+  'your role does not allow this',
+  403
+)
 export const PasswordChangeRequired = createError(
   'PASSWORD_CHANGE_REQUIRED',
   'change your password to continue',
@@ -58,16 +65,7 @@ export const BanAlreadyLifted = createError(
   409
 )
 
-export type ErrorCode =
-  | InstanceType<typeof PasswordChangeRequired>['code']
-  | InstanceType<typeof OriginNotAllowed>['code']
-  | InstanceType<typeof SetupRequired>['code']
-  | InstanceType<typeof SetupExpired>['code']
-  | InstanceType<typeof InvalidCursor>['code']
-  | InstanceType<typeof ServerNotFound>['code']
-  | InstanceType<typeof ServerExists>['code']
-  | InstanceType<typeof ServerOffline>['code']
-  | InstanceType<typeof PlayerNotOnline>['code']
-  | InstanceType<typeof GameCommandFailed>['code']
-  | InstanceType<typeof BanNotFound>['code']
-  | InstanceType<typeof BanAlreadyLifted>['code']
+// every error above, so the web cannot miss a message for one
+export type ErrorCode = InstanceType<
+  (typeof errors)[keyof typeof errors]
+>['code']

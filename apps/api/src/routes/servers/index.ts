@@ -1,12 +1,10 @@
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod'
-import { z } from 'zod'
 import {
-  CreateServerBody,
-  ListServersQuery,
-  Server,
-  ServerPage,
-  ServerParams,
-  UpdateServerBody,
+  createServerSchema,
+  deleteServerSchema,
+  getServerSchema,
+  listServersSchema,
+  updateServerSchema,
 } from './schemas.js'
 import {
   createServer,
@@ -16,6 +14,8 @@ import {
   updateServer,
 } from './service.js'
 
+// create and update take the RCON password and delete removes the server, so
+// they stay dashboard-only: no operationId, so no MCP tool
 const servers: FastifyPluginAsyncZod = async (fastify) => {
   fastify.get(
     '',
@@ -25,8 +25,7 @@ const servers: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'listServers',
         tags: ['servers'],
         summary: 'List servers',
-        querystring: ListServersQuery,
-        response: { 200: ServerPage },
+        ...listServersSchema,
       },
     },
     listServers
@@ -42,8 +41,7 @@ const servers: FastifyPluginAsyncZod = async (fastify) => {
       schema: {
         tags: ['servers'],
         summary: 'Add a server',
-        body: CreateServerBody,
-        response: { 201: Server },
+        ...createServerSchema,
       },
     },
     createServer
@@ -57,8 +55,7 @@ const servers: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'getServer',
         tags: ['servers'],
         summary: 'Get a server',
-        params: ServerParams,
-        response: { 200: Server },
+        ...getServerSchema,
       },
     },
     getServer
@@ -69,18 +66,12 @@ const servers: FastifyPluginAsyncZod = async (fastify) => {
     {
       config: {
         permissions: { server: ['update'] },
-        audit: {
-          action: 'server.update',
-          target: 'serverId',
-          label: 'name',
-        },
+        audit: { action: 'server.update', target: 'serverId', label: 'name' },
       },
       schema: {
         tags: ['servers'],
         summary: 'Update a server',
-        params: ServerParams,
-        body: UpdateServerBody,
-        response: { 200: Server },
+        ...updateServerSchema,
       },
     },
     updateServer
@@ -96,8 +87,7 @@ const servers: FastifyPluginAsyncZod = async (fastify) => {
       schema: {
         tags: ['servers'],
         summary: 'Delete a server',
-        params: ServerParams,
-        response: { 204: z.undefined() },
+        ...deleteServerSchema,
       },
     },
     deleteServer

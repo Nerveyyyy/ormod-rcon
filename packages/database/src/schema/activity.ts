@@ -17,7 +17,12 @@ export const chatMessage = pgTable(
     id: text('id').primaryKey().$defaultFn(randomUUIDv7),
     serverId: text('server_id')
       .notNull()
-      .references(() => server.id, { onDelete: 'cascade' }),
+      .references(
+        () => {
+          return server.id
+        },
+        { onDelete: 'cascade' }
+      ),
     occurredAt: timestamp('occurred_at', { precision: 3 }).notNull(),
     eventId: text('event_id').notNull(),
     steamId: text('steam_id').notNull(),
@@ -25,17 +30,19 @@ export const chatMessage = pgTable(
     channel: text('channel').notNull(),
     message: text('message').notNull(),
   },
-  (table) => [
-    unique().on(table.serverId, table.eventId),
-    index('chat_message_server_occurred_idx').on(
-      table.serverId,
-      table.occurredAt
-    ),
-    index('chat_message_message_trgm_idx').using(
-      'gin',
-      sql`${table.message} gin_trgm_ops`
-    ),
-  ]
+  (table) => {
+    return [
+      unique().on(table.serverId, table.eventId),
+      index('chat_message_server_occurred_idx').on(
+        table.serverId,
+        table.occurredAt
+      ),
+      index('chat_message_message_trgm_idx').using(
+        'gin',
+        sql`${table.message} gin_trgm_ops`
+      ),
+    ]
+  }
 )
 
 export const playerDeath = pgTable(
@@ -44,7 +51,12 @@ export const playerDeath = pgTable(
     id: text('id').primaryKey().$defaultFn(randomUUIDv7),
     serverId: text('server_id')
       .notNull()
-      .references(() => server.id, { onDelete: 'cascade' }),
+      .references(
+        () => {
+          return server.id
+        },
+        { onDelete: 'cascade' }
+      ),
     occurredAt: timestamp('occurred_at', { precision: 3 }).notNull(),
     eventId: text('event_id').notNull(),
     steamId: text('steam_id').notNull(),
@@ -59,14 +71,16 @@ export const playerDeath = pgTable(
     y: real('y').notNull(),
     z: real('z').notNull(),
   },
-  (table) => [
-    unique().on(table.serverId, table.eventId),
-    index('player_death_server_occurred_idx').on(
-      table.serverId,
-      table.occurredAt
-    ),
-    index('player_death_distance_idx').on(table.distance),
-  ]
+  (table) => {
+    return [
+      unique().on(table.serverId, table.eventId),
+      index('player_death_server_occurred_idx').on(
+        table.serverId,
+        table.occurredAt
+      ),
+      index('player_death_distance_idx').on(table.distance),
+    ]
+  }
 )
 
 export const anticheatAlert = pgTable(
@@ -75,7 +89,12 @@ export const anticheatAlert = pgTable(
     id: text('id').primaryKey().$defaultFn(randomUUIDv7),
     serverId: text('server_id')
       .notNull()
-      .references(() => server.id, { onDelete: 'cascade' }),
+      .references(
+        () => {
+          return server.id
+        },
+        { onDelete: 'cascade' }
+      ),
     occurredAt: timestamp('occurred_at', { precision: 3 }).notNull(),
     eventId: text('event_id').notNull(),
     steamId: text('steam_id').notNull(),
@@ -84,11 +103,13 @@ export const anticheatAlert = pgTable(
     y: real('y').notNull(),
     z: real('z').notNull(),
   },
-  (table) => [
-    unique().on(table.serverId, table.eventId),
-    index('anticheat_alert_server_occurred_idx').on(
-      table.serverId,
-      table.occurredAt
-    ),
-  ]
+  (table) => {
+    return [
+      unique().on(table.serverId, table.eventId),
+      index('anticheat_alert_server_occurred_idx').on(
+        table.serverId,
+        table.occurredAt
+      ),
+    ]
+  }
 )

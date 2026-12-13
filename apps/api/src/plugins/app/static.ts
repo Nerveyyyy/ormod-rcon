@@ -55,5 +55,5 @@ export default fp(
       })
     })
   },
-  { name: 'static' }
+  { name: 'static', dependencies: ['@fastify/env'] }
 )

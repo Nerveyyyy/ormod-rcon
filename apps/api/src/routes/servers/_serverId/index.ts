@@ -1,26 +1,24 @@
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod'
-import { z } from 'zod'
-import { ServerParams } from '../schemas.js'
 import {
-  AnnounceBody,
-  ServerSettingsBody,
-  ServerSettingsResponse,
-  TimeBody,
-  WeatherBody,
+  getServerSettingsSchema,
+  respawnLootSchema,
+  sendAnnouncementSchema,
+  setServerTimeSchema,
+  setServerWeatherSchema,
+  shutdownServerSchema,
+  updateServerSettingsSchema,
 } from './schemas.js'
 import {
-  announce,
   getServerSettings,
   respawnLoot,
+  sendAnnouncement,
   setServerTime,
   setServerWeather,
   shutdownServer,
   updateServerSettings,
 } from './service.js'
 
-const NoContent = { 204: z.undefined() }
-
-const serverActions: FastifyPluginAsyncZod = async (fastify) => {
+const server: FastifyPluginAsyncZod = async (fastify) => {
   fastify.post(
     '/announcements',
     {
@@ -29,15 +27,13 @@ const serverActions: FastifyPluginAsyncZod = async (fastify) => {
         audit: { action: 'server.announce' },
       },
       schema: {
-        operationId: 'announce',
+        operationId: 'sendAnnouncement',
         tags: ['servers'],
         summary: 'Announce a message to every player',
-        params: ServerParams,
-        body: AnnounceBody,
-        response: NoContent,
+        ...sendAnnouncementSchema,
       },
     },
-    announce
+    sendAnnouncement
   )
 
   fastify.get(
@@ -48,8 +44,7 @@ const serverActions: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'getServerSettings',
         tags: ['servers'],
         summary: 'Get the game server settings',
-        params: ServerParams,
-        response: { 200: ServerSettingsResponse },
+        ...getServerSettingsSchema,
       },
     },
     getServerSettings
@@ -60,15 +55,13 @@ const serverActions: FastifyPluginAsyncZod = async (fastify) => {
     {
       config: {
         permissions: { server: ['manage'] },
-        audit: { action: 'server.settings.update' },
+        audit: { action: 'server.update_settings' },
       },
       schema: {
         operationId: 'updateServerSettings',
         tags: ['servers'],
         summary: 'Change game server settings',
-        params: ServerParams,
-        body: ServerSettingsBody,
-        response: NoContent,
+        ...updateServerSettingsSchema,
       },
     },
     updateServerSettings
@@ -79,15 +72,13 @@ const serverActions: FastifyPluginAsyncZod = async (fastify) => {
     {
       config: {
         permissions: { server: ['manage'] },
-        audit: { action: 'server.time' },
+        audit: { action: 'server.set_time' },
       },
       schema: {
         operationId: 'setServerTime',
         tags: ['servers'],
         summary: 'Set the in-game time',
-        params: ServerParams,
-        body: TimeBody,
-        response: NoContent,
+        ...setServerTimeSchema,
       },
     },
     setServerTime
@@ -98,15 +89,13 @@ const serverActions: FastifyPluginAsyncZod = async (fastify) => {
     {
       config: {
         permissions: { server: ['manage'] },
-        audit: { action: 'server.weather' },
+        audit: { action: 'server.set_weather' },
       },
       schema: {
         operationId: 'setServerWeather',
         tags: ['servers'],
         summary: 'Set the weather',
-        params: ServerParams,
-        body: WeatherBody,
-        response: NoContent,
+        ...setServerWeatherSchema,
       },
     },
     setServerWeather
@@ -117,14 +106,13 @@ const serverActions: FastifyPluginAsyncZod = async (fastify) => {
     {
       config: {
         permissions: { server: ['manage'] },
-        audit: { action: 'server.loot_respawn' },
+        audit: { action: 'server.respawn_loot' },
       },
       schema: {
         operationId: 'respawnLoot',
         tags: ['servers'],
         summary: 'Respawn all loot',
-        params: ServerParams,
-        response: NoContent,
+        ...respawnLootSchema,
       },
     },
     respawnLoot
@@ -141,12 +129,11 @@ const serverActions: FastifyPluginAsyncZod = async (fastify) => {
         operationId: 'shutdownServer',
         tags: ['servers'],
         summary: 'Shut the game server down',
-        params: ServerParams,
-        response: NoContent,
+        ...shutdownServerSchema,
       },
     },
     shutdownServer
   )
 }
 
-export default serverActions
+export default server

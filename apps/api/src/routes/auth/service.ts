@@ -1,7 +1,7 @@
 import { posix } from 'node:path'
 import { fromNodeHeaders } from '@ormod/auth'
-import type { FastifyReply, FastifyRequest } from 'fastify'
 import { PasswordChangeRequired } from '../../lib/errors.js'
+import type { Handler } from '../../lib/server.js'
 import { toWebRequest } from '../../lib/web-request.js'
 
 const PASSWORD_CHANGE_EXEMPT = new Set([
@@ -29,10 +29,7 @@ const isPasswordChangeExempt = (pathname: string): boolean => {
   )
 }
 
-export const proxyAuth = async (
-  request: FastifyRequest,
-  reply: FastifyReply
-): Promise<FastifyReply> => {
+export const proxyAuth: Handler = async (request, reply) => {
   const { auth } = request.server
   const publicUrl = request.server.config.PUBLIC_URL
   // check the normalised path better-auth will route on, not the raw url

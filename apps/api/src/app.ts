@@ -1,21 +1,11 @@
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import autoload from '@fastify/autoload'
-import type { ZodTypeProvider } from '@fastify/type-provider-zod'
 import {
   serializerCompiler,
   validatorCompiler,
 } from '@fastify/type-provider-zod'
-import type {
-  ContextConfigDefault,
-  FastifyPluginAsync,
-  FastifySchema,
-  RawReplyDefaultExpression,
-  RawRequestDefaultExpression,
-  RawServerDefault,
-  RouteGenericInterface,
-  RouteHandlerMethod,
-} from 'fastify'
+import type { FastifyPluginAsync } from 'fastify'
 import { loggerOptions, RequestLogController } from './lib/logger.js'
 import {
   clientIpHook,
@@ -24,7 +14,6 @@ import {
   requestIdGenerator,
 } from './lib/server.js'
 import type { RconPluginOptions } from './plugins/app/rcon.js'
-import env, { autoConfig as envConfig } from './plugins/env.js'
 
 const rootDir = dirname(fileURLToPath(import.meta.url))
 
@@ -55,14 +44,18 @@ const serviceApp: FastifyPluginAsync<ServiceAppOptions> = async (
   fastify,
   opts
 ) => {
-  await fastify.register(env, envConfig())
-
   fastify.setValidatorCompiler(validatorCompiler)
   fastify.setSerializerCompiler(serializerCompiler)
   // routes copy the error handler when they register, so set it first
   fastify.setErrorHandler(errorHandler)
 
-  // before the plugins, so the rate limiter already sees the client ip
+  // core holds env, so it loads before anything reads fastify.config
+  await fastify.register(autoload, {
+    dir: join(rootDir, 'plugins/core'),
+    options: {},
+  })
+
+  // before the external plugins, so the rate limiter sees the client ip
   fastify.addHook(
     'onRequest',
     clientIpHook(
@@ -111,13 +104,3 @@ const serviceApp: FastifyPluginAsync<ServiceAppOptions> = async (
 }
 
 export default serviceApp
-
-export type Handler<Schema extends FastifySchema> = RouteHandlerMethod<
-  RawServerDefault,
-  RawRequestDefaultExpression,
-  RawReplyDefaultExpression,
-  RouteGenericInterface,
-  ContextConfigDefault,
-  Schema,
-  ZodTypeProvider
->

@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify'
+import type { FastifyRequest } from 'fastify'
 import fp from 'fastify-plugin'
 import type { RconOptions } from 'ormod-rcon'
 import { Rcon } from 'ormod-rcon'
@@ -24,7 +24,7 @@ declare module 'fastify' {
 }
 
 export default fp<RconPluginOptions>(
-  async (fastify: FastifyInstance, opts) => {
+  async (fastify, opts) => {
     const live = createLive()
     const manager = new RconManager({
       db: fastify.db,
@@ -52,8 +52,9 @@ export default fp<RconPluginOptions>(
     fastify.decorate('live', live)
     fastify.decorateRequest('rcon', {
       getter(this: FastifyRequest): Rcon {
+        // fastify types a getter's this with default generics, so no Params
         const { serverId } = this.params as { serverId: string }
-        return this.server.rcon.client(serverId, this.organizationId!)
+        return this.server.rcon.client(serverId, this.member.organizationId)
       },
     })
     fastify.addHook('onReady', async () => {
@@ -63,5 +64,14 @@ export default fp<RconPluginOptions>(
       manager.close()
     })
   },
-  { name: 'rcon', dependencies: ['database', 'crypto', 'redis'] }
+  {
+    name: 'rcon',
+    dependencies: [
+      '@fastify/env',
+      'database',
+      'encrypter',
+      'redis',
+      'request-pipeline',
+    ],
+  }
 )

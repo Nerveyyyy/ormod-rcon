@@ -16,7 +16,12 @@ export const webhookRule = pgTable('webhook_rule', {
   id: text('id').primaryKey().$defaultFn(randomUUIDv7),
   organizationId: text('organization_id')
     .notNull()
-    .references(() => organization.id, { onDelete: 'cascade' }),
+    .references(
+      () => {
+        return organization.id
+      },
+      { onDelete: 'cascade' }
+    ),
   name: text('name').notNull(),
   enabled: boolean('enabled').default(true).notNull(),
   url: text('url').notNull(),
@@ -29,6 +34,8 @@ export const webhookRule = pgTable('webhook_rule', {
   createdAt: timestamp('created_at', { precision: 3 }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { precision: 3 })
     .defaultNow()
-    .$onUpdate(() => new Date())
+    .$onUpdate(() => {
+      return new Date()
+    })
     .notNull(),
 })

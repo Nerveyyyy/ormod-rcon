@@ -5,13 +5,12 @@ import {
   McpServer,
 } from '@modelcontextprotocol/server'
 import { MCP_SCOPE, requireMcpAuth } from '@ormod/auth'
-import type { FastifyInstance, FastifyPluginAsync, HTTPMethods } from 'fastify'
+import type { FastifyInstance, HTTPMethods } from 'fastify'
 import fp from 'fastify-plugin'
 import type { McpCaller } from '../../lib/mcp-caller.js'
-import { mcpCaller } from '../../lib/mcp-caller.js'
+import { mcpCaller, mcpResource } from '../../lib/mcp-caller.js'
 import { version } from '../../lib/version.js'
 import { toWebRequest } from '../../lib/web-request.js'
-import { mcpResource } from './auth.js'
 
 interface Operation {
   operationId?: string
@@ -97,109 +96,115 @@ const toolsFrom = (fastify: FastifyInstance): Tool[] => {
   return tools
 }
 
-const mcpPlugin: FastifyPluginAsync = async (fastify) => {
-  const { MCP_ENABLED, PUBLIC_URL } = fastify.config
-  if (!MCP_ENABLED) return
-  const { auth } = fastify
-  const resource = mcpResource(PUBLIC_URL)
-  const metadataUrl = new URL(
-    '/.well-known/oauth-protected-resource/mcp',
-    PUBLIC_URL
-  ).href
+export default fp(
+  async (fastify) => {
+    const { MCP_ENABLED, PUBLIC_URL } = fastify.config
+    if (!MCP_ENABLED) return
+    const { auth } = fastify
+    const resource = mcpResource(PUBLIC_URL)
+    const metadataUrl = new URL(
+      '/.well-known/oauth-protected-resource/mcp',
+      PUBLIC_URL
+    ).href
 
-  // the OAuth discovery documents, which the auth plugins answer
-  fastify.get(
-    '/.well-known/*',
-    { config: { public: true }, schema: { hide: true } },
-    async (request, reply) => {
-      return reply.send(await auth.handler(toWebRequest(request, PUBLIC_URL)))
-    }
-  )
+    // the OAuth discovery documents, which the auth plugins answer
+    fastify.get(
+      '/.well-known/*',
+      { config: { public: true }, schema: { hide: true } },
+      async (request, reply) => {
+        return reply.send(await auth.handler(toWebRequest(request, PUBLIC_URL)))
+      }
+    )
 
-  let tools: Tool[] = []
-  fastify.addHook('onReady', async () => {
-    tools = toolsFrom(fastify)
-  })
-
-  const handler = createMcpHandler(() => {
-    const server = new McpServer({ name: 'ormod-rcon', version })
-    for (const tool of tools) {
-      server.registerTool(
-        tool.name,
-        {
-          description: tool.description,
-          inputSchema: fromJsonSchema<ToolInput>(tool.inputSchema),
-        },
-        async ({ params = {}, query, body }) => {
-          const url = tool.path.replace(/\{(\w+)\}/g, (_, name: string) => {
-            return encodeURIComponent(String(params[name]))
-          })
-          // the real route runs, so the gate checks the user's own role
-          const res = await fastify.inject({
-            method: tool.method,
-            url,
-            query,
-            payload: body as object | undefined,
-          })
-          return {
-            content: [{ type: 'text', text: res.body }],
-            isError: res.statusCode >= 400,
-          }
-        }
-      )
-    }
-    return server
-  })
-
-  // the token stays valid only while the dashboard session that consented to
-  // it does, so signing out or changing the password cuts the client off
-  const callerFor = async (claims: Claims): Promise<McpCaller | null> => {
-    if (typeof claims.sid !== 'string' || typeof claims.sub !== 'string') {
-      return null
-    }
-    const ctx = await auth.$context
-    const session = await ctx.adapter.findOne<McpCaller['session']>({
-      model: 'session',
-      where: [
-        { field: 'id', value: claims.sid },
-        { field: 'userId', value: claims.sub },
-      ],
+    let tools: Tool[] = []
+    fastify.addHook('onReady', async () => {
+      tools = toolsFrom(fastify)
     })
-    if (!session || session.expiresAt <= new Date()) return null
-    const user = await ctx.internalAdapter.findUserById(claims.sub)
-    return user ? { user: user as McpCaller['user'], session } : null
-  }
 
-  fastify.route({
-    method: ['GET', 'POST', 'DELETE'],
-    url: '/mcp',
-    config: { public: true },
-    schema: { hide: true },
-    handler: async (request, reply) => {
-      const serve = requireMcpAuth(
-        auth,
-        async (webRequest, claims) => {
-          const caller = await callerFor(claims)
-          if (!caller) {
-            return new Response(null, {
-              status: 401,
-              headers: {
-                'www-authenticate': `Bearer error="invalid_token", resource_metadata="${metadataUrl}"`,
-              },
+    const handler = createMcpHandler(() => {
+      const server = new McpServer({ name: 'ormod-rcon', version })
+      for (const tool of tools) {
+        server.registerTool(
+          tool.name,
+          {
+            description: tool.description,
+            inputSchema: fromJsonSchema<ToolInput>(tool.inputSchema),
+          },
+          async ({ params = {}, query, body }) => {
+            const url = tool.path.replace(/\{(\w+)\}/g, (_, name: string) => {
+              return encodeURIComponent(String(params[name]))
             })
+            // the real route runs, so the gate checks the user's own role
+            const res = await fastify.inject({
+              method: tool.method,
+              url,
+              query,
+              payload: body as object | undefined,
+            })
+            return {
+              content: [{ type: 'text', text: res.body }],
+              isError: res.statusCode >= 400,
+            }
           }
-          return mcpCaller.run(caller, () => {
-            return handler.fetch(webRequest, { parsedBody: request.body })
-          })
-        },
-        { resource, requiredScopes: [MCP_SCOPE] }
-      )
-      return reply.send(await serve(toWebRequest(request, PUBLIC_URL)))
-    },
-  })
-}
+        )
+      }
+      return server
+    })
 
-export default fp(mcpPlugin, {
-  name: 'mcp',
-  dependencies: ['auth', 'request-pipeline'],
-})
+    // the token stays valid only while the dashboard session that consented to
+    // it does, so signing out or changing the password cuts the client off
+    const callerFor = async (claims: Claims): Promise<McpCaller | null> => {
+      if (typeof claims.sid !== 'string' || typeof claims.sub !== 'string') {
+        return null
+      }
+      const ctx = await auth.$context
+      const session = await ctx.adapter.findOne<McpCaller['session']>({
+        model: 'session',
+        where: [
+          { field: 'id', value: claims.sid },
+          { field: 'userId', value: claims.sub },
+        ],
+      })
+      if (!session || session.expiresAt <= new Date()) return null
+      const user = await ctx.internalAdapter.findUserById(claims.sub)
+      return user ? { user: user as McpCaller['user'], session } : null
+    }
+
+    fastify.route({
+      method: ['GET', 'POST', 'DELETE'],
+      url: '/mcp',
+      config: { public: true },
+      schema: { hide: true },
+      handler: async (request, reply) => {
+        const serve = requireMcpAuth(
+          auth,
+          async (webRequest, claims) => {
+            const caller = await callerFor(claims)
+            if (!caller) {
+              return new Response(null, {
+                status: 401,
+                headers: {
+                  'www-authenticate': `Bearer error="invalid_token", resource_metadata="${metadataUrl}"`,
+                },
+              })
+            }
+            return mcpCaller.run(caller, () => {
+              return handler.fetch(webRequest, { parsedBody: request.body })
+            })
+          },
+          { resource, requiredScopes: [MCP_SCOPE] }
+        )
+        return reply.send(await serve(toWebRequest(request, PUBLIC_URL)))
+      },
+    })
+  },
+  {
+    name: 'mcp',
+    dependencies: [
+      '@fastify/env',
+      '@fastify/swagger',
+      'auth',
+      'request-pipeline',
+    ],
+  }
+)
