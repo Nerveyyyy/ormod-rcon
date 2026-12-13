@@ -1,5 +1,8 @@
 import type { Invitation } from '@ormod/api/schemas/invitations'
-import type { ServerRole } from '@ormod/api/schemas/servers'
+import type {
+  ServerRoleGrant,
+  ServerRoleList,
+} from '@ormod/api/schemas/members/_memberId/server-roles'
 import {
   queryOptions,
   useMutation,
@@ -23,6 +26,108 @@ export const pendingInvitationsQueryOptions = queryOptions({
     })
   },
 })
+
+const listMembers = async (offset: number) => {
+  const page = unwrap(
+    await authClient.organization.listMembers({
+      query: { limit: 100, offset },
+    })
+  )
+  return page ?? { members: [], total: 0 }
+}
+
+type Member = Awaited<ReturnType<typeof listMembers>>['members'][number]
+
+// better-auth pages by offset; a community fits in a few pages
+export const membersQueryOptions = queryOptions({
+  queryKey: [...MEMBERS_KEY, 'list'],
+  queryFn: async () => {
+    const members: Member[] = []
+    let total = 0
+    do {
+      const page = await listMembers(members.length)
+      total = page.total
+      if (page.members.length === 0) break
+      members.push(...page.members)
+    } while (members.length < total)
+    return members
+  },
+})
+
+const serverRolesPath = (memberId: string): string => {
+  return `/api/members/${encodeURIComponent(memberId)}/server-roles`
+}
+
+export const serverRolesQueryOptions = (memberId: string) => {
+  return queryOptions({
+    queryKey: [...MEMBERS_KEY, 'server-roles', memberId],
+    queryFn: async () => {
+      const { items } = await api<ServerRoleList>(serverRolesPath(memberId))
+      return items
+    },
+  })
+}
+
+export const useSetServerRoles = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      memberId,
+      items,
+    }: {
+      memberId: string
+      items: ServerRoleGrant[]
+    }) => {
+      return api<ServerRoleList>(serverRolesPath(memberId), {
+        method: 'PUT',
+        body: { items },
+      })
+    },
+    onSuccess: (): Promise<void> => {
+      return queryClient.invalidateQueries({ queryKey: MEMBERS_KEY })
+    },
+  })
+}
+
+export const useUpdateMemberRole = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      memberId,
+      role,
+    }: {
+      memberId: string
+      role: 'admin' | 'member'
+    }) => {
+      return unwrap(
+        await authClient.organization.updateMemberRole({ memberId, role })
+      )
+    },
+    onSuccess: (): Promise<void> => {
+      return queryClient.invalidateQueries({ queryKey: MEMBERS_KEY })
+    },
+  })
+}
+
+export const useRemoveMember = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (memberId: string) => {
+      return unwrap(
+        await authClient.organization.removeMember({
+          memberIdOrEmail: memberId,
+        })
+      )
+    },
+    onSuccess: (_data, memberId): Promise<void> => {
+      // the member is gone, so its grants would refetch into a 404
+      queryClient.removeQueries({
+        queryKey: [...MEMBERS_KEY, 'server-roles', memberId],
+      })
+      return queryClient.invalidateQueries({ queryKey: MEMBERS_KEY })
+    },
+  })
+}
 
 export const invitationQueryOptions = (invitationId: string) => {
   return queryOptions({
@@ -48,7 +153,7 @@ export const useInviteMember = () => {
     }: {
       email: string
       role: 'admin' | 'member'
-      serverRoles: { serverId: string | null; role: ServerRole }[]
+      serverRoles: ServerRoleGrant[]
     }) => {
       return unwrap(
         await authClient.organization.inviteMember({

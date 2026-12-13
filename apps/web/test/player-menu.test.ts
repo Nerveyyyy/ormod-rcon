@@ -9,55 +9,55 @@ const labels = (options: Parameters<typeof playerMenuItems>[0]): string[] => {
   })
 }
 
+const none = {
+  online: false,
+  watched: false,
+  canOperate: false,
+  canWatch: false,
+  canBan: false,
+}
+
 describe('playerMenuItems', () => {
   it('gives a member nothing to do on a profile', () => {
-    expect(
-      labels({ online: true, watched: false, canOperate: false, canBan: false })
-    ).toEqual([])
+    expect(labels({ ...none, online: true })).toEqual([])
   })
 
   it('offers game commands only while the player is online', () => {
-    const offline = labels({
-      online: false,
-      watched: false,
-      canOperate: true,
-      canBan: false,
-    })
+    const offline = labels({ ...none, canOperate: true, canWatch: true })
     expect(offline).toEqual(['Watch'])
     const online = labels({
+      ...none,
       online: true,
-      watched: false,
       canOperate: true,
-      canBan: false,
+      canWatch: true,
     })
     expect(online).toEqual(['Message', 'Kick', 'Teleport to player', 'Watch'])
   })
 
+  it('keeps watching apart from the game commands', () => {
+    expect(labels({ ...none, online: true, canWatch: true })).toEqual(['Watch'])
+    expect(labels({ ...none, online: true, canOperate: true })).toEqual([
+      'Message',
+      'Kick',
+      'Teleport to player',
+    ])
+  })
+
   it('swaps watch for edit and unwatch on a watched player', () => {
-    expect(
-      labels({ online: false, watched: true, canOperate: true, canBan: false })
-    ).toEqual(['Edit watch', 'Unwatch'])
+    expect(labels({ ...none, watched: true, canWatch: true })).toEqual([
+      'Edit watch',
+      'Unwatch',
+    ])
   })
 
   it('puts ban last, as a danger item, for a role that may ban', () => {
-    const items = playerMenuItems(
-      { online: false, watched: false, canOperate: false, canBan: true },
-      () => {
-        // not selected here
-      }
-    )
+    const items = playerMenuItems({ ...none, canBan: true }, () => {
+      // not selected here
+    })
     expect(items.at(-1)).toMatchObject({ label: 'Ban', danger: true })
   })
 
   it('links a list row to the profile first', () => {
-    expect(
-      labels({
-        online: false,
-        watched: false,
-        canOperate: false,
-        canBan: false,
-        withProfile: true,
-      })
-    ).toEqual(['View profile'])
+    expect(labels({ ...none, withProfile: true })).toEqual(['View profile'])
   })
 })

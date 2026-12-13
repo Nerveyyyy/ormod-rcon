@@ -19,7 +19,7 @@ import type { ComponentType, JSX } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import type { Tone } from '@/components/ui/state-dot'
 import { StateDot } from '@/components/ui/state-dot'
-import { useCan } from '@/features/auth/permissions'
+import { useAccess, useCan } from '@/features/auth/permissions'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
 
@@ -157,26 +157,36 @@ const ServerPages = ({
           {server.name}
         </span>
       </p>
-      <ul aria-labelledby={id} className="space-y-px px-3">
+      <ul
+        aria-labelledby={id}
+        className={cn(
+          'space-y-px px-3',
+          compact && 'short:flex short:space-y-0 short:gap-px'
+        )}
+      >
         {SERVER_NAV.map((item) => {
           const Icon = item.icon
           return (
-            <li key={item.to}>
+            <li key={item.to} className={cn(compact && 'short:flex-1')}>
               <Link
                 to={item.to}
                 params={{ serverId: server.id }}
+                title={compact ? item.label() : undefined}
                 activeOptions={{ exact: item.to === '/servers/$serverId' }}
                 className={cn(
                   ITEM,
                   ITEM_ACTIVE,
-                  compact && 'h-[30px] text-[14px]'
+                  compact &&
+                    'h-[30px] text-[14px] short:justify-center short:px-0'
                 )}
               >
                 <Icon
                   size={compact ? 17 : 18}
                   className={cn(ICON, 'group-[.active]:text-accent')}
                 />
-                {item.label()}
+                <span className={cn(compact && 'short:sr-only')}>
+                  {item.label()}
+                </span>
               </Link>
             </li>
           )
@@ -227,6 +237,8 @@ export const Sidebar = ({
   }, 0)
   const inCommunity = currentServerId === undefined
   const canInvite = useCan({ invitation: ['create'] })
+  const canSchedule = useCan({ schedule: ['read'] })
+  const canReadServers = useAccess().canAny({ server: ['read'] })
 
   // a long list keeps the open server in view, scrolling only itself
   useEffect(() => {
@@ -267,7 +279,12 @@ export const Sidebar = ({
       >
         <ul className="shrink-0 space-y-px px-3">
           {NAV.filter((item) => {
-            return item.to !== '/members' || canInvite
+            if (item.to === '/members') return canInvite
+            if (item.to === '/automation') return canSchedule
+            if (['/players', '/bans', '/audit'].includes(item.to)) {
+              return canReadServers
+            }
+            return true
           }).map((item) => {
             const Icon = item.icon
             return (
@@ -275,7 +292,11 @@ export const Sidebar = ({
                 <Link
                   to={item.to}
                   activeOptions={{ exact: item.to === '/' }}
-                  className={cn(ITEM, inCommunity && ITEM_ACTIVE)}
+                  className={cn(
+                    ITEM,
+                    inCommunity && ITEM_ACTIVE,
+                    dense && 'short:h-8'
+                  )}
                 >
                   <Icon
                     size={18}

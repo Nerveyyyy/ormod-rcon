@@ -14,7 +14,7 @@ import type { MenuItem } from '@/components/ui/menu'
 import { Menu } from '@/components/ui/menu'
 import { SteamId } from '@/components/ui/steam-id'
 import { DROP, KEBAB, NUM, TABLE, TD, TH, TR } from '@/components/ui/table'
-import { useCan } from '@/features/auth/permissions'
+import { useServerCan } from '@/features/auth/permissions'
 import { duration } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
@@ -44,7 +44,8 @@ export const OnlineList = ({ serverId, connected, q }: Props): JSX.Element => {
   const { data: players = [], isPending } = useQuery(
     onlinePlayersQueryOptions(serverId)
   )
-  const canOperate = useCan({ server: ['operate'] }) && connected
+  const canOperate =
+    useServerCan(serverId, { server: ['operate'] }) && connected
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [target, setTarget] = useState<PlayerAction | null>(null)
   const now = Date.now()

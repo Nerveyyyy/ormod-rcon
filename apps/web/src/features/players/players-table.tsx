@@ -1,5 +1,5 @@
 import type { Server } from '@ormod/api/schemas/servers'
-import { useInfiniteQuery, useQueries } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
 import { createColumnHelper } from '@tanstack/react-table'
@@ -11,11 +11,11 @@ import { Menu } from '@/components/ui/menu'
 import { StateDot } from '@/components/ui/state-dot'
 import { DROP, KEBAB } from '@/components/ui/table'
 import { When } from '@/components/ui/when'
-import { useCan } from '@/features/auth/permissions'
-import { onlinePlayersQueryOptions } from '@/features/servers/queries'
+import { useAccess } from '@/features/auth/permissions'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
 import { FlagChips } from './flags'
+import { onlineServersLabel } from './online-servers'
 import type { ProfileAction } from './player-actions'
 import { PlayerDialogs, playerMenuItems } from './player-actions'
 import type { Player } from './queries'
@@ -25,27 +25,6 @@ import type { PlayersSearch } from './search'
 type Row = Player & { id: string }
 
 const columnHelper = createColumnHelper<typeof listFeatures, Row>()
-
-// which server each online player is on, from the open sessions per server
-const useOnlineServers = (servers: Server[]): Map<string, string> => {
-  const online = servers.filter((server) => {
-    return server.status.state === 'online'
-  })
-  return useQueries({
-    queries: online.map((server) => {
-      return onlinePlayersQueryOptions(server.id)
-    }),
-    combine: (results) => {
-      const where = new Map<string, string>()
-      results.forEach((result, index) => {
-        for (const player of result.data ?? []) {
-          where.set(player.steamId, online[index]?.name ?? '')
-        }
-      })
-      return where
-    },
-  })
-}
 
 interface Props {
   search: PlayersSearch
@@ -62,9 +41,7 @@ export const PlayersTable = ({
 }: Props): JSX.Element => {
   const navigate = useNavigate()
   const query = useInfiniteQuery(playersQueryOptions(search))
-  const where = useOnlineServers(servers)
-  const canOperate = useCan({ server: ['operate'] })
-  const canBan = useCan({ ban: ['create'] })
+  const access = useAccess()
   const [target, setTarget] = useState<{
     action: ProfileAction
     player: Row
@@ -122,13 +99,19 @@ export const PlayersTable = ({
           if (!row.original.online) {
             return <span className="text-dim">{m.players_offline()}</span>
           }
-          const server = where.get(row.original.steamId)
+          const where = onlineServersLabel(
+            row.original.onlineServerIds,
+            servers
+          )
           return (
             <span className="flex min-w-0 items-baseline gap-2">
               <StateDot tone="ok" label={m.players_online()} />
-              {server && servers.length > 1 && (
-                <span className="min-w-0 truncate text-[13.5px] text-dim">
-                  {server}
+              {where && servers.length > 1 && (
+                <span
+                  title={where.title}
+                  className="min-w-0 truncate text-[13.5px] text-dim"
+                >
+                  {where.text}
                 </span>
               )}
             </span>
@@ -172,8 +155,11 @@ export const PlayersTable = ({
                 {
                   online: false,
                   watched: player.flags.includes('watched'),
-                  canOperate,
-                  canBan,
+                  canOperate: false,
+                  canWatch: player.flags.includes('watched')
+                    ? access.canAll({ server: ['operate'] })
+                    : access.canAny({ server: ['operate'] }),
+                  canBan: access.canAny({ ban: ['create'] }),
                   withProfile: true,
                 },
                 (action) => {
@@ -190,7 +176,7 @@ export const PlayersTable = ({
         },
       }),
     ]) as ColumnDef<typeof listFeatures, Row>[]
-  }, [where, servers.length, canOperate, canBan, navigate])
+  }, [servers, access, navigate])
 
   const filtered =
     search.q !== '' ||

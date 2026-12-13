@@ -1,121 +1,170 @@
-import { IconMail } from '@tabler/icons-react'
+import type { ServerRoleGrant } from '@ormod/api/schemas/members/_memberId/server-roles'
+import { IconCopy, IconX } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { FormError } from '@/components/ui/form-error'
+import { ConfirmDialog } from '@/components/ui/dialog'
+import { Menu } from '@/components/ui/menu'
+import { SectionHeading } from '@/components/ui/section-heading'
+import { DROP, KEBAB, TABLE, TD, TH, TR } from '@/components/ui/table'
+import { allServersQueryOptions } from '@/features/servers/queries'
 import { errorMessage } from '@/lib/errors'
+import { dateTime } from '@/lib/time'
+import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
 import { copyInviteUrl } from './invite-link'
 import { pendingInvitationsQueryOptions, useCancelInvitation } from './queries'
+import { accessSummary, COMMUNITY_ROLE_LABELS } from './server-access'
 
-const ROLE_LABELS: Record<string, () => string> = {
-  owner: m.members_role_owner,
-  admin: m.members_role_admin,
-  member: m.members_role_member,
+interface Revoking {
+  id: string
+  email: string
 }
 
 export const PendingInvitations = (): JSX.Element => {
   const invitations = useQuery(pendingInvitationsQueryOptions)
+  const { data: servers = [] } = useQuery(allServersQueryOptions)
   const cancel = useCancelInvitation()
-  const [confirmingId, setConfirmingId] = useState<string>()
+  const [revoking, setRevoking] = useState<Revoking | null>(null)
+  const rows = invitations.data ?? []
 
-  const error = cancel.error ?? invitations.error
-
-  return (
-    <section className="max-w-xl space-y-4 rounded-md border border-line bg-side p-5">
-      <header className="space-y-1">
-        <h2 className="text-base font-semibold text-fg">
-          {m.members_pending_title()}
-        </h2>
-      </header>
-
-      {error && <FormError>{errorMessage(error)}</FormError>}
-
-      {invitations.data?.length === 0 && (
-        <p className="text-sm text-muted">{m.members_pending_empty()}</p>
-      )}
-
-      {invitations.data && invitations.data.length > 0 && (
-        <ul className="divide-y divide-line border-y border-line">
-          {invitations.data.map((invitation) => {
+  let body: JSX.Element
+  if (invitations.isPending) {
+    body = <p className="py-3 text-sm text-muted">{m.common_loading()}</p>
+  } else if (invitations.isError) {
+    body = (
+      <div className="flex items-center gap-3 py-3 text-sm text-muted">
+        <span role="alert">{errorMessage(invitations.error)}</span>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            void invitations.refetch()
+          }}
+        >
+          {m.common_retry()}
+        </Button>
+      </div>
+    )
+  } else if (rows.length === 0) {
+    body = (
+      <p className="py-3 text-sm text-muted">{m.members_pending_empty()}</p>
+    )
+  } else {
+    body = (
+      <table
+        aria-label={m.members_pending_title()}
+        className={cn(TABLE, 'table-fixed')}
+      >
+        <thead>
+          <tr>
+            <th scope="col" className={cn(TH, 'w-[52%] max-nav:w-auto')}>
+              {m.common_email()}
+            </th>
+            <th scope="col" className={cn(TH, 'w-[13%] max-nav:w-[92px]')}>
+              {m.members_column_role()}
+            </th>
+            <th scope="col" className={cn(TH, DROP)}>
+              {m.members_column_access()}
+            </th>
+            <th scope="col" className={cn(TH, DROP, 'w-[11%]')}>
+              {m.members_column_expires()}
+            </th>
+            <th scope="col" className={cn(TH, KEBAB)}>
+              <span className="sr-only">{m.ui_actions()}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((invitation) => {
+            const grants = (invitation.serverRoles ?? []) as ServerRoleGrant[]
+            const summary = accessSummary(invitation.role, grants, servers)
             return (
-              <li key={invitation.id} className="flex items-center gap-3 py-2">
-                <IconMail size={16} className="text-muted" />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm text-fg">
-                    {invitation.email}
-                  </div>
-                  <div className="text-xs text-muted">
-                    {(ROLE_LABELS[invitation.role] ?? m.members_role_member)()}
-                    {' · '}
-                    {m.members_pending_expires({
-                      date: new Date(invitation.expiresAt).toLocaleDateString(),
-                    })}
-                  </div>
-                </div>
-                <Button
-                  variant="plain"
-                  size="sm"
-                  onClick={() => {
-                    void copyInviteUrl(invitation.id)
-                  }}
-                >
-                  {m.members_copy()}
-                </Button>
-                {confirmingId === invitation.id ? (
-                  <div className="flex gap-1">
-                    <Button
-                      variant="subtle"
-                      size="sm"
-                      autoFocus
-                      disabled={cancel.isPending}
-                      onClick={() => {
-                        cancel.mutate(
-                          { invitationId: invitation.id },
-                          {
-                            onSuccess: () => {
-                              toast.success(m.members_cancelled())
-                            },
-                            onSettled: () => {
-                              setConfirmingId(undefined)
-                            },
-                          }
-                        )
-                      }}
-                    >
-                      {m.members_cancel_confirm()}
-                    </Button>
-                    <Button
-                      variant="plain"
-                      size="sm"
-                      disabled={cancel.isPending}
-                      onClick={() => {
-                        setConfirmingId(undefined)
-                      }}
-                    >
-                      {m.members_cancel_keep()}
-                    </Button>
-                  </div>
-                ) : (
-                  <Button
-                    variant="plain"
-                    size="sm"
-                    disabled={cancel.isPending}
-                    onClick={() => {
-                      cancel.reset()
-                      setConfirmingId(invitation.id)
-                    }}
-                  >
-                    {m.members_cancel()}
-                  </Button>
-                )}
-              </li>
+              <tr key={invitation.id} className={TR}>
+                <td className={TD}>
+                  <span title={invitation.email}>{invitation.email}</span>
+                </td>
+                <td className={cn(TD, 'text-muted')}>
+                  {(
+                    COMMUNITY_ROLE_LABELS[invitation.role] ??
+                    m.members_role_member
+                  )()}
+                </td>
+                <td className={cn(TD, DROP, 'text-muted')}>
+                  <span title={summary.title}>{summary.text}</span>
+                </td>
+                <td className={cn(TD, DROP, 'text-muted')}>
+                  {dateTime(new Date(invitation.expiresAt).toISOString())}
+                </td>
+                <td className={cn(TD, KEBAB)}>
+                  <Menu
+                    label={m.members_row_actions({ name: invitation.email })}
+                    title={invitation.email}
+                    items={[
+                      {
+                        label: m.members_copy(),
+                        icon: IconCopy,
+                        onSelect: () => {
+                          void copyInviteUrl(invitation.id)
+                        },
+                      },
+                      {
+                        label: m.members_revoke(),
+                        icon: IconX,
+                        danger: true,
+                        onSelect: () => {
+                          cancel.reset()
+                          setRevoking({
+                            id: invitation.id,
+                            email: invitation.email,
+                          })
+                        },
+                      },
+                    ]}
+                  />
+                </td>
+              </tr>
             )
           })}
-        </ul>
-      )}
+        </tbody>
+      </table>
+    )
+  }
+
+  return (
+    <section aria-labelledby="members-pending" className="space-y-1">
+      <SectionHeading
+        id="members-pending"
+        title={m.members_pending_title()}
+        count={rows.length > 0 ? rows.length : undefined}
+      />
+      {body}
+      <ConfirmDialog
+        open={revoking !== null}
+        onClose={() => {
+          setRevoking(null)
+        }}
+        title={m.members_revoke_title({ email: revoking?.email ?? '' })}
+        description={m.members_revoke_description()}
+        confirmLabel={m.members_revoke()}
+        pending={cancel.isPending}
+        error={cancel.error}
+        danger
+        onConfirm={() => {
+          if (!revoking) return
+          cancel.mutate(
+            { invitationId: revoking.id },
+            {
+              onSuccess: () => {
+                toast.success(m.members_revoked())
+                setRevoking(null)
+              },
+            }
+          )
+        }}
+      />
     </section>
   )
 }

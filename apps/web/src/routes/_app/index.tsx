@@ -3,8 +3,10 @@ import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import type { JSX } from 'react'
 import { DENSE_FROM } from '@/components/layout/sidebar'
+import { EmptyState } from '@/components/ui/empty-state'
 import { StateDot } from '@/components/ui/state-dot'
 import { MetaItem, TitleStrip } from '@/components/ui/title-strip'
+import { useAccess } from '@/features/auth/permissions'
 import { communityQueryOptions } from '@/features/community/queries'
 import { NewestPlayers } from '@/features/home/newest-players'
 import { OnlineNow } from '@/features/home/online-now'
@@ -83,6 +85,8 @@ const HomePage = (): JSX.Element => {
   const online = playersOnline(rows)
   const single = rows.length === 1 ? rows[0] : undefined
   const dense = rows.length >= DENSE_FROM
+  // a member with no server role would only get 403s from the sections
+  const seesServers = useAccess().canAny({ server: ['read'] })
 
   return (
     <>
@@ -110,18 +114,24 @@ const HomePage = (): JSX.Element => {
           )
         }
       />
-      <div className="grid gap-x-12 gap-y-10 px-5 pt-6 pb-12 nav:px-10 xl:grid-cols-[minmax(0,1fr)_minmax(340px,420px)]">
-        {/* many servers take the wide column, a few sit beside the players */}
-        <div className="min-w-0 space-y-10">
-          {dense ? <ServerList rows={rows} dense /> : <OnlineNow />}
-          <NewestPlayers />
+      {seesServers ? (
+        <div className="grid gap-x-12 gap-y-10 px-5 pt-6 pb-12 nav:px-10 xl:grid-cols-[minmax(0,1fr)_minmax(340px,420px)]">
+          {/* many servers take the wide column, a few sit beside the players */}
+          <div className="min-w-0 space-y-10">
+            {dense ? <ServerList rows={rows} dense /> : <OnlineNow />}
+            <NewestPlayers />
+          </div>
+          <div className="min-w-0 space-y-10">
+            {dense && <OnlineNow />}
+            {!single && !dense && <ServerList rows={rows} />}
+            <RecentBans />
+          </div>
         </div>
-        <div className="min-w-0 space-y-10">
-          {dense && <OnlineNow />}
-          {!single && !dense && <ServerList rows={rows} />}
-          <RecentBans />
-        </div>
-      </div>
+      ) : (
+        <EmptyState className="px-5 pt-6 nav:px-10">
+          {m.home_no_access()}
+        </EmptyState>
+      )}
     </>
   )
 }

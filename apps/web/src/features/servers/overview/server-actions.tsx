@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog, Dialog } from '@/components/ui/dialog'
 import type { MenuItem } from '@/components/ui/menu'
 import { Menu } from '@/components/ui/menu'
-import { useCan } from '@/features/auth/permissions'
+import { useServerCan } from '@/features/auth/permissions'
 import { m } from '@/paraglide/messages.js'
 import type { Weather } from '../queries'
 import { useRespawnLoot, useShutdown } from '../queries'
@@ -32,9 +32,9 @@ export const ServerActions = ({
   weather,
 }: Props): JSX.Element | null => {
   const [open, setOpen] = useState<Open>(null)
-  const canOperate = useCan({ server: ['operate'] })
-  const canManage = useCan({ server: ['manage'] })
-  const canShutdown = useCan({ server: ['shutdown'] })
+  const canOperate = useServerCan(serverId, { server: ['operate'] })
+  const canManage = useServerCan(serverId, { server: ['manage'] })
+  const canShutdown = useServerCan(serverId, { server: ['shutdown'] })
   const loot = useRespawnLoot(serverId)
   const shutdown = useShutdown(serverId)
 

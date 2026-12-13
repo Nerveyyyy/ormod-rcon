@@ -12,7 +12,7 @@ import type { MenuItem } from '@/components/ui/menu'
 import { Menu } from '@/components/ui/menu'
 import { SectionHeading } from '@/components/ui/section-heading'
 import { When } from '@/components/ui/when'
-import { useCan } from '@/features/auth/permissions'
+import { useAccess, useCan } from '@/features/auth/permissions'
 import { sessionQueryOptions } from '@/features/auth/queries'
 import { requiredText } from '@/features/servers/overview/dialog-body'
 import { errorMessage } from '@/lib/errors'
@@ -103,7 +103,7 @@ interface Props {
 export const Notes = ({ steamId }: Props): JSX.Element => {
   const { data: notes = [], isPending } = useQuery(notesQueryOptions(steamId))
   const { data: session } = useQuery(sessionQueryOptions)
-  const canWrite = useCan({ player: ['note'] })
+  const canWrite = useAccess().canAny({ player: ['note'] })
   const canModerate = useCan({ player: ['moderate'] })
   const add = useAddNote(steamId)
   const edit = useEditNote(steamId)

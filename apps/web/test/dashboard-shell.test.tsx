@@ -26,6 +26,13 @@ vi.mock('@/features/auth/permissions', () => {
     useCan: (): boolean => {
       return canInvite.value
     },
+    useAccess: (): { canAny: () => boolean } => {
+      return {
+        canAny: () => {
+          return true
+        },
+      }
+    },
     canInRoute: vi.fn(),
   }
 })

@@ -9,7 +9,11 @@ export const Route = createFileRoute('/_app/servers/$serverId')({
         serverQueryOptions(params.serverId)
       )
     } catch (error) {
-      if (error instanceof ApiError && error.statusCode === 404) {
+      // a member without a role on the server gets 403 for it
+      if (
+        error instanceof ApiError &&
+        (error.statusCode === 404 || error.statusCode === 403)
+      ) {
         throw notFound()
       }
       throw error

@@ -18,6 +18,19 @@ vi.mock('@/lib/auth-client', async () => {
   return mockAuthClient({ getSession, signOut: vi.fn() })
 })
 
+vi.mock('@/features/auth/permissions', async (importOriginal) => {
+  return {
+    ...(await importOriginal<typeof import('@/features/auth/permissions')>()),
+    useAccess: (): { canAny: () => boolean } => {
+      return {
+        canAny: () => {
+          return true
+        },
+      }
+    },
+  }
+})
+
 vi.mock('@/features/servers/use-server-stream', () => {
   return { useServerStatuses: vi.fn() }
 })

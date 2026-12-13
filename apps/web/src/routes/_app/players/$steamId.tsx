@@ -1,11 +1,16 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
-import { createFileRoute, Link, notFound } from '@tanstack/react-router'
+import {
+  createFileRoute,
+  Link,
+  notFound,
+  redirect,
+} from '@tanstack/react-router'
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { Chip } from '@/components/ui/chip'
 import { StateDot } from '@/components/ui/state-dot'
 import { TitleStrip } from '@/components/ui/title-strip'
-import { useCan } from '@/features/auth/permissions'
+import { canAnyInRoute, useAccess } from '@/features/auth/permissions'
 import type { ProfileAction } from '@/features/players/player-actions'
 import { ActiveBans } from '@/features/players/profile/active-bans'
 import { Activity } from '@/features/players/profile/activity'
@@ -33,10 +38,13 @@ const PlayerPage = (): JSX.Element => {
     ...watchQueryOptions(steamId),
     enabled: watched,
   })
-  const canOperate = useCan({ server: ['operate'] })
+  const access = useAccess()
   const [action, setAction] = useState<ProfileAction | null>(null)
   const session = profile.sessions.find((item) => {
     return item.leftAt === null
+  })
+  const commandServerId = profile.onlineServerIds.find((id) => {
+    return access.can(id, { server: ['operate'] })
   })
 
   return (
@@ -67,7 +75,8 @@ const PlayerPage = (): JSX.Element => {
         actions={
           <ProfileActions
             profile={profile}
-            serverId={session?.serverId}
+            serverId={commandServerId}
+            watch={watch ?? undefined}
             action={action}
             onAction={setAction}
           />
@@ -87,7 +96,7 @@ const PlayerPage = (): JSX.Element => {
             <WatchInfo
               watch={watch}
               onEdit={
-                canOperate
+                access.canEvery(watch.serverIds, { server: ['operate'] })
                   ? () => {
                       setAction('watch')
                     }
@@ -107,6 +116,11 @@ const PlayerPage = (): JSX.Element => {
 }
 
 export const Route = createFileRoute('/_app/players/$steamId')({
+  beforeLoad: async ({ context }) => {
+    if (!(await canAnyInRoute(context.queryClient, { player: ['read'] }))) {
+      throw redirect({ to: '/' })
+    }
+  },
   loader: async ({ context, params }) => {
     try {
       const profile = await context.queryClient.ensureQueryData(

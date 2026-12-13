@@ -7,7 +7,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { SectionHeading } from '@/components/ui/section-heading'
 import { StateDot } from '@/components/ui/state-dot'
 import { When } from '@/components/ui/when'
-import { useCan } from '@/features/auth/permissions'
+import { useAccess } from '@/features/auth/permissions'
 import { LiftBanDialog } from '@/features/bans/ban-dialog'
 import { allServersQueryOptions } from '@/features/servers/queries'
 import { m } from '@/paraglide/messages.js'
@@ -19,7 +19,7 @@ interface Props {
 
 export const ActiveBans = ({ profile }: Props): JSX.Element => {
   const { data: servers = [] } = useQuery(allServersQueryOptions)
-  const canLift = useCan({ ban: ['lift'] })
+  const access = useAccess()
   const [lifting, setLifting] = useState<string | null>(null)
   const serverName = (id: string): string => {
     return (
@@ -45,24 +45,32 @@ export const ActiveBans = ({ profile }: Props): JSX.Element => {
       ) : (
         <ul className="mt-1 divide-y divide-line border-y border-line">
           {profile.bans.map((ban) => {
+            const activeIds = ban.servers
+              .filter((server) => {
+                return server.status === 'active'
+              })
+              .map((server) => {
+                return server.serverId
+              })
             return (
               <li key={ban.id} className="space-y-2 py-3">
                 <div className="flex items-start justify-between gap-3">
                   <p className="min-w-0 text-[14.5px] font-medium break-words text-fg">
                     {ban.reason}
                   </p>
-                  {canLift && (
-                    <Button
-                      variant="plain"
-                      size="sm"
-                      className="-mt-1.5 -mr-3 shrink-0"
-                      onClick={() => {
-                        setLifting(ban.id)
-                      }}
-                    >
-                      {m.bans_lift_submit()}
-                    </Button>
-                  )}
+                  {activeIds.length > 0 &&
+                    access.canEvery(activeIds, { ban: ['lift'] }) && (
+                      <Button
+                        variant="plain"
+                        size="sm"
+                        className="-mt-1.5 -mr-3 shrink-0"
+                        onClick={() => {
+                          setLifting(ban.id)
+                        }}
+                      >
+                        {m.bans_lift_submit()}
+                      </Button>
+                    )}
                 </div>
                 <p className="text-[13.5px] text-muted">
                   <When iso={ban.createdAt} />

@@ -1,10 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
+import {
+  createFileRoute,
+  redirect,
+  stripSearchParams,
+} from '@tanstack/react-router'
 import type { JSX } from 'react'
 import { z } from 'zod'
 import { Tabs } from '@/components/ui/tabs'
 import { TitleStrip } from '@/components/ui/title-strip'
-import { useCan } from '@/features/auth/permissions'
+import { canInRoute, useCan } from '@/features/auth/permissions'
 import { activeRoleQueryOptions } from '@/features/auth/queries'
 import { SchedulesTab } from '@/features/automation/schedules-tab'
 import { WebhooksTab } from '@/features/automation/webhooks-tab'
@@ -62,6 +66,11 @@ export const Route = createFileRoute('/_app/automation')({
       .catch('webhooks'),
   }),
   search: { middlewares: [stripSearchParams({ tab: 'webhooks' })] },
+  beforeLoad: async ({ context }) => {
+    if (!(await canInRoute(context.queryClient, { schedule: ['read'] }))) {
+      throw redirect({ to: '/' })
+    }
+  },
   component: Page,
   head: () => {
     return { meta: [{ title: pageTitle(m.nav_automation()) }] }

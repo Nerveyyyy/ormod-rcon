@@ -11,7 +11,7 @@ import type { MenuItem } from '@/components/ui/menu'
 import { Menu } from '@/components/ui/menu'
 import { SectionHeading } from '@/components/ui/section-heading'
 import { KEBAB, TABLE, TD, TH, TR } from '@/components/ui/table'
-import { useCan } from '@/features/auth/permissions'
+import { useIsOwner, useServerCan } from '@/features/auth/permissions'
 import { isSteamId } from '@/lib/steam-id'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
@@ -41,6 +41,7 @@ interface FormProps {
 
 const AdminForm = ({ serverId, admin, onClose }: FormProps): JSX.Element => {
   const setAdmin = useSetAdmin(serverId)
+  const isOwner = useIsOwner()
   const form = useAppForm({
     defaultValues: {
       steamId: admin?.steamId ?? '',
@@ -104,7 +105,9 @@ const AdminForm = ({ serverId, admin, onClose }: FormProps): JSX.Element => {
                   label={m.team_field_permission()}
                   className="bg-ground"
                   autoFocus={Boolean(admin)}
-                  options={PERMISSIONS.map((permission) => {
+                  options={PERMISSIONS.filter((permission) => {
+                    return permission !== 'server' || isOwner
+                  }).map((permission) => {
                     return {
                       value: permission,
                       label: PERMISSION_LABEL[permission](),
@@ -130,7 +133,8 @@ export const AdminsSection = ({ serverId, connected }: Props): JSX.Element => {
     adminsQueryOptions(serverId, connected)
   )
   const { data: names } = useQuery(playerNamesQueryOptions(serverId))
-  const canManage = useCan({ server: ['manage'] })
+  const canManage = useServerCan(serverId, { server: ['permissions'] })
+  const isOwner = useIsOwner()
   const remove = useRemoveAdmin(serverId)
   const [dialog, setDialog] = useState<
     { kind: 'add' } | { kind: 'edit' | 'remove'; admin: Admin } | null
@@ -195,10 +199,12 @@ export const AdminsSection = ({ serverId, connected }: Props): JSX.Element => {
                   <td className={TD}>{PERMISSION_LABEL[admin.permission]()}</td>
                   {canManage && (
                     <td className={cn(TD, KEBAB)}>
-                      <Menu
-                        label={m.team_row_actions({ name: admin.steamId })}
-                        items={items(admin)}
-                      />
+                      {(admin.permission !== 'server' || isOwner) && (
+                        <Menu
+                          label={m.team_row_actions({ name: admin.steamId })}
+                          items={items(admin)}
+                        />
+                      )}
                     </td>
                   )}
                 </tr>

@@ -1,5 +1,5 @@
 import type { Server } from '@ormod/api/schemas/servers'
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
 import { createColumnHelper } from '@tanstack/react-table'
@@ -12,8 +12,7 @@ import { Menu } from '@/components/ui/menu'
 import { SteamId } from '@/components/ui/steam-id'
 import { DROP, KEBAB } from '@/components/ui/table'
 import { When } from '@/components/ui/when'
-import { useCan } from '@/features/auth/permissions'
-import { playerQueryOptions } from '@/features/players/queries'
+import { useAccess } from '@/features/auth/permissions'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
 import { BanDetailsDialog } from './ban-details-dialog'
@@ -30,18 +29,8 @@ const isActive = (ban: Ban): boolean => {
   return ban.liftedAt === null
 }
 
-// the name only shows when the panel already loaded this player, a lookup per
-// row would cost a request each
-const usePlayerName = (steamId: string | null): string | undefined => {
-  const { data } = useQuery({
-    ...playerQueryOptions(steamId ?? ''),
-    enabled: false,
-  })
-  return data?.name
-}
-
 const BanPlayer = ({ ban }: { ban: Ban }): JSX.Element => {
-  const name = usePlayerName(ban.steamId)
+  const name = ban.name
   return (
     <span className="flex min-w-0 flex-col leading-tight">
       {ban.steamId && name ? (
@@ -77,11 +66,9 @@ export const BansTable = ({
 }: Props): JSX.Element => {
   const navigate = useNavigate()
   const query = useInfiniteQuery(bansQueryOptions(search))
-  const canLift = useCan({ ban: ['lift'] })
+  const access = useAccess()
   const [details, setDetails] = useState<Ban | null>(null)
   const [lifting, setLifting] = useState<Ban | null>(null)
-  const detailsName = usePlayerName(details?.steamId ?? null)
-  const liftingName = usePlayerName(lifting?.steamId ?? null)
   const several = servers.length > 1
 
   const serverName = useMemo(() => {
@@ -230,7 +217,14 @@ export const BansTable = ({
               },
             })
           }
-          if (canLift && isActive(ban)) {
+          const activeIds = ban.servers
+            .filter((entry) => {
+              return entry.status === 'active'
+            })
+            .map((entry) => {
+              return entry.serverId
+            })
+          if (isActive(ban) && access.canEvery(activeIds, { ban: ['lift'] })) {
             items.push({
               label: m.bans_lift_submit(),
               onSelect: () => {
@@ -247,7 +241,7 @@ export const BansTable = ({
         },
       }),
     ]) as ColumnDef<typeof listFeatures, Ban>[]
-  }, [several, serverName, canLift, navigate])
+  }, [several, serverName, access, navigate])
 
   const filtered =
     search.q !== '' ||
@@ -270,7 +264,7 @@ export const BansTable = ({
       />
       <BanDetailsDialog
         ban={details}
-        name={detailsName ?? details?.steamId ?? ''}
+        name={details?.name ?? details?.steamId ?? ''}
         servers={servers}
         onClose={() => {
           setDetails(null)
@@ -278,7 +272,7 @@ export const BansTable = ({
       />
       <LiftBanDialog
         banId={lifting?.id ?? null}
-        name={liftingName ?? lifting?.steamId ?? ''}
+        name={lifting?.name ?? lifting?.steamId ?? ''}
         onClose={() => {
           setLifting(null)
         }}

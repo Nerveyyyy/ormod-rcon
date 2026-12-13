@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import type { JSX } from 'react'
 import { useCallback } from 'react'
 import { z } from 'zod'
@@ -8,6 +8,7 @@ import { AuditTable } from '@/features/audit/audit-table'
 import { AuditFiltersBar } from '@/features/audit/filters'
 import type { AuditFilters } from '@/features/audit/queries'
 import { auditQueryOptions } from '@/features/audit/queries'
+import { canAnyInRoute } from '@/features/auth/permissions'
 import { CommunityCrumb } from '@/features/servers/crumbs'
 import { allServersQueryOptions } from '@/features/servers/queries'
 import { pageTitle } from '@/lib/page-title'
@@ -56,6 +57,11 @@ const Page = (): JSX.Element => {
 }
 
 export const Route = createFileRoute('/_app/audit')({
+  beforeLoad: async ({ context }) => {
+    if (!(await canAnyInRoute(context.queryClient, { server: ['read'] }))) {
+      throw redirect({ to: '/' })
+    }
+  },
   validateSearch: z.object({
     serverId: z.string().optional().catch(undefined),
     actorId: z.string().optional().catch(undefined),

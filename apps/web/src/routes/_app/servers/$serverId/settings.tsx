@@ -17,7 +17,7 @@ import { Menu } from '@/components/ui/menu'
 import { SaveBar } from '@/components/ui/save-bar'
 import { Tabs, tabId } from '@/components/ui/tabs'
 import { TitleStrip } from '@/components/ui/title-strip'
-import { useCan } from '@/features/auth/permissions'
+import { useCan, useServerCan } from '@/features/auth/permissions'
 import { serverCrumbs } from '@/features/servers/crumbs'
 import {
   serverQueryOptions,
@@ -56,7 +56,7 @@ const ServerSettingsPage = (): JSX.Element => {
   const remove = useDeleteServer(serverId)
   const canUpdate = useCan({ server: ['update'] })
   const canDelete = useCan({ server: ['delete'] })
-  const canManage = useCan({ server: ['manage'] })
+  const canManage = useServerCan(serverId, { server: ['manage'] })
   const [deleting, setDeleting] = useState(false)
   const [query, setQuery] = useState('')
   const [draft, setDraft] = useState<Draft>({})

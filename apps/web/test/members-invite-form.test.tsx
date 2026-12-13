@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { inviteMember, getActiveMemberRole } = vi.hoisted(() => {
   return { inviteMember: vi.fn(), getActiveMemberRole: vi.fn() }
@@ -23,30 +24,76 @@ vi.mock('sonner', () => {
   return { toast: { success: vi.fn(), error: vi.fn() } }
 })
 
-import { InviteForm } from '@/features/members/invite-form'
-import { wrap } from './helpers/wrap'
+import { InviteDialog } from '@/features/members/invite-form'
+import { allServersQueryOptions } from '@/features/servers/queries'
 
-describe('InviteForm', () => {
+beforeAll(() => {
+  // jsdom has no modal dialogs
+  HTMLDialogElement.prototype.showModal = function showModal(): void {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function close(): void {
+    this.open = false
+  }
+})
+
+const SERVERS = [
+  { id: 's1', name: 'Alpha', role: 'manager' },
+  { id: 's2', name: 'Bravo', role: 'manager' },
+]
+
+const renderDialog = (servers = SERVERS): void => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  })
+  client.setQueryData(allServersQueryOptions.queryKey, servers as never)
+  render(
+    <QueryClientProvider client={client}>
+      <InviteDialog open onClose={vi.fn()} />
+    </QueryClientProvider>
+  )
+}
+
+const submit = (): void => {
+  fireEvent.change(screen.getByLabelText('Email'), {
+    target: { value: 'new@b.co' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: /create invite link/i }))
+}
+
+const invited = (body: Record<string, unknown>): Promise<void> => {
+  return waitFor(() => {
+    expect(inviteMember).toHaveBeenCalledWith({ email: 'new@b.co', ...body })
+  })
+}
+
+describe('InviteDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     getActiveMemberRole.mockResolvedValue({
       data: { role: 'owner' },
       error: null,
     })
+    inviteMember.mockResolvedValue({
+      data: {
+        id: 'inv1',
+        email: 'new@b.co',
+        expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+      },
+      error: null,
+    })
   })
 
-  const roleOptions = (): string[] => {
-    const select = screen.getByLabelText('Role') as HTMLSelectElement
-    return Array.from(select.options).map((option) => {
-      return option.value
-    })
-  }
-
   it('offers the admin role to an owner', async () => {
-    render(wrap(<InviteForm />))
-    await waitFor(() => {
-      expect(roleOptions()).toEqual(['member', 'admin'])
-    })
+    renderDialog()
+    const select = (await screen.findByLabelText(
+      'Community role'
+    )) as HTMLSelectElement
+    expect(
+      Array.from(select.options).map((option) => {
+        return option.value
+      })
+    ).toEqual(['member', 'admin'])
   })
 
   it('does not offer the admin role to an admin', async () => {
@@ -54,81 +101,68 @@ describe('InviteForm', () => {
       data: { role: 'admin' },
       error: null,
     })
-    render(wrap(<InviteForm />))
+    renderDialog()
     await waitFor(() => {
       expect(getActiveMemberRole).toHaveBeenCalled()
     })
     await sleep(50)
-    expect(roleOptions()).toEqual(['member'])
+    expect(screen.queryByLabelText('Community role')).toBeNull()
   })
 
-  it('invites with the email and role and shows the link', async () => {
-    inviteMember.mockResolvedValue({ data: { id: 'inv1' }, error: null })
-    render(wrap(<InviteForm />))
-    await waitFor(() => {
-      expect(roleOptions()).toContain('admin')
-    })
-
-    fireEvent.change(screen.getByLabelText('Email'), {
-      target: { value: 'new@b.co' },
-    })
-    fireEvent.change(screen.getByLabelText('Role'), {
+  it('invites an admin with no server roles and shows the link', async () => {
+    renderDialog()
+    fireEvent.change(await screen.findByLabelText('Community role'), {
       target: { value: 'admin' },
     })
-    fireEvent.click(screen.getByRole('button', { name: /create invite link/i }))
-
-    await waitFor(() => {
-      expect(inviteMember).toHaveBeenCalledWith({
-        email: 'new@b.co',
-        role: 'admin',
-        serverRoles: [],
-      })
-    })
+    submit()
+    await invited({ role: 'admin', serverRoles: [] })
     expect(
       await screen.findByText(`${window.location.origin}/invite/inv1`)
     ).toBeTruthy()
-    expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('')
   })
 
-  it('defaults the role to member', async () => {
-    inviteMember.mockResolvedValue({ data: { id: 'inv1' }, error: null })
-    render(wrap(<InviteForm />))
-
-    fireEvent.change(screen.getByLabelText('Email'), {
-      target: { value: 'new@b.co' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: /create invite link/i }))
-
-    await waitFor(() => {
-      expect(inviteMember).toHaveBeenCalledWith({
-        email: 'new@b.co',
-        role: 'member',
-        serverRoles: [],
-      })
-    })
+  it('defaults to a member with no servers', async () => {
+    renderDialog()
+    submit()
+    await invited({ role: 'member', serverRoles: [] })
   })
 
   it('sends one grant for every server', async () => {
-    inviteMember.mockResolvedValue({ data: { id: 'inv1' }, error: null })
-    render(wrap(<InviteForm />))
-
-    fireEvent.change(screen.getByLabelText('Email'), {
-      target: { value: 'new@b.co' },
-    })
-    fireEvent.change(screen.getByLabelText('Server access'), {
-      target: { value: 'all' },
-    })
-    fireEvent.change(screen.getByLabelText('Role on all servers'), {
+    renderDialog()
+    fireEvent.click(screen.getByRole('radio', { name: /every server/i }))
+    fireEvent.change(screen.getByLabelText('Every server'), {
       target: { value: 'moderator' },
     })
-    fireEvent.click(screen.getByRole('button', { name: /create invite link/i }))
+    submit()
+    await invited({
+      role: 'member',
+      serverRoles: [{ serverId: null, role: 'moderator' }],
+    })
+  })
 
-    await waitFor(() => {
-      expect(inviteMember).toHaveBeenCalledWith({
-        email: 'new@b.co',
-        role: 'member',
-        serverRoles: [{ serverId: null, role: 'moderator' }],
-      })
+  it('sends a role per chosen server', async () => {
+    renderDialog()
+    fireEvent.click(screen.getByRole('radio', { name: /chosen servers/i }))
+    fireEvent.change(screen.getByLabelText('Role on Bravo'), {
+      target: { value: 'viewer' },
+    })
+    submit()
+    await invited({
+      role: 'member',
+      serverRoles: [{ serverId: 's2', role: 'viewer' }],
+    })
+  })
+
+  it('asks only for the role on a single server', async () => {
+    renderDialog([{ id: 's1', name: 'Alpha', role: 'manager' }])
+    expect(screen.queryByRole('radio')).toBeNull()
+    fireEvent.change(screen.getByLabelText('Role on Alpha'), {
+      target: { value: 'moderator' },
+    })
+    submit()
+    await invited({
+      role: 'member',
+      serverRoles: [{ serverId: 's1', role: 'moderator' }],
     })
   })
 })

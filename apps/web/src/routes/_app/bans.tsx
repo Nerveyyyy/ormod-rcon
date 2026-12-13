@@ -1,10 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
+import {
+  createFileRoute,
+  redirect,
+  stripSearchParams,
+} from '@tanstack/react-router'
 import type { JSX } from 'react'
 import { useCallback, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { TitleStrip } from '@/components/ui/title-strip'
-import { useCan } from '@/features/auth/permissions'
+import { canAnyInRoute, useAccess } from '@/features/auth/permissions'
 import { BanFilters } from '@/features/bans/ban-filters'
 import { BanPlayerDialog } from '@/features/bans/ban-player-dialog'
 import { BansTable } from '@/features/bans/bans-table'
@@ -19,7 +23,7 @@ const BansPage = (): JSX.Element => {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const { data: servers = [] } = useQuery(allServersQueryOptions)
-  const canBan = useCan({ ban: ['create'] })
+  const canBan = useAccess().canAny({ ban: ['create'] })
   const [banning, setBanning] = useState(false)
   const onChange = useCallback(
     (patch: Partial<BansSearch>) => {
@@ -72,6 +76,11 @@ const BansPage = (): JSX.Element => {
 }
 
 export const Route = createFileRoute('/_app/bans')({
+  beforeLoad: async ({ context }) => {
+    if (!(await canAnyInRoute(context.queryClient, { ban: ['read'] }))) {
+      throw redirect({ to: '/' })
+    }
+  },
   validateSearch: bansSearch,
   search: { middlewares: [stripSearchParams(bansSearchDefaults)] },
   component: BansPage,

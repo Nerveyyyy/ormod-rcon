@@ -9,7 +9,7 @@ import { Menu } from '@/components/ui/menu'
 import { SectionHeading } from '@/components/ui/section-heading'
 import { SteamId } from '@/components/ui/steam-id'
 import { DROP, KEBAB, NUM, TABLE, TD, TH, TR } from '@/components/ui/table'
-import { useCan } from '@/features/auth/permissions'
+import { useServerCan } from '@/features/auth/permissions'
 import { duration } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
@@ -28,8 +28,8 @@ export const OnlinePlayers = ({ serverId, connected }: Props): JSX.Element => {
   const { data: players = [], isPending } = useQuery(
     onlinePlayersQueryOptions(serverId)
   )
-  const canOperate = useCan({ server: ['operate'] })
-  const canBan = useCan({ ban: ['create'] })
+  const canOperate = useServerCan(serverId, { server: ['operate'] })
+  const canBan = useServerCan(serverId, { ban: ['create'] })
   const [target, setTarget] = useState<PlayerAction | null>(null)
   const now = Date.now()
   const close = (): void => {

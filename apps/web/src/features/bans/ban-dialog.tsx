@@ -3,6 +3,7 @@ import type { JSX } from 'react'
 import { toast } from 'sonner'
 import { useAppForm } from '@/components/form/use-app-form'
 import { Dialog } from '@/components/ui/dialog'
+import { useAccess } from '@/features/auth/permissions'
 import {
   DialogBody,
   requiredText,
@@ -24,11 +25,19 @@ interface FormProps {
 const BanForm = ({ player, onClose }: FormProps): JSX.Element => {
   const { data: servers = [] } = useQuery(allServersQueryOptions)
   const ban = useBanPlayer()
+  const access = useAccess()
+  const permission = { ban: ['create'] } as const
+  const all = access.canAll(permission)
+  const choices = all ? servers : access.serversWhere(permission)
   const form = useAppForm({
     defaultValues: {
       reason: '',
-      scope: 'all' as 'all' | 'servers',
-      serverIds: [] as string[],
+      scope: (all ? 'all' : 'servers') as 'all' | 'servers',
+      serverIds: all
+        ? ([] as string[])
+        : choices.map((server) => {
+            return server.id
+          }),
     },
     onSubmit: ({ value }): void => {
       ban.mutate(
@@ -91,23 +100,28 @@ const BanForm = ({ player, onClose }: FormProps): JSX.Element => {
               )
             }}
           </form.AppField>
-          {servers.length > 1 && (
+          {choices.length > 1 && (
             <>
-              <form.AppField name="scope">
-                {(field) => {
-                  return (
-                    <field.SelectField
-                      id="ban-scope"
-                      label={m.bans_field_scope()}
-                      className="bg-ground"
-                      options={[
-                        { value: 'all', label: m.scope_all_servers() },
-                        { value: 'servers', label: m.scope_chosen_servers() },
-                      ]}
-                    />
-                  )
-                }}
-              </form.AppField>
+              {all && (
+                <form.AppField name="scope">
+                  {(field) => {
+                    return (
+                      <field.SelectField
+                        id="ban-scope"
+                        label={m.bans_field_scope()}
+                        className="bg-ground"
+                        options={[
+                          { value: 'all', label: m.scope_all_servers() },
+                          {
+                            value: 'servers',
+                            label: m.scope_chosen_servers(),
+                          },
+                        ]}
+                      />
+                    )
+                  }}
+                </form.AppField>
+              )}
               <form.Subscribe
                 selector={(state) => {
                   return state.values.scope
@@ -130,7 +144,7 @@ const BanForm = ({ player, onClose }: FormProps): JSX.Element => {
                           return (
                             <field.CheckboxGroupField
                               label={m.scope_servers()}
-                              options={servers.map((server) => {
+                              options={choices.map((server) => {
                                 return { value: server.id, label: server.name }
                               })}
                             />

@@ -1,8 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
-import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
+import {
+  createFileRoute,
+  redirect,
+  stripSearchParams,
+} from '@tanstack/react-router'
 import type { JSX } from 'react'
 import { useCallback } from 'react'
 import { TitleStrip } from '@/components/ui/title-strip'
+import { canAnyInRoute } from '@/features/auth/permissions'
 import { PlayerFilters } from '@/features/players/player-filters'
 import { PlayersTable } from '@/features/players/players-table'
 import type { PlayersSearch } from '@/features/players/search'
@@ -49,6 +54,11 @@ const PlayersPage = (): JSX.Element => {
 }
 
 export const Route = createFileRoute('/_app/players/')({
+  beforeLoad: async ({ context }) => {
+    if (!(await canAnyInRoute(context.queryClient, { player: ['read'] }))) {
+      throw redirect({ to: '/' })
+    }
+  },
   validateSearch: playersSearch,
   search: { middlewares: [stripSearchParams(playersSearchDefaults)] },
   component: PlayersPage,

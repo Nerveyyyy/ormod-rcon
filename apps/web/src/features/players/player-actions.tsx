@@ -15,6 +15,7 @@ import { useAppForm } from '@/components/form/use-app-form'
 import { ConfirmDialog, Dialog } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import type { MenuItem } from '@/components/ui/menu'
+import { useAccess } from '@/features/auth/permissions'
 import { BanDialog } from '@/features/bans/ban-dialog'
 import {
   DialogBody,
@@ -42,14 +43,23 @@ interface MenuOptions {
   // on a server right now, so the game commands apply
   online: boolean
   watched: boolean
+  // message, kick and teleport
   canOperate: boolean
+  canWatch: boolean
   canBan: boolean
   // a list row links to the profile from its menu
   withProfile?: boolean
 }
 
 export const playerMenuItems = (
-  { online, watched, canOperate, canBan, withProfile = false }: MenuOptions,
+  {
+    online,
+    watched,
+    canOperate,
+    canWatch,
+    canBan,
+    withProfile = false,
+  }: MenuOptions,
   onSelect: (action: ProfileAction) => void
 ): MenuItem[] => {
   const item = (
@@ -78,7 +88,7 @@ export const playerMenuItems = (
       item('teleport', m.players_action_teleport(), IconArrowsExchange)
     )
   }
-  if (canOperate) {
+  if (canWatch) {
     if (watched) {
       items.push(
         item('watch', m.players_action_edit_watch(), IconPencil),
@@ -104,11 +114,26 @@ interface WatchFormProps {
 const WatchForm = ({ player, watch, onClose }: WatchFormProps): JSX.Element => {
   const { data: servers = [] } = useQuery(allServersQueryOptions)
   const save = useWatchPlayer()
+  const access = useAccess()
+  const permission = { server: ['operate'] } as const
+  const all = access.canAll(permission)
+  const choices = all ? servers : access.serversWhere(permission)
+  const choiceIds = choices.map((server) => {
+    return server.id
+  })
   const form = useAppForm({
     defaultValues: {
       reason: watch?.reason ?? '',
-      scope: (watch?.serverIds.length ? 'servers' : 'all') as 'all' | 'servers',
-      serverIds: watch?.serverIds ?? [],
+      scope: (all && !watch?.serverIds.length ? 'all' : 'servers') as
+        | 'all'
+        | 'servers',
+      serverIds: watch
+        ? watch.serverIds.filter((id) => {
+            return choiceIds.includes(id)
+          })
+        : all
+          ? []
+          : choiceIds,
     },
     onSubmit: ({ value }): void => {
       save.mutate(
@@ -163,23 +188,28 @@ const WatchForm = ({ player, watch, onClose }: WatchFormProps): JSX.Element => {
               )
             }}
           </form.AppField>
-          {servers.length > 1 && (
+          {choices.length > 1 && (
             <>
-              <form.AppField name="scope">
-                {(field) => {
-                  return (
-                    <field.SelectField
-                      id="watch-scope"
-                      label={m.players_field_watch_scope()}
-                      className="bg-ground"
-                      options={[
-                        { value: 'all', label: m.scope_all_servers() },
-                        { value: 'servers', label: m.scope_chosen_servers() },
-                      ]}
-                    />
-                  )
-                }}
-              </form.AppField>
+              {all && (
+                <form.AppField name="scope">
+                  {(field) => {
+                    return (
+                      <field.SelectField
+                        id="watch-scope"
+                        label={m.players_field_watch_scope()}
+                        className="bg-ground"
+                        options={[
+                          { value: 'all', label: m.scope_all_servers() },
+                          {
+                            value: 'servers',
+                            label: m.scope_chosen_servers(),
+                          },
+                        ]}
+                      />
+                    )
+                  }}
+                </form.AppField>
+              )}
               <form.Subscribe
                 selector={(state) => {
                   return state.values.scope
@@ -202,7 +232,7 @@ const WatchForm = ({ player, watch, onClose }: WatchFormProps): JSX.Element => {
                           return (
                             <field.CheckboxGroupField
                               label={m.scope_servers()}
-                              options={servers.map((server) => {
+                              options={choices.map((server) => {
                                 return { value: server.id, label: server.name }
                               })}
                             />
@@ -235,7 +265,11 @@ const WatchDialogBody = ({
     ...watchQueryOptions(player.steamId),
     enabled: watched,
   })
+  const access = useAccess()
   if (watched && isPending) return <EmptyState>{m.common_loading()}</EmptyState>
+  if (data && !access.canEvery(data.serverIds, { server: ['operate'] })) {
+    return <p className="text-sm text-dim">{m.players_watch_no_access()}</p>
+  }
   return <WatchForm player={player} watch={data ?? null} onClose={onClose} />
 }
 

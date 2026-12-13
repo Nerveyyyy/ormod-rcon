@@ -10,7 +10,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Menu } from '@/components/ui/menu'
 import { SectionHeading } from '@/components/ui/section-heading'
 import { KEBAB, TABLE, TD, TH, TR } from '@/components/ui/table'
-import { useCan } from '@/features/auth/permissions'
+import { useServerCan } from '@/features/auth/permissions'
 import { isSteamId } from '@/lib/steam-id'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
@@ -94,7 +94,7 @@ export const WhitelistSection = ({
     whitelistQueryOptions(serverId, connected)
   )
   const { data: names } = useQuery(playerNamesQueryOptions(serverId))
-  const canManage = useCan({ server: ['manage'] })
+  const canManage = useServerCan(serverId, { server: ['manage'] })
   const remove = useRemoveFromWhitelist(serverId)
   const [dialog, setDialog] = useState<
     { kind: 'add' } | { kind: 'remove'; steamId: string } | null

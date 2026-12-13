@@ -8,7 +8,7 @@ const allowed = vi.hoisted(() => {
 
 vi.mock('@/features/auth/permissions', () => {
   return {
-    useCan: (): boolean => {
+    useServerCan: (): boolean => {
       return allowed.value
     },
   }

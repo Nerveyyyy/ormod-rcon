@@ -1,83 +1,100 @@
-import type { ServerRole } from '@ormod/api/schemas/servers'
+import { IconCopy } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { useAppForm } from '@/components/form/use-app-form'
 import { Button } from '@/components/ui/button'
-import { FormError } from '@/components/ui/form-error'
-import { useCan } from '@/features/auth/permissions'
+import { Dialog, DialogActions } from '@/components/ui/dialog'
+import { useIsOwner } from '@/features/auth/permissions'
+import { DialogBody } from '@/features/servers/overview/dialog-body'
 import { allServersQueryOptions } from '@/features/servers/queries'
-import { errorMessage } from '@/lib/errors'
+import { dateTime } from '@/lib/time'
 import { m } from '@/paraglide/messages.js'
 import { copyInviteUrl, inviteUrl } from './invite-link'
 import { useInviteMember } from './queries'
+import { NO_ACCESS, toGrants } from './server-access'
+import { ServerAccessEditor } from './server-access-editor'
 
-const SERVER_ROLES: ServerRole[] = ['viewer', 'moderator', 'manager']
-
-const SERVER_ROLE_LABELS: Record<ServerRole, () => string> = {
-  viewer: m.members_server_role_viewer,
-  moderator: m.members_server_role_moderator,
-  manager: m.members_server_role_manager,
+interface Created {
+  id: string
+  email: string
+  expiresAt: string
 }
 
-const toServerRole = (value: string): ServerRole | undefined => {
-  return SERVER_ROLES.find((role) => {
-    return role === value
-  })
+const InviteLink = ({
+  created,
+  onClose,
+}: {
+  created: Created
+  onClose: () => void
+}): JSX.Element => {
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1.5">
+        <p className="text-sm text-muted">
+          {m.members_invite_link_hint({
+            email: created.email,
+            date: dateTime(created.expiresAt),
+          })}
+        </p>
+        <code className="block rounded-lg border border-line-2 bg-ground px-3 py-2.5 font-mono text-[13.5px] break-all text-fg select-all">
+          {inviteUrl(created.id)}
+        </code>
+      </div>
+      <DialogActions>
+        <Button
+          variant="plain"
+          onClick={() => {
+            void copyInviteUrl(created.id)
+          }}
+        >
+          <IconCopy aria-hidden="true" />
+          {m.members_copy()}
+        </Button>
+        <Button variant="light" autoFocus onClick={onClose}>
+          {m.members_done()}
+        </Button>
+      </DialogActions>
+    </div>
+  )
 }
 
-const SERVER_ROLE_OPTIONS = SERVER_ROLES.map((role) => {
-  return { value: role, label: SERVER_ROLE_LABELS[role]() }
-})
+interface FormProps {
+  onCreated: (created: Created) => void
+  onClose: () => void
+}
 
-const ACCESS_OPTIONS = [
-  { value: 'none', label: m.members_access_none() },
-  { value: 'all', label: m.members_access_all() },
-  { value: 'choose', label: m.members_access_choose() },
-]
-
-export const InviteForm = (): JSX.Element => {
+const InviteForm = ({ onCreated, onClose }: FormProps): JSX.Element => {
   const invite = useInviteMember()
-  const canGrantAdmin = useCan({ community: ['update'] })
-  const roleOptions = canGrantAdmin
-    ? [
-        { value: 'member', label: m.members_role_member() },
-        { value: 'admin', label: m.members_role_admin() },
-      ]
-    : [{ value: 'member', label: m.members_role_member() }]
-  const servers = useQuery(allServersQueryOptions)
-  const [createdId, setCreatedId] = useState<string>()
+  // only the owner makes admins
+  const isOwner = useIsOwner()
+  const { data: servers = [] } = useQuery(allServersQueryOptions)
 
   const form = useAppForm({
-    defaultValues: {
-      email: '',
-      role: 'member',
-      access: 'none',
-      allRole: 'viewer',
-      serverRoles: {} as Record<string, string>,
-    },
-    onSubmit: ({ value, formApi }): void => {
-      setCreatedId(undefined)
-      const allRole = toServerRole(value.allRole)
-      const serverRoles =
-        value.access === 'all' && allRole
-          ? [{ serverId: null, role: allRole }]
-          : value.access === 'choose'
-            ? Object.entries(value.serverRoles).flatMap(([serverId, raw]) => {
-                const role = toServerRole(raw)
-                return role ? [{ serverId, role }] : []
-              })
-            : []
+    defaultValues: { email: '', role: 'member', access: NO_ACCESS },
+    onSubmit: ({ value }): void => {
+      const admin = value.role === 'admin'
       invite.mutate(
         {
           email: value.email.trim(),
-          role: value.role === 'admin' ? 'admin' : 'member',
-          serverRoles,
+          role: admin ? 'admin' : 'member',
+          serverRoles: admin
+            ? []
+            : toGrants(
+                value.access,
+                servers.map((server) => {
+                  return server.id
+                })
+              ),
         },
         {
           onSuccess: (created): void => {
-            setCreatedId(created?.id)
-            formApi.setFieldValue('email', '')
+            if (!created) return
+            onCreated({
+              id: created.id,
+              email: created.email,
+              expiresAt: new Date(created.expiresAt).toISOString(),
+            })
           },
         }
       )
@@ -85,142 +102,116 @@ export const InviteForm = (): JSX.Element => {
   })
 
   return (
-    <section className="max-w-xl space-y-4 rounded-md border border-line bg-side p-5">
-      <header className="space-y-1">
-        <h2 className="text-base font-semibold text-fg">
-          {m.members_invite_title()}
-        </h2>
-        <p className="text-sm text-muted">{m.members_invite_description()}</p>
-      </header>
-
-      {invite.error && <FormError>{errorMessage(invite.error)}</FormError>}
-
-      <form.AppForm>
-        <form.Form className="space-y-4">
-          <div className="flex flex-wrap items-end gap-2">
+    <form.AppForm>
+      <form.Form className="space-y-5" noValidate>
+        <DialogBody
+          error={invite.error}
+          pending={invite.isPending}
+          submitLabel={
+            invite.isPending
+              ? m.members_invite_submitting()
+              : m.members_invite_submit()
+          }
+          onCancel={onClose}
+        >
+          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_180px]">
             <form.AppField name="email">
               {(field) => {
                 return (
                   <field.TextField
                     id="invite-email"
                     label={m.common_email()}
-                    className="min-w-48 flex-1"
+                    inputClassName="bg-ground"
                     type="email"
                     autoComplete="off"
+                    autoFocus
                     required
                   />
                 )
               }}
             </form.AppField>
-            <form.AppField name="role">
-              {(field) => {
-                return (
-                  <field.SelectField
-                    id="invite-role"
-                    label={m.members_invite_role()}
-                    options={roleOptions}
-                  />
-                )
-              }}
-            </form.AppField>
+            {isOwner && (
+              <form.AppField name="role">
+                {(field) => {
+                  return (
+                    <field.SelectField
+                      id="invite-role"
+                      label={m.members_invite_role()}
+                      className="bg-ground"
+                      options={[
+                        { value: 'member', label: m.members_role_member() },
+                        { value: 'admin', label: m.members_role_admin() },
+                      ]}
+                    />
+                  )
+                }}
+              </form.AppField>
+            )}
           </div>
-          <form.AppField name="access">
-            {(field) => {
-              return (
-                <field.SelectField
-                  id="invite-access"
-                  label={m.members_invite_access()}
-                  options={ACCESS_OPTIONS}
-                />
-              )
-            }}
-          </form.AppField>
-          <form.Subscribe
-            selector={(state) => {
-              return state.values.access
-            }}
-          >
-            {(access) => {
-              if (access === 'all') {
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-fg">
+              {m.members_invite_access()}
+            </p>
+            <form.Subscribe
+              selector={(state) => {
+                return state.values.role
+              }}
+            >
+              {(role) => {
+                if (role === 'admin') {
+                  return (
+                    <p className="text-sm text-muted">
+                      {m.members_invite_admin_note()}
+                    </p>
+                  )
+                }
                 return (
-                  <form.AppField name="allRole">
+                  <form.Field name="access">
                     {(field) => {
                       return (
-                        <field.SelectField
-                          id="invite-all-role"
-                          label={m.members_access_role()}
-                          options={SERVER_ROLE_OPTIONS}
+                        <ServerAccessEditor
+                          servers={servers}
+                          value={field.state.value}
+                          onChange={field.handleChange}
                         />
                       )
                     }}
-                  </form.AppField>
+                  </form.Field>
                 )
-              }
-              if (access !== 'choose') return null
-              const items = servers.data ?? []
-              if (items.length === 0) {
-                return (
-                  <p className="text-sm text-muted">
-                    {m.members_access_empty()}
-                  </p>
-                )
-              }
-              return (
-                <div className="grid grid-cols-2 gap-2">
-                  {items.map((server) => {
-                    return (
-                      <form.AppField
-                        key={server.id}
-                        name={`serverRoles.${server.id}`}
-                      >
-                        {(field) => {
-                          return (
-                            <field.SelectField
-                              id={`invite-server-${server.id}`}
-                              label={server.name}
-                              options={[
-                                {
-                                  value: '',
-                                  label: m.members_server_role_none(),
-                                },
-                                ...SERVER_ROLE_OPTIONS,
-                              ]}
-                            />
-                          )
-                        }}
-                      </form.AppField>
-                    )
-                  })}
-                </div>
-              )
-            }}
-          </form.Subscribe>
-          <Button type="submit" disabled={invite.isPending}>
-            {invite.isPending
-              ? m.members_invite_submitting()
-              : m.members_invite_submit()}
-          </Button>
-        </form.Form>
-      </form.AppForm>
-
-      {createdId && (
-        <div className="space-y-1">
-          <div className="text-xs text-muted">{m.members_invite_link()}</div>
-          <div className="flex items-center gap-2">
-            <code className="block min-w-0 flex-1 font-mono text-sm break-all text-fg select-all">
-              {inviteUrl(createdId)}
-            </code>
-            <Button
-              variant="subtle"
-              onClick={() => {
-                void copyInviteUrl(createdId)
               }}
-            >
-              {m.members_copy()}
-            </Button>
+            </form.Subscribe>
           </div>
-        </div>
+        </DialogBody>
+      </form.Form>
+    </form.AppForm>
+  )
+}
+
+interface Props {
+  open: boolean
+  onClose: () => void
+}
+
+export const InviteDialog = ({ open, onClose }: Props): JSX.Element => {
+  const [created, setCreated] = useState<Created | null>(null)
+  const close = (): void => {
+    setCreated(null)
+    onClose()
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onClose={close}
+      wide
+      title={created ? m.members_invite_link() : m.members_invite_title()}
+      description={created ? undefined : m.members_invite_description()}
+    >
+      {created ? (
+        <InviteLink created={created} onClose={close} />
+      ) : (
+        <InviteForm onCreated={setCreated} onClose={close} />
       )}
-    </section>
+    </Dialog>
   )
 }

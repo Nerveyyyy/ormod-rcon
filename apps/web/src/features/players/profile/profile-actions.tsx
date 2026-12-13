@@ -1,15 +1,17 @@
 import { IconChevronDown } from '@tabler/icons-react'
 import type { JSX } from 'react'
 import { Menu } from '@/components/ui/menu'
-import { useCan } from '@/features/auth/permissions'
+import { useAccess } from '@/features/auth/permissions'
 import { m } from '@/paraglide/messages.js'
 import type { ProfileAction } from '../player-actions'
 import { PlayerDialogs, playerMenuItems } from '../player-actions'
-import type { PlayerProfile } from '../queries'
+import type { PlayerProfile, Watched } from '../queries'
 
 interface Props {
   profile: PlayerProfile
+  // a server the player is on and the caller may operate
   serverId?: string
+  watch?: Watched
   action: ProfileAction | null
   onAction: (action: ProfileAction | null) => void
 }
@@ -17,14 +19,24 @@ interface Props {
 export const ProfileActions = ({
   profile,
   serverId,
+  watch,
   action,
   onAction,
 }: Props): JSX.Element | null => {
-  const canOperate = useCan({ server: ['operate'] })
-  const canBan = useCan({ ban: ['create'] })
+  const access = useAccess()
   const watched = profile.flags.includes('watched')
+  const operate = { server: ['operate'] } as const
+  const canWatch = watched
+    ? watch !== undefined && access.canEvery(watch.serverIds, operate)
+    : access.canAny(operate)
   const items = playerMenuItems(
-    { online: serverId !== undefined, watched, canOperate, canBan },
+    {
+      online: serverId !== undefined,
+      watched,
+      canOperate: serverId !== undefined,
+      canWatch,
+      canBan: access.canAny({ ban: ['create'] }),
+    },
     onAction
   )
 
