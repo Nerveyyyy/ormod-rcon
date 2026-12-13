@@ -1,6 +1,7 @@
 import type { ComponentProps, JSX, ReactNode } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { SettingRow } from '@/components/ui/setting-row'
 import { cn } from '@/lib/utils'
 import { useFieldContext } from './form-context'
 
@@ -21,6 +22,9 @@ interface Props extends InputProps {
   // an icon puts the input in a row with a screen-reader-only label
   icon?: ReactNode
   trailing?: ReactNode
+  // label left, control right, for settings pages
+  row?: boolean
+  changed?: boolean
 }
 
 export const TextField = ({
@@ -33,6 +37,8 @@ export const TextField = ({
   hint,
   icon,
   trailing,
+  row = false,
+  changed,
   ...inputProps
 }: Props): JSX.Element => {
   const field = useFieldContext<string>()
@@ -73,6 +79,19 @@ export const TextField = ({
       }}
     />
   )
+
+  if (row) {
+    return (
+      <SettingRow
+        label={label}
+        htmlFor={id}
+        hint={showHint ? hint : undefined}
+        error={message}
+      >
+        {input}
+      </SettingRow>
+    )
+  }
 
   if (icon) {
     return (

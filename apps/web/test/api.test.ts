@@ -91,6 +91,12 @@ describe('api', () => {
     )
   })
 
+  it('repeats the key for an array value', async () => {
+    const fetchMock = stubFetch(Response.json({}))
+    await api('/api/players', { query: { flag: ['vpn', 'watched'] } })
+    expect(call(fetchMock)[0]).toBe('/api/players?flag=vpn&flag=watched')
+  })
+
   it('sends no query string or content type without them', async () => {
     const fetchMock = stubFetch(Response.json({}))
     await api('/api/servers')

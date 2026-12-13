@@ -59,7 +59,8 @@ export const apiFetch: typeof fetch = async (input, init) => {
 interface ApiOptions {
   method?: string
   body?: unknown
-  query?: Record<string, string | number | boolean | undefined>
+  // an array repeats the key, for a filter that takes several values
+  query?: Record<string, string | number | boolean | string[] | undefined>
 }
 
 // JSON in and out for the dashboard's own endpoints
@@ -69,7 +70,9 @@ export const api = async <T>(
 ): Promise<T> => {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined) params.set(key, String(value))
+    if (Array.isArray(value)) {
+      for (const item of value) params.append(key, item)
+    } else if (value !== undefined) params.set(key, String(value))
   }
   const search = params.size > 0 ? `?${params}` : ''
   const res = await apiFetch(`${path}${search}`, {

@@ -1,5 +1,7 @@
 import type { ComponentProps, JSX, ReactNode } from 'react'
 import { Label } from '@/components/ui/label'
+import { SettingRow } from '@/components/ui/setting-row'
+import { Toggle } from '@/components/ui/toggle'
 import { useFieldContext } from './form-context'
 
 interface Props
@@ -10,16 +12,33 @@ interface Props
   id: string
   label: ReactNode
   variant?: 'dashboard' | 'auth'
+  // a switch in a settings row
+  row?: boolean
 }
 
 export const CheckboxField = ({
   id,
   label,
   variant = 'dashboard',
+  row = false,
   className,
   ...inputProps
 }: Props): JSX.Element => {
   const field = useFieldContext<boolean>()
+
+  if (row) {
+    return (
+      <SettingRow label={label} htmlFor={id}>
+        <Toggle
+          id={id}
+          checked={field.state.value}
+          disabled={inputProps.disabled}
+          onChange={field.handleChange}
+        />
+      </SettingRow>
+    )
+  }
+
   const input = (
     <input
       {...inputProps}
