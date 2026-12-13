@@ -1,9 +1,11 @@
+import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import type { JSX } from 'react'
 import { z } from 'zod'
 import { Tabs } from '@/components/ui/tabs'
 import { TitleStrip } from '@/components/ui/title-strip'
 import { useCan } from '@/features/auth/permissions'
+import { activeRoleQueryOptions } from '@/features/auth/queries'
 import { SchedulesTab } from '@/features/automation/schedules-tab'
 import { WebhooksTab } from '@/features/automation/webhooks-tab'
 import { CommunityCrumb } from '@/features/servers/crumbs'
@@ -14,6 +16,7 @@ const Page = (): JSX.Element => {
   const { tab } = Route.useSearch()
   const navigate = Route.useNavigate()
   const canWebhooks = useCan({ webhook: ['read'] })
+  const { data: role } = useQuery(activeRoleQueryOptions)
   // a member has no webhook permission, so the tab and its URL fall away
   const active = canWebhooks ? tab : 'schedules'
   const tabs = [
@@ -30,18 +33,22 @@ const Page = (): JSX.Element => {
         crumbs={[<CommunityCrumb key="community" />, m.nav_automation()]}
       />
       <div className="space-y-4 px-5 pt-4 pb-12 nav:px-10">
-        <Tabs
-          label={m.nav_automation()}
-          tabs={tabs}
-          value={active}
-          onChange={(next) => {
-            void navigate({
-              search: { tab: next },
-              resetScroll: false,
-            })
-          }}
-        />
-        {active === 'webhooks' ? <WebhooksTab /> : <SchedulesTab />}
+        {role && (
+          <>
+            <Tabs
+              label={m.nav_automation()}
+              tabs={tabs}
+              value={active}
+              onChange={(next) => {
+                void navigate({
+                  search: { tab: next },
+                  resetScroll: false,
+                })
+              }}
+            />
+            {active === 'webhooks' ? <WebhooksTab /> : <SchedulesTab />}
+          </>
+        )}
       </div>
     </>
   )

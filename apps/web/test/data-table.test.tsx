@@ -76,6 +76,14 @@ const renderTable = (query: Query, extra: Record<string, unknown> = {}) => {
 describe('DataTable', () => {
   // jsdom has no layout, so the virtualizer sees a zero-height scroller
   beforeAll(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe(): void {}
+        unobserve(): void {}
+        disconnect(): void {}
+      }
+    )
     Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
       configurable: true,
       value: 600,

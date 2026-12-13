@@ -58,7 +58,7 @@ const PATH: Record<LogTab, string> = {
 
 // Only the filters a tab's route takes. The event log has no player filter,
 // and q is the chat's alone.
-export const filtersFor = (tab: LogTab, filters: LogFilters): LogFilters => {
+const filtersFor = (tab: LogTab, filters: LogFilters): LogFilters => {
   switch (tab) {
     case 'chat':
       return { steamId: filters.steamId, q: filters.q || undefined }

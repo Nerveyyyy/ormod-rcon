@@ -7,21 +7,18 @@ import { Link } from '@tanstack/react-router'
 import type { JSX, ReactNode } from 'react'
 import { Fragment, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { KeyValue } from '@/components/ui/key-value'
 import { shortSteamId } from '@/components/ui/steam-id'
 import { DROP, TABLE, TH } from '@/components/ui/table'
 import { When } from '@/components/ui/when'
 import { errorMessage } from '@/lib/errors'
 import { isSteamId } from '@/lib/steam-id'
+import { dateTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
 import { auditActionLabel } from './actions'
+import type { ServerName } from './details'
+import { detailItems } from './details'
 import type { AuditRow } from './queries'
-
-interface ServerName {
-  id: string
-  name: string
-}
 
 // "via MCP", "schedule", or nothing for a person at the dashboard
 export const actorNote = (row: AuditRow): string | null => {
@@ -31,22 +28,6 @@ export const actorNote = (row: AuditRow): string | null => {
     return m.audit_note_mcp()
   }
   return null
-}
-
-const detailText = (value: unknown): string => {
-  if (typeof value === 'string') return value
-  if (value === null || value === undefined) return ''
-  if (typeof value === 'object') return JSON.stringify(value)
-  return String(value)
-}
-
-export const detailItems = (
-  details: unknown
-): { label: string; value: string }[] => {
-  if (details === null || typeof details !== 'object') return []
-  return Object.entries(details).map(([label, value]) => {
-    return { label, value: detailText(value) }
-  })
 }
 
 const Target = ({
@@ -163,7 +144,7 @@ export const AuditTable = ({ query, servers }: Props): JSX.Element => {
             const expanded = open.has(row.id)
             const note = actorNote(row)
             const server = serverName(row.serverId)
-            const details = detailItems(row.details)
+            const details = detailItems(row.details, servers)
             return (
               <Fragment key={row.id}>
                 <tr
@@ -228,54 +209,55 @@ export const AuditTable = ({ query, servers }: Props): JSX.Element => {
                 {expanded && (
                   <tr className="border-b border-line bg-fg/3">
                     <td colSpan={5} className="px-0 pb-3">
-                      <KeyValue
-                        className="max-w-2xl"
-                        items={[
+                      <dl>
+                        {[
                           {
+                            key: 'time',
                             label: m.audit_column_time_full(),
-                            value: new Date(row.createdAt).toLocaleString(),
+                            value: dateTime(row.createdAt),
                           },
                           ...(server
                             ? [
                                 {
+                                  key: 'server',
                                   label: m.automation_servers_one(),
                                   value: server,
                                 },
                               ]
                             : []),
-                          ...details.map((item) => {
-                            return {
-                              label: item.label,
-                              value: (
-                                <span className="font-mono break-all">
-                                  {item.value === '' ? (
-                                    <span className="text-dim">
-                                      {m.audit_detail_empty()}
-                                    </span>
-                                  ) : (
-                                    item.value
-                                  )}
-                                </span>
-                              ),
-                            }
-                          }),
+                          ...details,
                           ...(row.ip
-                            ? [{ label: m.audit_ip(), value: row.ip }]
+                            ? [
+                                {
+                                  key: 'ip',
+                                  label: m.audit_ip(),
+                                  value: row.ip,
+                                },
+                              ]
                             : []),
                           ...(row.userAgent
                             ? [
                                 {
+                                  key: 'ua',
                                   label: m.audit_user_agent(),
-                                  value: (
-                                    <span className="break-all">
-                                      {row.userAgent}
-                                    </span>
-                                  ),
+                                  value: row.userAgent,
                                 },
                               ]
                             : []),
-                        ]}
-                      />
+                        ].map((item) => {
+                          return (
+                            <div
+                              key={item.key}
+                              className="grid gap-x-3 border-t border-line py-2 first:border-t-0 nav:grid-cols-[14rem_1fr]"
+                            >
+                              <dt className="text-muted">{item.label}</dt>
+                              <dd className="min-w-0 break-words">
+                                {item.value}
+                              </dd>
+                            </div>
+                          )
+                        })}
+                      </dl>
                     </td>
                   </tr>
                 )}

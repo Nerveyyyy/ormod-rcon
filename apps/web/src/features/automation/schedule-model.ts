@@ -79,7 +79,7 @@ export const WEATHERS = [
   'lightningstorm',
 ] as const satisfies readonly Weather[]
 
-export const pad = (value: number): string => {
+const pad = (value: number): string => {
   return String(value).padStart(2, '0')
 }
 
@@ -288,7 +288,7 @@ export interface ScheduleValues {
   tz: string
 }
 
-export const browserZone = (): string => {
+const browserZone = (): string => {
   return Intl.DateTimeFormat().resolvedOptions().timeZone
 }
 
@@ -297,7 +297,7 @@ export const timeZones = (): string[] => {
 }
 
 // an ISO instant as the local "2026-12-14T18:00" a datetime-local input holds
-export const toLocalInput = (iso: string): string => {
+const toLocalInput = (iso: string): string => {
   const date = new Date(iso)
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }

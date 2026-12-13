@@ -202,26 +202,23 @@ const ServerSettingsPage = (): JSX.Element => {
         )}
 
         {!searching && (
-          <div className="-mx-5 overflow-x-auto px-5 nav:mx-0 nav:px-0">
-            <Tabs
-              label={m.nav_server_settings()}
-              className="w-max min-w-full"
-              tabs={[
-                ...gameTabs.map((id) => {
-                  return {
-                    id,
-                    label: categoryLabel(id),
-                    count: grouped?.[id].length,
-                  }
-                }),
-                { id: 'connection', label: m.servers_tab_connection() },
-              ]}
-              value={tab}
-              onChange={(next) => {
-                void navigate({ search: { tab: next }, replace: true })
-              }}
-            />
-          </div>
+          <Tabs
+            label={m.nav_server_settings()}
+            tabs={[
+              ...gameTabs.map((id) => {
+                return {
+                  id,
+                  label: categoryLabel(id),
+                  count: grouped?.[id].length,
+                }
+              }),
+              { id: 'connection', label: m.servers_tab_connection() },
+            ]}
+            value={tab}
+            onChange={(next) => {
+              void navigate({ search: { tab: next }, replace: true })
+            }}
+          />
         )}
         <div role="tabpanel" aria-labelledby={tabId(tab)} className="pt-6">
           {showGame ? (

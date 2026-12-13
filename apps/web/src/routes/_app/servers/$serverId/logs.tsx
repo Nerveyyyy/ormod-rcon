@@ -67,7 +67,6 @@ const Page = (): JSX.Element => {
       <div className="space-y-4 px-5 pt-4 pb-12 nav:px-10">
         <Tabs
           label={m.nav_server_logs()}
-          className="overflow-x-auto [&_button]:whitespace-nowrap"
           value={tab}
           tabs={LOG_TABS.map((id) => {
             return { id, label: TAB_LABEL[id]() }

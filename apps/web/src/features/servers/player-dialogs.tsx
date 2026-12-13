@@ -8,7 +8,7 @@ import { DialogBody, requiredText } from './overview/dialog-body'
 import type { OnlinePlayer } from './queries'
 import { useKickPlayer, useMessagePlayer, useTeleportPlayer } from './queries'
 
-export interface PlayerRef {
+interface PlayerRef {
   steamId: string
   name: string
 }

@@ -12,7 +12,7 @@ import {
 } from '@tanstack/react-table'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { JSX, ReactNode } from 'react'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { TABLE, TH } from '@/components/ui/table'
 import { errorMessage } from '@/lib/errors'
@@ -145,7 +145,26 @@ export const DataTable = <TData extends { id: string }, S extends string>({
     virtualizer.scrollToIndex(0)
   }, [resetKey, virtualizer])
 
-  const columnCount = table.getAllLeafColumns().length
+  // columns a phone hides still count in colSpan and would add empty ones
+  const tableRef = useRef<HTMLTableElement>(null)
+  const leafCount = table.getAllLeafColumns().length
+  const [columnCount, setColumnCount] = useState(leafCount)
+  useLayoutEffect(() => {
+    const element = tableRef.current
+    if (!element) return
+    const count = (): void => {
+      const shown = [...element.querySelectorAll('thead th')].filter((th) => {
+        return (th as HTMLElement).offsetWidth > 0
+      }).length
+      setColumnCount(shown || leafCount)
+    }
+    count()
+    const observer = new ResizeObserver(count)
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+    }
+  }, [leafCount])
   const fullRow = (content: ReactNode, key?: string): JSX.Element => {
     return (
       <tr key={key}>
@@ -254,7 +273,11 @@ export const DataTable = <TData extends { id: string }, S extends string>({
   return (
     <div ref={scrollRef} className={cn('overflow-auto', className)}>
       {bulkBar}
-      <table aria-label={label} className={cn(TABLE, 'table-fixed')}>
+      <table
+        ref={tableRef}
+        aria-label={label}
+        className={cn(TABLE, 'table-fixed')}
+      >
         <thead className="sticky top-0 z-10 bg-ground">
           {table.getHeaderGroups().map((group) => {
             return (

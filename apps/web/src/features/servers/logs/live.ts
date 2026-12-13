@@ -69,7 +69,7 @@ export const passesFilters = (
 }
 
 // The timeline indexes the other logs by the same row id.
-export const timelineEntry = (
+const timelineEntry = (
   kind: TimelineRow['kind'],
   row: {
     id: string

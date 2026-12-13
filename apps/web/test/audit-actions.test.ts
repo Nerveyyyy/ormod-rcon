@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ACTION_GROUPS, auditActionLabel } from '@/features/audit/actions'
-import { actorNote, detailItems } from '@/features/audit/audit-table'
+import { actorNote } from '@/features/audit/audit-table'
+import { detailItems } from '@/features/audit/details'
 import type { AuditRow } from '@/features/audit/queries'
 
 describe('auditActionLabel', () => {
@@ -39,12 +40,31 @@ describe('actorNote', () => {
 })
 
 describe('detailItems', () => {
-  it('lists the keys and writes objects as JSON', () => {
-    expect(detailItems({ a: 'x', b: 2, c: { d: 1 } })).toEqual([
-      { label: 'a', value: 'x' },
-      { label: 'b', value: '2' },
-      { label: 'c', value: '{"d":1}' },
-    ])
+  const servers = [{ id: 's1', name: 'Alpha' }]
+
+  it('hides empty values and keeps unknown keys', () => {
+    const items = detailItems({ a: 'x', b: null, c: '', d: [], e: 2 })
+    expect(
+      items.map((item) => {
+        return item.key
+      })
+    ).toEqual(['a', 'e'])
     expect(detailItems(null)).toEqual([])
+  })
+
+  it('formats known keys', () => {
+    const items = detailItems(
+      { serverIds: ['s1', 'zz'], everyMs: 3_600_000, time: 630, on: true },
+      servers
+    )
+    expect(
+      items.map((item) => {
+        return item.value
+      })
+    ).toEqual(['Alpha, zz', '1h 0m', '06:30', 'Yes'])
+  })
+
+  it('reads an empty serverIds as every server', () => {
+    expect(detailItems({ serverIds: [] })[0]?.value).toBe('All servers')
   })
 })
