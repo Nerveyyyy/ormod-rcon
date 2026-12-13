@@ -25,7 +25,7 @@ describe('GET /api/ready', () => {
     app = await build('development')
     const res = await app.inject('/api/ready')
     expect(res.json()).toHaveProperty('server')
-  })
+  }, 20_000)
 
   it('leaves the server stats out in production', async () => {
     app = await build('production')

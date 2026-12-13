@@ -5,7 +5,6 @@ import {
   ban,
   banServer,
   eq,
-  gameAudit,
   organization,
   server,
 } from '@ormod/database'
@@ -19,7 +18,7 @@ import {
   it,
   vi,
 } from 'vitest'
-import { asUser, call, startApp } from '../helpers/integration.js'
+import { asUser, call, settle, startApp } from '../helpers/integration.js'
 import type { StubRcon } from '../helpers/stub-rcon.js'
 import { stubFactory } from '../helpers/stub-rcon.js'
 
@@ -56,6 +55,7 @@ describe('/api/bans', () => {
         })
       ).toBe(true)
     })
+    await settle(app, stub)
   }
 
   const makeServer = async (
@@ -185,23 +185,6 @@ describe('/api/bans', () => {
     )
   }
 
-  // events for one server run in order, so once a later kick is stored the
-  // events before it are done
-  const settle = async (stub: StubRcon) => {
-    const eventId = randomUUIDv7()
-    stub.gameEvent(
-      { name: 'player.kick', steamId: steam(), reason: 'marker' },
-      eventId
-    )
-    await vi.waitFor(async () => {
-      const rows = await app.db
-        .select()
-        .from(gameAudit)
-        .where(eq(gameAudit.eventId, eventId))
-      expect(rows).toHaveLength(1)
-    })
-  }
-
   beforeAll(async () => {
     app = (await startApp({}, { createRcon: stubs.createRcon })).app
     owner = await asUser(app, 'owner')
@@ -306,7 +289,7 @@ describe('/api/bans', () => {
 
       // nothing is queued for later
       await goOnline(offline.id, offline.stub)
-      await settle(offline.stub)
+      await settle(app, offline.stub)
       expect(banCommands(offline.stub)).toHaveLength(0)
       expect(await activeServers(steamId)).toEqual([online.id])
     })
@@ -490,7 +473,7 @@ describe('/api/bans', () => {
 
       // the game's echo finds nothing left to lift
       gameUnban(stub, steamId)
-      await settle(stub)
+      await settle(app, stub)
       const rows = await rowsOf(steamId)
       expect(rows).toHaveLength(1)
       expect(rows[0]).toMatchObject({ liftSource: 'panel', reason: 'x' })
@@ -566,7 +549,7 @@ describe('/api/bans', () => {
       const { stub } = await makeServer()
       await placeBan({ steamId, reason: 'griefing', scope: 'all' })
       gameBan(stub, steamId, 'griefing')
-      await settle(stub)
+      await settle(app, stub)
       expect(await bansOf(steamId)).toHaveLength(1)
       expect(await rowsOf(steamId)).toHaveLength(1)
     })
@@ -580,7 +563,7 @@ describe('/api/bans', () => {
       second.stub.sent.length = 0
 
       gameUnban(first.stub, steamId)
-      await settle(first.stub)
+      await settle(app, first.stub)
       expect(await activeServers(steamId)).toEqual([second.id])
       const [row] = (await rowsOf(steamId)).filter((entry) => {
         return entry.serverId === first.id
@@ -593,7 +576,7 @@ describe('/api/bans', () => {
         { name: 'player.join', steamId, displayName: 'Alex', ip: '1.2.3.4' },
         randomUUIDv7()
       )
-      await settle(first.stub)
+      await settle(app, first.stub)
       first.stub.becomeReady()
       await vi.waitFor(() => {
         expect(
@@ -602,7 +585,7 @@ describe('/api/bans', () => {
           })
         ).toBe(true)
       })
-      await settle(first.stub)
+      await settle(app, first.stub)
       expect(banCommands(first.stub)).toEqual([])
       expect(banCommands(second.stub)).toEqual([])
       expect(await activeServers(steamId)).toEqual([second.id])
@@ -621,7 +604,7 @@ describe('/api/bans', () => {
       const { stub } = await makeServer()
       await placeBan({ steamId, reason: 'x', scope: 'all' })
       gameUnban(stub, steamId)
-      await settle(stub)
+      await settle(app, stub)
       const [row] = await bansOf(steamId)
       expect(row!.liftedAt).not.toBeNull()
       expect(row).toMatchObject({ liftedByUserId: null, liftReason: null })
@@ -633,9 +616,9 @@ describe('/api/bans', () => {
       const first = await makeServer()
       const second = await makeServer()
       gameBan(first.stub, steamId)
-      await settle(first.stub)
+      await settle(app, first.stub)
       gameBan(second.stub, steamId)
-      await settle(second.stub)
+      await settle(app, second.stub)
 
       const bans = await bansOf(steamId)
       expect(bans).toHaveLength(1)
@@ -652,10 +635,10 @@ describe('/api/bans', () => {
       })
 
       gameUnban(first.stub, steamId)
-      await settle(first.stub)
+      await settle(app, first.stub)
       expect((await bansOf(steamId))[0]!.liftedAt).toBeNull()
       gameUnban(second.stub, steamId)
-      await settle(second.stub)
+      await settle(app, second.stub)
       expect((await bansOf(steamId))[0]!.liftedAt).not.toBeNull()
       expect(banCommands(first.stub)).toEqual([])
       expect(banCommands(second.stub)).toEqual([])
@@ -667,7 +650,7 @@ describe('/api/bans', () => {
       gameBan(stub, steamId, 'one')
       gameUnban(stub, steamId)
       gameBan(stub, steamId, 'two')
-      await settle(stub)
+      await settle(app, stub)
       const rows = await rowsOf(steamId)
       expect(
         rows.map((row) => {
@@ -693,7 +676,7 @@ describe('/api/bans', () => {
       await placeBan({ steamId: panelGone, reason: 'panel', scope: 'all' })
       await placeBan({ steamId: kept, reason: 'kept', scope: 'all' })
       gameBan(first.stub, gameGone)
-      await settle(first.stub)
+      await settle(app, first.stub)
       for (const { stub } of [first, second]) stub.sent.length = 0
 
       first.stub.handlers.set('getbans', () => {
@@ -741,7 +724,7 @@ describe('/api/bans', () => {
         serverIds: [first.id],
       })
       gameBan(second.stub, three)
-      await settle(second.stub)
+      await settle(app, second.stub)
       await lift(panel.id)
 
       const list = async (query: string) => {

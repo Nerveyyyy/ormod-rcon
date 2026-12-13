@@ -16,7 +16,12 @@ import { createRedisClient } from '@ormod/redis'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { LiveRecord } from '../../src/rcon/live.js'
-import { bootApp, setAppEnv, startContainers } from '../helpers/integration.js'
+import {
+  bootApp,
+  setAppEnv,
+  settle,
+  startContainers,
+} from '../helpers/integration.js'
 import type { StubRcon } from '../helpers/stub-rcon.js'
 import { stubFactory } from '../helpers/stub-rcon.js'
 
@@ -101,21 +106,6 @@ describe('rcon ingest', () => {
       id
     )
   }
-  // events run in order, so once the marker is written the earlier ones are
-  const settle = async (stub: StubRcon) => {
-    const eventId = randomUUIDv7()
-    stub.gameEvent(
-      { name: 'player.kick', steamId: '76561198000009999', reason: 'marker' },
-      eventId
-    )
-    await vi.waitFor(async () => {
-      const rows = await app.db
-        .select()
-        .from(gameAudit)
-        .where(eq(gameAudit.eventId, eventId))
-      expect(rows).toHaveLength(1)
-    })
-  }
 
   beforeAll(async () => {
     const containers = await startContainers()
@@ -153,7 +143,7 @@ describe('rcon ingest', () => {
     }
     stub.gameEvent(event, 'chat-1')
     stub.gameEvent(event, 'chat-1')
-    await settle(stub)
+    await settle(app, stub)
 
     const rows = await app.db
       .select()
@@ -279,7 +269,7 @@ describe('rcon ingest', () => {
     const { id, stub } = await makeServer()
     join(stub, 'join-1')
     join(stub, 'join-1')
-    await settle(stub)
+    await settle(app, stub)
     expect(recordsOf(id, 'session')).toHaveLength(1)
     expect(await sessions(id)).toHaveLength(1)
 
@@ -329,7 +319,7 @@ describe('rcon ingest', () => {
       },
       'leave-2'
     )
-    await settle(stub)
+    await settle(app, stub)
     expect(await sessions(id)).toHaveLength(0)
     expect(recordsOf(id, 'session')).toHaveLength(0)
   })
@@ -429,7 +419,7 @@ describe('rcon ingest', () => {
     const { stub } = await makeServer()
     stub.gameEvent({ name: 'player.dance' }, 'u1')
     stub.gameEvent({ name: 'player.dance' }, 'u2')
-    await settle(stub)
+    await settle(app, stub)
     const unknown = warn.mock.calls.filter(([, message]) => {
       return message === 'unknown rcon event'
     })
@@ -450,7 +440,7 @@ describe('rcon ingest', () => {
       },
       'f1'
     )
-    await settle(stub)
+    await settle(app, stub)
     expect(
       warn.mock.calls.some(([, message]) => {
         return message === 'unknown rcon event'

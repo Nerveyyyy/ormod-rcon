@@ -2,7 +2,6 @@ import { randomUUIDv7 } from 'node:crypto'
 import {
   auditLog,
   eq,
-  gameAudit,
   organization,
   organizationSettings,
   playerSession,
@@ -15,7 +14,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { computeFlags } from '../../src/lib/player-flags.js'
 import { DAY_MS } from '../../src/lib/schemas.js'
 import { pollWatched, purgePolled } from '../../src/rcon/watch.js'
-import { asUser, call, insertServer, startApp } from '../helpers/integration.js'
+import {
+  asUser,
+  call,
+  insertServer,
+  settle,
+  startApp,
+} from '../helpers/integration.js'
 import type { StubRcon } from '../helpers/stub-rcon.js'
 import { stubFactory } from '../helpers/stub-rcon.js'
 
@@ -69,23 +74,6 @@ describe('watched players', () => {
     return { id, stub: stubs.latest(host)! }
   }
 
-  // the on-ready reconcile runs after the status flips and events queue behind
-  // it, so once the marker is written the reconcile is done
-  const settle = async (stub: StubRcon) => {
-    const eventId = randomUUIDv7()
-    stub.gameEvent(
-      { name: 'player.kick', steamId: '76561198000009999', reason: 'marker' },
-      eventId
-    )
-    await vi.waitFor(async () => {
-      const rows = await app.db
-        .select()
-        .from(gameAudit)
-        .where(eq(gameAudit.eventId, eventId))
-      expect(rows).toHaveLength(1)
-    })
-  }
-
   const online = async (): Promise<{ id: string; stub: StubRcon }> => {
     const made = await create()
     made.stub.handlers.set('getplayers', () => {
@@ -95,7 +83,7 @@ describe('watched players', () => {
     await vi.waitFor(() => {
       expect(app.rcon.status(made.id).state).toBe('online')
     })
-    await settle(made.stub)
+    await settle(app, made.stub)
     return made
   }
 

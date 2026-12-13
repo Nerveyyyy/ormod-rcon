@@ -4,7 +4,6 @@ import {
   and,
   auditLog,
   eq,
-  gameAudit,
   organization,
   playerSession,
   schedule,
@@ -15,7 +14,13 @@ import type { JobsOptions } from 'bullmq'
 import { Queue } from 'bullmq'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { asUser, bootApp, call, startApp } from '../helpers/integration.js'
+import {
+  asUser,
+  bootApp,
+  call,
+  settle,
+  startApp,
+} from '../helpers/integration.js'
 import type { StubRcon } from '../helpers/stub-rcon.js'
 import { stubFactory } from '../helpers/stub-rcon.js'
 
@@ -165,23 +170,6 @@ describe('/api/schedules', () => {
     return res.json() as { id: string; name: string }
   }
 
-  // the on-ready reconcile runs after the status flips and events queue behind
-  // it, so once the marker is written the reconcile is done
-  const settle = async (stub: StubRcon) => {
-    const eventId = randomUUIDv7()
-    stub.gameEvent(
-      { name: 'player.kick', steamId: '76561198000009999', reason: 'marker' },
-      eventId
-    )
-    await vi.waitFor(async () => {
-      const rows = await app.db
-        .select()
-        .from(gameAudit)
-        .where(eq(gameAudit.eventId, eventId))
-      expect(rows).toHaveLength(1)
-    })
-  }
-
   const makeServer = async (online = true) => {
     counter += 1
     const res = await app.inject({
@@ -206,7 +194,7 @@ describe('/api/schedules', () => {
       await vi.waitFor(() => {
         expect(app.rcon.status(id).state).toBe('online')
       })
-      await settle(stub)
+      await settle(app, stub)
     }
     return { id, stub }
   }

@@ -2,6 +2,7 @@ import { createHmac, randomBytes, randomUUIDv7 } from 'node:crypto'
 import {
   createDatabase,
   eq,
+  gameAudit,
   member,
   organization,
   server,
@@ -17,6 +18,7 @@ import { expect, inject, vi } from 'vitest'
 import type { ServiceAppOptions } from '../../src/app.js'
 import { TEMPLATE_DATABASE } from '../global-setup.js'
 import { defaultOrigin } from './default-origin.js'
+import type { StubRcon } from './stub-rcon.js'
 
 const TEST_SECRET = 'test-secret-at-least-32-characters-long'
 
@@ -68,6 +70,7 @@ export const startContainers = async (): Promise<Containers> => {
 
 export const setAppEnv = (overrides: Record<string, string> = {}): void => {
   Object.assign(process.env, {
+    LOG_LEVEL: process.env.LOG_LEVEL ?? 'silent',
     BETTER_AUTH_SECRET: TEST_SECRET,
     PUBLIC_URL: 'http://localhost:3000',
     ORMOD_SECRET_KEY: randomBytes(32).toString('base64'),
@@ -276,4 +279,25 @@ export const enableTotp = async (
     .update(user)
     .set({ twoFactorEnabled: true })
     .where(eq(user.id, userId))
+}
+
+// A connection's on-ready work runs on the server's write chain after the
+// status flips to online, and game events queue behind it. Once the marker
+// event is stored, that work has sent its commands.
+export const settle = async (
+  app: FastifyInstance,
+  stub: StubRcon
+): Promise<void> => {
+  const eventId = randomUUIDv7()
+  stub.gameEvent(
+    { name: 'player.kick', steamId: '76561198000009999', reason: 'marker' },
+    eventId
+  )
+  await vi.waitFor(async () => {
+    const rows = await app.db
+      .select()
+      .from(gameAudit)
+      .where(eq(gameAudit.eventId, eventId))
+    expect(rows).toHaveLength(1)
+  })
 }

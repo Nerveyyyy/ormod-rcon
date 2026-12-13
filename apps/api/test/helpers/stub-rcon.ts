@@ -7,7 +7,21 @@ type Handler = (data?: object) => unknown
 // Rcon build on send, so they run against the handlers below.
 export class StubRcon extends Rcon {
   readonly sent: { cmd: string; data?: object }[] = []
-  readonly handlers = new Map<string, Handler>()
+  // what the manager asks on every connect, so a bare stub does not log failures
+  readonly handlers = new Map<string, Handler>([
+    [
+      'getbans',
+      () => {
+        return { bans: [] }
+      },
+    ],
+    [
+      'getplayers',
+      () => {
+        return { players: [] }
+      },
+    ],
+  ])
   disconnected = false
 
   constructor(readonly options: RconOptions) {

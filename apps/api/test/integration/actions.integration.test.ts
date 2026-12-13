@@ -11,7 +11,7 @@ import {
 import type { FastifyInstance, HTTPMethods } from 'fastify'
 import { RconError } from 'ormod-rcon'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { asUser, call, startApp } from '../helpers/integration.js'
+import { asUser, call, settle, startApp } from '../helpers/integration.js'
 import type { StubRcon } from '../helpers/stub-rcon.js'
 import { stubFactory } from '../helpers/stub-rcon.js'
 
@@ -234,19 +234,24 @@ describe('/api/servers/:serverId', () => {
     await vi.waitFor(() => {
       expect(app.rcon.status(made.id).state).toBe('online')
     })
+    await settle(app, made.stub)
     return made
   }
 
   // the connection also sends its own watchframes, serverinfo, getplayers and getbans
-  const sentByTests = (stub: StubRcon) => {
-    const own = ['watchframes', 'serverinfo', 'getplayers', 'getbans']
+  const ownCommands = ['watchframes', 'serverinfo', 'getplayers', 'getbans']
+  const testSent = (stub: StubRcon) => {
     return stub.sent.filter((c) => {
-      return !own.includes(c.cmd)
-    }).length
+      return !ownCommands.includes(c.cmd)
+    })
+  }
+
+  const sentByTests = (stub: StubRcon) => {
+    return testSent(stub).length
   }
 
   const lastSent = (stub: StubRcon) => {
-    return stub.sent.at(-1)
+    return testSent(stub).at(-1)
   }
 
   const auditRows = (serverId: string, action: string) => {
