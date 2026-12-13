@@ -97,14 +97,14 @@ export const InviteForm = (): JSX.Element => {
 
       <form.AppForm>
         <form.Form className="space-y-4">
-          <div className="flex items-end gap-2">
+          <div className="flex flex-wrap items-end gap-2">
             <form.AppField name="email">
               {(field) => {
                 return (
                   <field.TextField
                     id="invite-email"
                     label={m.common_email()}
-                    className="flex-1"
+                    className="min-w-48 flex-1"
                     type="email"
                     autoComplete="off"
                     required
