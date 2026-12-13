@@ -29,6 +29,34 @@ import type { Handler } from '../../lib/server.js'
 import { toWire } from '../../lib/wire.js'
 import type { getPlayerSchema, listPlayersSchema } from './schemas.js'
 
+const toSteamProfile = (row: typeof steamProfile.$inferSelect) => {
+  return {
+    accountCreatedAt: row.accountCreatedAt?.toISOString() ?? null,
+    profileVisibility: row.profileVisibility,
+    vacBanned: row.vacBanned,
+    vacBanCount: row.vacBanCount,
+    gameBanCount: row.gameBanCount,
+    communityBanned: row.communityBanned,
+    economyBan: row.economyBan,
+    lastBanAt: row.lastBanAt?.toISOString() ?? null,
+  }
+}
+
+const toIpInfo = (row: typeof ipInfo.$inferSelect) => {
+  return {
+    country: row.country,
+    countryCode: row.countryCode,
+    region: row.region,
+    city: row.city,
+    isp: row.isp,
+    org: row.org,
+    asn: row.asn,
+    proxy: row.proxy,
+    hosting: row.hosting,
+    mobile: row.mobile,
+  }
+}
+
 const hasSession = (
   db: DbClient,
   organizationId: string,
@@ -259,13 +287,12 @@ export const getPlayer: Handler<typeof getPlayerSchema> = async (request) => {
     sessions: sessions.map(toWire),
     names: names.map(toWire),
     ips: ips.map((entry) => {
-      const info =
-        infos.find(({ ip }) => {
-          return ip === entry.ip
-        }) ?? null
-      return { ...toWire(entry), info }
+      const info = infos.find(({ ip }) => {
+        return ip === entry.ip
+      })
+      return { ...toWire(entry), info: info ? toIpInfo(info) : null }
     }),
-    steamProfile: profile ? toWire(profile) : null,
+    steamProfile: profile ? toSteamProfile(profile) : null,
     bans: bans.map(toWire),
   }
 }

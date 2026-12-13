@@ -1,11 +1,8 @@
 import { can } from '@ormod/auth'
 import type { DbClient, SQL } from '@ormod/database'
-import { and, desc, eq, player, playerNote, user } from '@ormod/database'
-import {
-  NoteNotFound,
-  NoteNotYours,
-  PlayerNotFound,
-} from '../../../../lib/errors.js'
+import { and, desc, eq, playerNote, user } from '@ormod/database'
+import { assertPlayer } from '../../../../lib/assert-player.js'
+import { NoteNotFound, NoteNotYours } from '../../../../lib/errors.js'
 import type { Handler } from '../../../../lib/server.js'
 import { toWire } from '../../../../lib/wire.js'
 import type {
@@ -44,23 +41,6 @@ const findNotes = async (db: DbClient, where: SQL | undefined) => {
       author: authorId ? { id: authorId, name: authorName! } : null,
     }
   })
-}
-
-const assertPlayer = async (
-  db: DbClient,
-  organizationId: string,
-  steamId: string
-): Promise<void> => {
-  const [row] = await db
-    .select({ id: player.id })
-    .from(player)
-    .where(
-      and(
-        eq(player.organizationId, organizationId),
-        eq(player.steamId, steamId)
-      )
-    )
-  if (!row) throw new PlayerNotFound()
 }
 
 const assertAuthor = async (

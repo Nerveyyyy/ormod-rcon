@@ -1,5 +1,6 @@
 import type { SQL } from '@ormod/database'
 import { and, eq, ilike, or, watchedPlayer } from '@ormod/database'
+import { assertPlayer } from '../../../lib/assert-player.js'
 import { assertServers } from '../../../lib/assert-server.js'
 import { PlayerAlreadyWatched, WatchNotFound } from '../../../lib/errors.js'
 import { escapeLike, paginate } from '../../../lib/paginate.js'
@@ -72,6 +73,7 @@ export const watchPlayer: Handler<typeof watchPlayerSchema> = async (
 ) => {
   const { db } = request.server
   const { organizationId, userId } = request.member
+  await assertPlayer(db, organizationId, request.body.steamId)
   await assertServers(db, organizationId, request.body.serverIds)
   const [row] = await db
     .insert(watchedPlayer)

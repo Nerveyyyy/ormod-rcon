@@ -4,7 +4,9 @@ import {
   eq,
   member as memberTable,
   organization,
+  schedule,
   server,
+  webhookRule,
 } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -143,6 +145,51 @@ describe('/api/servers', () => {
       const gone = await call(app, owner, 'GET', `/api/servers/${made.id}`)
       expect(gone.statusCode).toBe(404)
       expect(gone.json().code).toBe('SERVER_NOT_FOUND')
+    })
+  })
+
+  describe('delete', () => {
+    it('removes the server id from webhook rules and schedules', async () => {
+      const [org] = await app.db.select().from(organization)
+      const organizationId = org!.id
+      const gone = await add()
+      const kept = await add()
+      const [rule] = await app.db
+        .insert(webhookRule)
+        .values({
+          organizationId,
+          name: 'Rule',
+          url: 'x',
+          kind: 'restart',
+          options: {},
+          serverIds: [gone.id, kept.id],
+        })
+        .returning()
+      const [timed] = await app.db
+        .insert(schedule)
+        .values({
+          organizationId,
+          name: 'Timed',
+          action: 'announce',
+          params: { message: 'hi' },
+          serverIds: [gone.id],
+          pattern: '0 0 1 1 *',
+        })
+        .returning()
+
+      const res = await call(app, owner, 'DELETE', `/api/servers/${gone.id}`)
+      expect(res.statusCode).toBe(204)
+
+      const [ruleAfter] = await app.db
+        .select()
+        .from(webhookRule)
+        .where(eq(webhookRule.id, rule!.id))
+      const [timedAfter] = await app.db
+        .select()
+        .from(schedule)
+        .where(eq(schedule.id, timed!.id))
+      expect(ruleAfter?.serverIds).toEqual([kept.id])
+      expect(timedAfter?.serverIds).toEqual([])
     })
   })
 

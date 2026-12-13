@@ -72,12 +72,22 @@ export default fp<QueuesPluginOptions>(
       fastify.decorate('queues', undefined)
       return
     }
+    let down = false
     const connection = createRedisClient(fastify.config.REDIS_URL, {
       // blocking worker commands must wait, not fail after a few retries
       maxRetriesPerRequest: null,
       onError: (err) => {
-        fastify.log.error({ err }, 'queue redis error')
+        if (!down) {
+          down = true
+          fastify.log.error({ err }, 'queue redis is unreachable')
+        }
       },
+    })
+    connection.client.on('ready', () => {
+      if (down) {
+        down = false
+        fastify.log.info('queue redis is reachable again')
+      }
     })
     const queues = new JobQueues(connection, fastify.log)
     fastify.decorate('queues', queues)

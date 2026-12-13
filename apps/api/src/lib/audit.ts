@@ -11,15 +11,17 @@ const SECRET_FIELDS = new Set([
   'key',
 ])
 
+const isSecret = (key: string): boolean => {
+  const name = key.toLowerCase()
+  return SECRET_FIELDS.has(name) || name.includes('password')
+}
+
 export const redact = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(redact)
   if (value === null || typeof value !== 'object') return value
   return Object.fromEntries(
     Object.entries(value).map(([key, field]) => {
-      return [
-        key,
-        SECRET_FIELDS.has(key.toLowerCase()) ? '[redacted]' : redact(field),
-      ]
+      return [key, isSecret(key) ? '[redacted]' : redact(field)]
     })
   )
 }

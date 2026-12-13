@@ -22,6 +22,16 @@ describe('redact', () => {
     })
   })
 
+  it('replaces any key that contains password, whatever its case', () => {
+    expect(
+      redact({ ServerPassword: 'a', adminPassword2: 'b', passwordHint: 'c' })
+    ).toEqual({
+      ServerPassword: '[redacted]',
+      adminPassword2: '[redacted]',
+      passwordHint: '[redacted]',
+    })
+  })
+
   it('leaves plain values alone', () => {
     expect(redact('text')).toBe('text')
     expect(redact(null)).toBeNull()

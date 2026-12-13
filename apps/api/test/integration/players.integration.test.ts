@@ -362,6 +362,32 @@ describe('players, notes, logs and audit', () => {
           return i.ip === '2.2.2.2'
         }).info
       ).toBeNull()
+      expect(body.steamProfile).toEqual({
+        accountCreatedAt: null,
+        profileVisibility: 'private',
+        vacBanned: null,
+        vacBanCount: null,
+        gameBanCount: null,
+        communityBanned: null,
+        economyBan: null,
+        lastBanAt: null,
+      })
+      expect(
+        body.ips.find((i: { ip: string }) => {
+          return i.ip === '1.1.1.1'
+        }).info
+      ).toEqual({
+        country: 'Norway',
+        countryCode: null,
+        region: null,
+        city: null,
+        isp: null,
+        org: null,
+        asn: null,
+        proxy: null,
+        hosting: null,
+        mobile: null,
+      })
       expect(body.bans).toEqual(
         expect.arrayContaining([
           expect.objectContaining({

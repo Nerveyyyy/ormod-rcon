@@ -719,6 +719,40 @@ describe('/api/schedules', () => {
       expect(await audits(bad.id, 'server.announce')).toHaveLength(0)
     })
 
+    it('logs the offline server a run skips', async () => {
+      const offline = await makeServer(false)
+      const { id } = await make(owner, {
+        name: 'Skipped',
+        serverIds: [offline.id],
+      })
+      const infos = vi.spyOn(app.log, 'info')
+      await run(id)
+      expect(infos).toHaveBeenCalledWith(
+        { scheduleId: id, serverId: offline.id },
+        'scheduled run skipped an offline server'
+      )
+      infos.mockRestore()
+    })
+
+    it('logs a failed audit insert apart from the command that ran', async () => {
+      const { id: serverId, stub } = await makeServer()
+      const { id } = await make(owner, { name: 'Audit', serverIds: [serverId] })
+      const failAudit = (record: { topic: string }) => {
+        if (record.topic === 'panel_audit') throw new Error('audit down')
+      }
+      app.live.on('record', failAudit)
+      const errors = vi.spyOn(app.log, 'error')
+      await run(id)
+      app.live.off('record', failAudit)
+      const messages = errors.mock.calls.map(([, message]) => {
+        return message
+      })
+      errors.mockRestore()
+      expect(commands(stub, 'announce')).toHaveLength(1)
+      expect(messages).toContain('scheduled action audit failed')
+      expect(messages).not.toContain('scheduled action failed')
+    })
+
     it('skips a disabled or deleted schedule', async () => {
       const { id: serverId, stub } = await makeServer()
       const { id } = await make(owner, {

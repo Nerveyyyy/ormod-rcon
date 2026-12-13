@@ -1,6 +1,16 @@
 import { randomUUIDv7 } from 'node:crypto'
 import type { DbClient, SQL } from '@ormod/database'
-import { and, eq, ilike, isUniqueViolation, or, server } from '@ormod/database'
+import {
+  and,
+  eq,
+  ilike,
+  isUniqueViolation,
+  or,
+  schedule,
+  server,
+  sql,
+  webhookRule,
+} from '@ormod/database'
 import { ownServer } from '../../lib/assert-server.js'
 import { ServerExists, ServerNotFound } from '../../lib/errors.js'
 import { escapeLike, paginate } from '../../lib/paginate.js'
@@ -172,11 +182,25 @@ export const deleteServer: Handler<typeof deleteServerSchema> = async (
   reply
 ) => {
   const { db, rcon } = request.server
+  const { organizationId } = request.member
   const { serverId } = request.params
-  const rows = await db
-    .delete(server)
-    .where(ownServer(request.member.organizationId, serverId))
-    .returning({ id: server.id })
+  const rows = await db.transaction(async (tx) => {
+    const deleted = await tx
+      .delete(server)
+      .where(ownServer(organizationId, serverId))
+      .returning({ id: server.id })
+    if (deleted[0]) {
+      for (const table of [webhookRule, schedule]) {
+        await tx
+          .update(table)
+          .set({
+            serverIds: sql`array_remove(${table.serverIds}, ${serverId})`,
+          })
+          .where(eq(table.organizationId, organizationId))
+      }
+    }
+    return deleted
+  })
   if (!rows[0]) throw new ServerNotFound()
   await rcon.delete(serverId)
   return reply.code(204).send()

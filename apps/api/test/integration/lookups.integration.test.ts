@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import type { playerSession } from '@ormod/database'
-import { inArray, ipInfo, steamProfile } from '@ormod/database'
+import { eq, inArray, ipInfo, steamProfile } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { DAY_MS } from '../../src/lib/schemas.js'
@@ -262,11 +262,49 @@ describe('lookups', () => {
     })
   })
 
+  describe('failing', () => {
+    it('logs a failing lookup once and its recovery once', async () => {
+      let down = true
+      vi.stubGlobal('fetch', async (input: string | URL) => {
+        const url = String(input)
+        calls.push({ url })
+        if (!url.includes('ip-api.com')) throw new Error('unexpected request')
+        if (down) return new Response(null, { status: 500 })
+        return Response.json([{ status: 'success', query: '9.9.9.9' }])
+      })
+      await boot({ IP_LOOKUP_ENABLED: 'true', STEAM_API_KEY: undefined })
+      const error = vi.spyOn(app.log, 'error')
+      const info = vi.spyOn(app.log, 'info')
+      join('76561198000000031', '9.9.9.9', null)
+
+      await vi.waitFor(() => {
+        expect(calls.length).toBeGreaterThanOrEqual(3)
+      })
+      const failed = error.mock.calls.filter(([, message]) => {
+        return message === 'lookup failed'
+      })
+      expect(failed).toHaveLength(1)
+
+      down = false
+      await vi.waitFor(async () => {
+        const rows = await app.db
+          .select()
+          .from(ipInfo)
+          .where(eq(ipInfo.ip, '9.9.9.9'))
+        expect(rows).toHaveLength(1)
+      })
+      const recovered = info.mock.calls.filter(([, message]) => {
+        return message === 'lookup works again'
+      })
+      expect(recovered).toHaveLength(1)
+    })
+  })
+
   describe('disabled', () => {
     it('queues nothing without the flag or the key', async () => {
       stubFetch()
       await boot({ IP_LOOKUP_ENABLED: 'false', STEAM_API_KEY: undefined })
-      join('76561198000000031', '9.9.9.9', null)
+      join('76561198000000031', '1.1.1.1', null)
       await sleep(300)
 
       expect(calls).toHaveLength(0)

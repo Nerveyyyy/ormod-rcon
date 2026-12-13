@@ -29,6 +29,16 @@ export interface LiveEvents {
   status: [Origin & { status: ConnectionStatus }]
   info: [Origin & { info: ServerInfo }]
   record: [LiveRecord]
+  // a ban or kick the panel sent, once per action
+  moderation: [
+    {
+      organizationId: string
+      kind: 'ban' | 'kick'
+      steamId: string
+      reason: string | null
+      serverIds: string[]
+    },
+  ]
 }
 
 export type Live = EventEmitter<LiveEvents>

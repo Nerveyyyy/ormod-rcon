@@ -4,10 +4,12 @@ import {
   anticheatAlert,
   ban,
   eq,
+  gt,
   gte,
   inArray,
   ipInfo,
   isNull,
+  or,
   organizationSettings,
   playerSession,
   sql,
@@ -118,7 +120,8 @@ export const computeFlags = async (
         and(
           eq(ban.steamId, playerSession.steamId),
           eq(ban.organizationId, organizationId),
-          isNull(ban.liftedAt)
+          isNull(ban.liftedAt),
+          or(isNull(ban.expiresAt), gt(ban.expiresAt, new Date()))
         )
       )
       .where(

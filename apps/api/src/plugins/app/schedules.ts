@@ -170,11 +170,22 @@ export default fp(
         try {
           client = rcon.client(serverId, row.organizationId)
         } catch {
-          // offline or disabled, the run skips it
+          log.info(
+            { scheduleId: row.id, serverId },
+            'scheduled run skipped an offline server'
+          )
           return
         }
         try {
           await run(client, job)
+        } catch (err) {
+          log.error(
+            { err, scheduleId: row.id, serverId },
+            'scheduled action failed'
+          )
+          return
+        }
+        try {
           await recordAudit(db, live, {
             organizationId: row.organizationId,
             actorType: 'schedule',
@@ -193,7 +204,7 @@ export default fp(
         } catch (err) {
           log.error(
             { err, scheduleId: row.id, serverId },
-            'scheduled action failed'
+            'scheduled action audit failed'
           )
         }
       }

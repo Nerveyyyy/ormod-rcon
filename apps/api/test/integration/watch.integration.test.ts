@@ -4,6 +4,7 @@ import {
   eq,
   organization,
   organizationSettings,
+  player,
   playerSession,
   playerSnapshot,
   user,
@@ -112,6 +113,17 @@ describe('watched players', () => {
     })
   }
 
+  const seen = async (id: string) => {
+    await app.db.insert(player).values({
+      organizationId,
+      steamId: id,
+      name: 'Rook',
+      firstSeenAt: new Date(),
+      lastSeenAt: new Date(),
+    })
+    return id
+  }
+
   const watch = (id: string, serverIds: string[] = []) => {
     return app.db
       .insert(watchedPlayer)
@@ -159,7 +171,7 @@ describe('watched players', () => {
 
   describe('/api/players/watched', () => {
     it('adds a player, audits it and refuses a second add', async () => {
-      const id = steamId()
+      const id = await seen(steamId())
       const server = await insertServer(app, organizationId)
       const res = await call(app, admin, 'POST', '/api/players/watched', {
         steamId: id,
@@ -194,8 +206,17 @@ describe('watched players', () => {
       expect(again.json().code).toBe('PLAYER_ALREADY_WATCHED')
     })
 
+    it('refuses a player the panel has not seen', async () => {
+      const res = await call(app, owner, 'POST', '/api/players/watched', {
+        steamId: steamId(),
+        reason: 'unseen',
+      })
+      expect(res.statusCode).toBe(404)
+      expect(res.json().code).toBe('PLAYER_NOT_FOUND')
+    })
+
     it('defaults to every server and rejects bad input', async () => {
-      const id = steamId()
+      const id = await seen(steamId())
       const res = await call(app, owner, 'POST', '/api/players/watched', {
         steamId: id,
         reason: 'new account',
@@ -220,7 +241,7 @@ describe('watched players', () => {
     it('rejects a server of another community', async () => {
       const foreign = await insertServer(app, otherOrganizationId)
       const res = await call(app, owner, 'POST', '/api/players/watched', {
-        steamId: steamId(),
+        steamId: await seen(steamId()),
         reason: 'x',
         serverIds: [foreign],
       })

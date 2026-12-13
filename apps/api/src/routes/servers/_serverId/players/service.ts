@@ -40,7 +40,16 @@ export const kickPlayer: Handler<typeof kickPlayerSchema> = async (
   request,
   reply
 ) => {
-  await request.rcon.players.kick(request.params.steamId, request.body?.reason)
+  const { steamId, serverId } = request.params
+  const reason = request.body?.reason
+  await request.rcon.players.kick(steamId, reason)
+  request.server.live.emit('moderation', {
+    organizationId: request.member.organizationId,
+    kind: 'kick',
+    steamId,
+    reason: reason ?? null,
+    serverIds: [serverId],
+  })
   return reply.code(204).send()
 }
 

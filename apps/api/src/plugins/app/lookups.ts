@@ -283,20 +283,25 @@ export default fp<LookupsPluginOptions>(
           { every: opts.lookupIntervalMs ?? 5_000 },
           { opts: { removeOnComplete: true, removeOnFail: true } }
         )
-      queues
-        .worker(name, async () => {
-          const ids = await redis.spop(pending, BATCH_SIZE)
-          if (ids.length === 0) return
-          try {
-            await run(ids)
-          } catch (err) {
-            await redis.sadd(pending, ...ids)
-            throw err
+      let failing = false
+      queues.worker(name, async () => {
+        const ids = await redis.spop(pending, BATCH_SIZE)
+        if (ids.length === 0) return
+        try {
+          await run(ids)
+        } catch (err) {
+          await redis.sadd(pending, ...ids)
+          if (!failing) {
+            failing = true
+            log.error({ err, queue: name }, 'lookup failed')
           }
-        })
-        .on('failed', (_job, err) => {
-          log.error({ err, queue: name }, 'lookup failed')
-        })
+          throw err
+        }
+        if (failing) {
+          failing = false
+          log.info({ queue: name }, 'lookup works again')
+        }
+      })
     }
 
     live.on('record', (record) => {

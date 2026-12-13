@@ -184,7 +184,7 @@ export const banPlayer: Handler<typeof banPlayerSchema> = async (
   request,
   reply
 ) => {
-  const { db, log, rcon } = request.server
+  const { db, live, log, rcon } = request.server
   const { organizationId, userId } = request.member
   const { steamId, reason, scope } = request.body
   const serverIds = [...new Set(request.body.serverIds ?? [])]
@@ -263,6 +263,19 @@ export const banPlayer: Handler<typeof banPlayerSchema> = async (
       )
     )
   }
+  live.emit('moderation', {
+    organizationId,
+    kind: 'ban',
+    steamId,
+    reason,
+    serverIds: rows
+      .filter((row) => {
+        return !failed.includes(row)
+      })
+      .map((row) => {
+        return row.serverId
+      }),
+  })
   return reply.code(201).send({
     ...(await loadBan(db, banId)),
     failedServerIds: [
@@ -300,6 +313,7 @@ export const liftBan: Handler<typeof liftBanSchema> = async (request) => {
   const reachable = active.filter((row) => {
     return online.has(row.serverId)
   })
+  if (reachable.length === 0) throw new ServerOffline()
   // marked before the commands, so the game's echo finds nothing to lift
   const marked =
     reachable.length === 0

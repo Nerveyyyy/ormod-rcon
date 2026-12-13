@@ -458,6 +458,24 @@ describe('/api/bans', () => {
       })
     })
 
+    it('answers 409 and marks nothing when every server is offline', async () => {
+      const steamId = steam()
+      const only = await makeServer()
+      const created = await placeBan({ steamId, reason: 'x', scope: 'all' })
+      app.rcon.remove(only.id)
+
+      const res = await call(
+        app,
+        admin,
+        'POST',
+        `/api/bans/${created.id}/lift`,
+        {}
+      )
+      expect(res.statusCode).toBe(409)
+      expect(res.json().code).toBe('SERVER_OFFLINE')
+      expect(await activeServers(steamId)).toEqual([only.id])
+    })
+
     it('lifts the ban once its last row is lifted and keeps the rows', async () => {
       const steamId = steam()
       const { stub } = await makeServer()

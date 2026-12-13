@@ -59,7 +59,12 @@ export const KindOptions = z.discriminatedUnion('kind', [
 
 export type KindOptions = z.output<typeof KindOptions>
 
-const DISCORD_HOSTS = new Set(['discord.com', 'discordapp.com'])
+const DISCORD_HOSTS = new Set([
+  'discord.com',
+  'discordapp.com',
+  'ptb.discord.com',
+  'canary.discord.com',
+])
 
 // the url holds the webhook token and the api posts to it, so it must be a
 // Discord webhook and nothing else

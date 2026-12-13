@@ -4,6 +4,7 @@ import {
   banServer,
   eq,
   gt,
+  inArray,
   isNull,
   server,
   sql,
@@ -14,7 +15,7 @@ import fp from 'fastify-plugin'
 import type { Message } from '../../lib/discord.js'
 import { postToDiscord } from '../../lib/discord.js'
 import { computeFlags } from '../../lib/player-flags.js'
-import type { LiveRecord } from '../../rcon/live.js'
+import type { LiveEvents, LiveRecord } from '../../rcon/live.js'
 import type { KindOptions } from '../../routes/webhooks/schemas.js'
 
 export interface WebhooksPluginOptions {
@@ -32,6 +33,8 @@ interface Delivery {
   ruleId: string
   serverId: string
   message: Message
+  // set when the post covers several servers
+  footer?: string
 }
 
 const DELIVERY: JobsOptions = {
@@ -39,6 +42,10 @@ const DELIVERY: JobsOptions = {
   backoff: { type: 'exponential', delay: 2_000 },
   removeOnComplete: true,
   removeOnFail: 100,
+}
+
+const kickMarker = (serverId: string, steamId: string): string => {
+  return `kick:${serverId}:${steamId}`
 }
 
 const down = (state?: string): boolean => {
@@ -55,7 +62,7 @@ export default fp<WebhooksPluginOptions>(
       .worker(
         'discord',
         async (job) => {
-          const { ruleId, serverId, message } = job.data as Delivery
+          const { ruleId, serverId, message, footer } = job.data as Delivery
           const [row] = await db
             .select({ url: webhookRule.url, serverName: server.name })
             .from(webhookRule)
@@ -67,7 +74,7 @@ export default fp<WebhooksPluginOptions>(
           await postToDiscord(
             encrypter.decrypt(row.url, ruleId),
             message,
-            row.serverName ?? 'Unknown server'
+            footer ?? row.serverName ?? 'Unknown server'
           )
         },
         { concurrency: 5 }
@@ -78,11 +85,8 @@ export default fp<WebhooksPluginOptions>(
         }
       })
 
-    const rulesOf = async <K extends Kind>(
-      {
-        organizationId,
-        serverId,
-      }: { organizationId: string; serverId: string },
+    const enabledRules = async <K extends Kind>(
+      organizationId: string,
       kind: K
     ): Promise<RuleOf<K>[]> => {
       const rows = await db
@@ -95,20 +99,31 @@ export default fp<WebhooksPluginOptions>(
             eq(webhookRule.enabled, true)
           )
         )
-      return rows
-        .filter((row) => {
-          return row.serverIds.length === 0 || row.serverIds.includes(serverId)
-        })
-        .map((row) => {
-          return row as RuleOf<K>
-        })
+      return rows as RuleOf<K>[]
     }
 
-    const send = async (rules: Rule[], serverId: string, message: Message) => {
+    const rulesOf = async <K extends Kind>(
+      {
+        organizationId,
+        serverId,
+      }: { organizationId: string; serverId: string },
+      kind: K
+    ): Promise<RuleOf<K>[]> => {
+      return (await enabledRules(organizationId, kind)).filter((rule) => {
+        return rule.serverIds.length === 0 || rule.serverIds.includes(serverId)
+      })
+    }
+
+    const send = async (
+      rules: Rule[],
+      serverId: string,
+      message: Message,
+      footer?: string
+    ) => {
       for (const rule of rules) {
         await discord.add(
           'send',
-          { ruleId: rule.id, serverId, message } satisfies Delivery,
+          { ruleId: rule.id, serverId, message, footer } satisfies Delivery,
           DELIVERY
         )
       }
@@ -233,6 +248,9 @@ export default fp<WebhooksPluginOptions>(
       const { data, serverId } = record
       if ((data.kind !== 'ban' && data.kind !== 'kick') || !data.steamId) return
       const isBan = data.kind === 'ban'
+      // a panel kick leaves a marker, its echo takes it and posts nothing
+      if (!isBan && (await redis.del(kickMarker(serverId, data.steamId))))
+        return
       const matching = (await rulesOf(record, 'moderation')).filter((rule) => {
         return isBan ? rule.options.bans : rule.options.kicks
       })
@@ -261,6 +279,46 @@ export default fp<WebhooksPluginOptions>(
         ],
         at: data.occurredAt.toISOString(),
       })
+    }
+
+    const panelModeration = async (action: LiveEvents['moderation'][0]) => {
+      const { organizationId, kind, steamId, reason, serverIds } = action
+      if (kind === 'kick') {
+        await redis.set(kickMarker(serverIds[0]!, steamId), '1', 'PX', 10_000)
+      }
+      if (serverIds.length === 0) return
+      const servers = await db
+        .select({ id: server.id, name: server.name })
+        .from(server)
+        .where(inArray(server.id, serverIds))
+      const isBan = kind === 'ban'
+      const rules = await enabledRules(organizationId, 'moderation')
+      for (const rule of rules) {
+        if (!(isBan ? rule.options.bans : rule.options.kicks)) continue
+        const hit = servers.filter(({ id }) => {
+          return rule.serverIds.length === 0 || rule.serverIds.includes(id)
+        })
+        if (hit.length === 0) continue
+        const names = hit
+          .map(({ name }) => {
+            return name
+          })
+          .join(', ')
+        await send(
+          [rule],
+          hit[0]!.id,
+          {
+            title: isBan ? 'Player banned' : 'Player kicked',
+            fields: [
+              { name: 'Player', value: steamId },
+              { name: 'Reason', value: reason ?? '-' },
+              { name: 'Servers', value: names },
+            ],
+            at: new Date().toISOString(),
+          },
+          names
+        )
+      }
     }
 
     const checkFlaggedJoin = async (record: RecordOf<'session'>) => {
@@ -373,6 +431,9 @@ export default fp<WebhooksPluginOptions>(
           guard(flaggedJoin(record))
           break
       }
+    })
+    live.on('moderation', (action) => {
+      guard(panelModeration(action))
     })
     live.on('status', (origin) => {
       guard(serverUpOrDown(origin, origin.status.state))

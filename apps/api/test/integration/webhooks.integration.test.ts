@@ -21,7 +21,7 @@ import {
   vi,
 } from 'vitest'
 import { DAY_MS } from '../../src/lib/schemas.js'
-import { asUser, call, startApp } from '../helpers/integration.js'
+import { asUser, call, settle, startApp } from '../helpers/integration.js'
 import type { StubRcon } from '../helpers/stub-rcon.js'
 import { stubFactory } from '../helpers/stub-rcon.js'
 
@@ -197,7 +197,7 @@ describe('/api/webhooks', () => {
       ['http', 'http://discord.com/api/webhooks/1/abc'],
       ['another host', 'https://example.com/api/webhooks/1/abc'],
       ['a lookalike host', 'https://discord.com.evil.test/api/webhooks/1/abc'],
-      ['a subdomain', 'https://canary.discord.com/api/webhooks/1/abc'],
+      ['a subdomain', 'https://evil.discord.com/api/webhooks/1/abc'],
       ['credentials', 'https://user:pw@discord.com/api/webhooks/1/abc'],
       ['a port', 'https://discord.com:8443/api/webhooks/1/abc'],
       ['another path', 'https://discord.com/channels/1/2'],
@@ -206,14 +206,12 @@ describe('/api/webhooks', () => {
       expect(res.statusCode).toBe(400)
     })
 
-    it('accepts discordapp.com', async () => {
-      const res = await call(
-        app,
-        owner,
-        'POST',
-        '/api/webhooks',
-        body({ url: 'https://discordapp.com/api/webhooks/1/abc' })
-      )
+    it.each([
+      'https://discordapp.com/api/webhooks/1/abc',
+      'https://ptb.discord.com/api/webhooks/1/abc',
+      'https://canary.discord.com/api/webhooks/1/abc',
+    ])('accepts %s', async (url) => {
+      const res = await call(app, owner, 'POST', '/api/webhooks', body({ url }))
       expect(res.statusCode).toBe(201)
     })
 
@@ -725,6 +723,93 @@ describe('/api/webhooks', () => {
         // the panel ban does not cover this server, so this ban is the game's
         elsewhere.stub.gameEvent(game('player.ban'), randomUUIDv7())
         await expectPosts(rule, 1)
+      })
+    })
+
+    describe('panel moderation', () => {
+      const game = (name: 'player.kick' | 'player.ban') => {
+        return { name, steamId: STEAM, reason: 'rule 1' }
+      }
+
+      const online = async () => {
+        const made = await makeServer()
+        made.stub.becomeReady()
+        await vi.waitFor(() => {
+          expect(app.rcon.status(made.id).state).toBe('online')
+        })
+        await settle(app, made.stub)
+        return made
+      }
+
+      const fieldOf = (post: Post | undefined, name: string) => {
+        return post?.body.embeds[0]?.fields.find((field) => {
+          return field.name === name
+        })?.value
+      }
+
+      it('posts a panel kick once and nothing for its echo', async () => {
+        const { id, stub, name } = await online()
+        const rule = await makeRule('moderation', { bans: true, kicks: true })
+        const res = await call(
+          app,
+          owner,
+          'POST',
+          `/api/servers/${id}/players/${STEAM}/kick`,
+          { reason: 'afk' }
+        )
+        expect(res.statusCode).toBe(204)
+        await expectPosts(rule, 1)
+        const [post] = await postsOfRule(rule)
+        expect(post?.body.embeds[0]?.title).toBe('Player kicked')
+        expect(fieldOf(post, 'Reason')).toBe('afk')
+        expect(fieldOf(post, 'Servers')).toBe(name)
+
+        stub.gameEvent(game('player.kick'), randomUUIDv7())
+        await expectQuiet(rule, 1)
+        // the echo used the marker up, so the next kick is the game's
+        stub.gameEvent(game('player.kick'), randomUUIDv7())
+        await expectPosts(rule, 2)
+      })
+
+      it('posts a panel ban once per rule with the servers it hit', async () => {
+        const first = await online()
+        const second = await online()
+        const outside = await online()
+        const all = await makeRule('moderation', { bans: true, kicks: false })
+        const scoped = await makeRule(
+          'moderation',
+          { bans: true, kicks: false },
+          { serverIds: [first.id] }
+        )
+        const elsewhere = await makeRule(
+          'moderation',
+          { bans: true, kicks: false },
+          { serverIds: [outside.id] }
+        )
+        const res = await call(app, owner, 'POST', '/api/bans', {
+          steamId: STEAM,
+          reason: 'cheating',
+          scope: 'servers',
+          serverIds: [first.id, second.id],
+        })
+        expect(res.statusCode).toBe(201)
+
+        await expectPosts(all, 1)
+        await expectPosts(scoped, 1)
+        const [post] = await postsOfRule(all)
+        expect(post?.body.embeds[0]?.title).toBe('Player banned')
+        expect(fieldOf(post, 'Servers')?.split(', ').sort()).toEqual(
+          [first.name, second.name].sort()
+        )
+        expect(fieldOf((await postsOfRule(scoped))[0], 'Servers')).toBe(
+          first.name
+        )
+
+        first.stub.gameEvent(game('player.ban'), randomUUIDv7())
+        second.stub.gameEvent(game('player.ban'), randomUUIDv7())
+        await expectQuiet(all, 1)
+        await expectQuiet(scoped, 1, 0)
+        await expectQuiet(elsewhere, 0, 0)
       })
     })
 

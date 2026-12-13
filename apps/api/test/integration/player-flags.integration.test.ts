@@ -214,6 +214,20 @@ describe('player flags', () => {
       expect(await flagsOf(banned)).toEqual([])
     })
 
+    it('ignores a ban that has expired', async () => {
+      const [player, banned] = [steamId(), steamId()]
+      await session(player, '42.0.0.1')
+      await session(banned, '42.0.0.1')
+      await banPlayer(banned, { expiresAt: new Date(Date.now() - 1000) })
+      expect(await flagsOf(player)).toEqual([])
+
+      const [later, laterBanned] = [steamId(), steamId()]
+      await session(later, '42.0.0.2')
+      await session(laterBanned, '42.0.0.2')
+      await banPlayer(laterBanned, { expiresAt: new Date(Date.now() + DAY_MS) })
+      expect(await flagsOf(later)).toEqual(['shared_ip_with_banned'])
+    })
+
     it('ignores a lifted ban, another ip and a ban in another org', async () => {
       const [lifted, apart, foreign] = [steamId(), steamId(), steamId()]
       const [liftedBanned, apartBanned, foreignBanned] = [
