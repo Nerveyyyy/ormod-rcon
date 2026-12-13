@@ -2,18 +2,21 @@ import { randomUUIDv7 } from 'node:crypto'
 import {
   anticheatAlert,
   ban,
+  eq,
   ipInfo,
   organization,
   organizationSettings,
+  player,
   playerSession,
   steamProfile,
+  watchedPlayer,
 } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { computeFlags, loadFlagSettings } from '../../src/lib/player-flags.js'
 import type { PlayerFlag } from '../../src/lib/schemas.js'
 import { DAY_MS } from '../../src/lib/schemas.js'
-import { insertServer, startApp } from '../helpers/integration.js'
+import { asUser, call, insertServer, startApp } from '../helpers/integration.js'
 
 const ago = (days: number) => {
   return new Date(Date.now() - days * DAY_MS)
@@ -338,6 +341,205 @@ describe('player flags', () => {
         watchIntervalMinutes: 15,
       })
       expect(await flagsOf(id)).toEqual(['anticheat'])
+    })
+  })
+
+  describe('player list filters', () => {
+    let cookie = ''
+    let hubOrganizationId = ''
+    let hubServerId = ''
+    let secondServerId = ''
+    const watched = steamId()
+    const vpn = steamId()
+    const fresh = steamId()
+    const priv = steamId()
+    const bans = steamId()
+    const sharing = steamId()
+    const noisy = steamId()
+    const plain = steamId()
+    const banned = steamId()
+
+    const known = (id: string, minutesAgo: number) => {
+      const at = new Date(Date.now() - minutesAgo * 60_000)
+      return app.db.insert(player).values({
+        organizationId: hubOrganizationId,
+        steamId: id,
+        name: id,
+        firstSeenAt: at,
+        lastSeenAt: at,
+      })
+    }
+    const joined = (
+      id: string,
+      ip: string | null,
+      on = hubServerId,
+      open = false
+    ) => {
+      return app.db.insert(playerSession).values({
+        serverId: on,
+        steamId: id,
+        joinedAt: new Date(),
+        leftAt: open ? null : new Date(),
+        name: id,
+        ip,
+      })
+    }
+    const list = async (query: string) => {
+      const res = await call(app, cookie, 'GET', `/api/players?${query}`)
+      expect(res.statusCode).toBe(200)
+      return res.json() as {
+        items: { steamId: string; flags: PlayerFlag[] }[]
+        nextCursor: string | null
+      }
+    }
+    const ids = async (query: string) => {
+      return (await list(query)).items.map((item) => {
+        return item.steamId
+      })
+    }
+
+    beforeAll(async () => {
+      cookie = await asUser(app, 'member')
+      const orgs = await app.db.select().from(organization)
+      hubOrganizationId = orgs.find(({ id }) => {
+        return id !== organizationId && id !== otherOrganizationId
+      })!.id
+      hubServerId = await insertServer(app, hubOrganizationId, 'Hub one')
+      secondServerId = await insertServer(app, hubOrganizationId, 'Hub two')
+
+      const everyone = [
+        watched,
+        vpn,
+        fresh,
+        priv,
+        bans,
+        sharing,
+        noisy,
+        plain,
+        banned,
+      ]
+      for (const [index, id] of everyone.entries()) await known(id, index + 1)
+
+      await app.db.insert(watchedPlayer).values({
+        organizationId: hubOrganizationId,
+        steamId: watched,
+        reason: 'x',
+      })
+      await app.db
+        .insert(ipInfo)
+        .values({ ip: '60.0.0.1', proxy: true, raw: {}, expiresAt: ago(-1) })
+      await joined(vpn, '60.0.0.1')
+      await profile(fresh, { accountCreatedAt: ago(2) })
+      await profile(priv, { profileVisibility: 'private' })
+      await profile(bans, { gameBanCount: 1 })
+      await joined(sharing, '60.0.0.2')
+      await joined(banned, '60.0.0.2')
+      await app.db.insert(ban).values({
+        organizationId: hubOrganizationId,
+        type: 'player',
+        steamId: banned,
+        reason: 'cheating',
+        scope: 'all',
+        source: 'panel',
+      })
+      await app.db.insert(anticheatAlert).values(
+        Array.from({ length: 3 }, () => {
+          return {
+            serverId: hubServerId,
+            occurredAt: ago(1),
+            eventId: randomUUIDv7(),
+            steamId: noisy,
+            violation: 'speed',
+            x: 0,
+            y: 0,
+            z: 0,
+          }
+        })
+      )
+      // online: one on each server
+      await joined(plain, null, hubServerId, true)
+      await joined(watched, null, secondServerId, true)
+    })
+
+    it.each([
+      ['watched', watched],
+      ['vpn', vpn],
+      ['new_account', fresh],
+      ['private_profile', priv],
+      ['game_bans', bans],
+      ['shared_ip_with_banned', sharing],
+      ['anticheat', noisy],
+    ])('filters by the %s flag', async (flag, expected) => {
+      const { items } = await list(`flag=${flag}&limit=100`)
+      expect(
+        items.map((item) => {
+          return item.steamId
+        })
+      ).toEqual([expected])
+      expect(items[0]!.flags).toContain(flag)
+    })
+
+    it('matches any of several flags and pages through them', async () => {
+      const query = 'flag=vpn&flag=new_account&flag=anticheat&flag=watched'
+      // newest first: watched, vpn, fresh, noisy by last seen
+      const first = await list(`${query}&limit=3`)
+      expect(
+        first.items.map((item) => {
+          return item.steamId
+        })
+      ).toEqual([watched, vpn, fresh])
+      expect(first.nextCursor).not.toBeNull()
+      const second = await list(`${query}&limit=3&cursor=${first.nextCursor}`)
+      expect(
+        second.items.map((item) => {
+          return item.steamId
+        })
+      ).toEqual([noisy])
+      expect(second.nextCursor).toBeNull()
+    })
+
+    it('still reports every flag on a filtered row', async () => {
+      await app.db.insert(watchedPlayer).values({
+        organizationId: hubOrganizationId,
+        steamId: priv,
+        reason: 'x',
+      })
+      const { items } = await list('flag=private_profile')
+      expect(items[0]!.flags.sort()).toEqual(['private_profile', 'watched'])
+      await app.db.delete(watchedPlayer).where(eq(watchedPlayer.steamId, priv))
+    })
+
+    it('filters by online and by server', async () => {
+      expect((await ids('online=true')).sort()).toEqual([plain, watched].sort())
+      expect(await ids(`online=true&serverId=${secondServerId}`)).toEqual([
+        watched,
+      ])
+      expect((await ids(`serverId=${hubServerId}`)).sort()).toEqual(
+        [vpn, sharing, banned, plain].sort()
+      )
+      const offline = await ids('online=false&limit=100')
+      expect(offline).not.toContain(plain)
+      expect(offline).not.toContain(watched)
+      expect(offline).toContain(vpn)
+    })
+
+    it('combines a flag with online', async () => {
+      expect(await ids('flag=watched&online=true')).toEqual([watched])
+      expect(await ids('flag=vpn&online=true')).toEqual([])
+    })
+
+    it('rejects an unknown flag and a server of another community', async () => {
+      expect(
+        (await call(app, cookie, 'GET', '/api/players?flag=nope')).statusCode
+      ).toBe(400)
+      const res = await call(
+        app,
+        cookie,
+        'GET',
+        `/api/players?serverId=${otherServerId}`
+      )
+      expect(res.statusCode).toBe(404)
+      expect(res.json().code).toBe('SERVER_NOT_FOUND')
     })
   })
 })

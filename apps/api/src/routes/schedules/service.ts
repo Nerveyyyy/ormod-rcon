@@ -22,7 +22,8 @@ import type {
 
 type Row = typeof schedule.$inferSelect
 
-const toSchedule = (row: Row): Schedule => {
+const toSchedule = (row: Row, nextRuns: Map<string, number>): Schedule => {
+  const next = nextRuns.get(row.id)
   return {
     id: row.id,
     name: row.name,
@@ -32,6 +33,8 @@ const toSchedule = (row: Row): Schedule => {
     tz: row.tz,
     everyMs: row.everyMs,
     runAt: row.runAt?.toISOString() ?? null,
+    nextRunAt:
+      row.enabled && next !== undefined ? new Date(next).toISOString() : null,
     createdByUserId: row.createdByUserId,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -111,7 +114,7 @@ const findSchedule = async (
 export const listSchedules: Handler<typeof listSchedulesSchema> = async (
   request
 ) => {
-  const { db } = request.server
+  const { db, schedules } = request.server
   const query = request.query
   const filters: (SQL | undefined)[] = [
     eq(schedule.organizationId, request.member.organizationId),
@@ -134,7 +137,13 @@ export const listSchedules: Handler<typeof listSchedulesSchema> = async (
         .limit(limit)
     }
   )
-  return { items: items.map(toSchedule), nextCursor }
+  const nextRuns = await schedules.nextRuns()
+  return {
+    items: items.map((row) => {
+      return toSchedule(row, nextRuns)
+    }),
+    nextCursor,
+  }
 }
 
 export const createSchedule: Handler<typeof createScheduleSchema> = async (
@@ -156,19 +165,20 @@ export const createSchedule: Handler<typeof createScheduleSchema> = async (
     })
     .returning()
   await schedules.sync(row!)
-  return reply.code(201).send(toSchedule(row!))
+  return reply.code(201).send(toSchedule(row!, await schedules.nextRuns()))
 }
 
 export const getSchedule: Handler<typeof getScheduleSchema> = async (
   request
 ) => {
-  const { db } = request.server
+  const { db, schedules } = request.server
   return toSchedule(
     await findSchedule(
       db,
       request.member.organizationId,
       request.params.scheduleId
-    )
+    ),
+    await schedules.nextRuns()
   )
 }
 
@@ -187,14 +197,16 @@ export const updateSchedule: Handler<typeof updateScheduleSchema> = async (
   if (request.body.serverIds) {
     await assertServers(db, organizationId, request.body.serverIds)
   }
-  if (Object.keys(request.body).length === 0) return toSchedule(current)
+  if (Object.keys(request.body).length === 0) {
+    return toSchedule(current, await schedules.nextRuns())
+  }
   const [row] = await db
     .update(schedule)
     .set({ ...request.body, runAt: toRunAt(request.body.runAt) })
     .where(eq(schedule.id, current.id))
     .returning()
   await schedules.sync(row!)
-  return toSchedule(row!)
+  return toSchedule(row!, await schedules.nextRuns())
 }
 
 export const deleteSchedule: Handler<typeof deleteScheduleSchema> = async (

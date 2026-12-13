@@ -13,6 +13,7 @@ import {
   ipInfo,
   isNotNull,
   isNull,
+  not,
   or,
   player,
   playerDeath,
@@ -21,10 +22,14 @@ import {
   sql,
   steamProfile,
 } from '@ormod/database'
-import { orgServers } from '../../lib/assert-server.js'
+import { assertServer, orgServers } from '../../lib/assert-server.js'
 import { PlayerNotFound } from '../../lib/errors.js'
 import { escapeLike, paginate } from '../../lib/paginate.js'
-import { computeFlags } from '../../lib/player-flags.js'
+import {
+  computeFlags,
+  flagConditions,
+  loadFlagSettings,
+} from '../../lib/player-flags.js'
 import type { Handler } from '../../lib/server.js'
 import { toWire } from '../../lib/wire.js'
 import type { getPlayerSchema, listPlayersSchema } from './schemas.js'
@@ -89,8 +94,26 @@ export const listPlayers: Handler<typeof listPlayersSchema> = async (
 ) => {
   const { db } = request.server
   const { organizationId } = request.member
-  const { q } = request.query
+  const { q, flag, online, serverId } = request.query
   const text = q && escapeLike(q)
+  if (serverId) await assertServer(db, organizationId, serverId)
+  const flags =
+    flag &&
+    flagConditions(
+      db,
+      organizationId,
+      await loadFlagSettings(db, organizationId),
+      player.steamId
+    )
+  const onServer = serverId ? eq(playerSession.serverId, serverId) : undefined
+  const present = hasSession(
+    db,
+    organizationId,
+    and(
+      onServer,
+      online === undefined ? undefined : isNull(playerSession.leftAt)
+    )
+  )
 
   const page = await paginate(
     request.query,
@@ -116,7 +139,18 @@ export const listPlayers: Handler<typeof listPlayersSchema> = async (
                 )
               )
             )
-          : undefined
+          : undefined,
+        flags
+          ? or(
+              ...flag.map((name) => {
+                return flags[name]
+              })
+            )
+          : undefined,
+        online === false ? not(present) : undefined,
+        online === false || (online === undefined && !serverId)
+          ? undefined
+          : present
       ),
     },
     ({ where, orderBy, limit }) => {

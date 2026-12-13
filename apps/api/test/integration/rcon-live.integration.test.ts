@@ -2,6 +2,7 @@ import { randomUUIDv7 } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { chatMessage, eq, organization, server } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
+import type { ServerInfo } from 'ormod-rcon'
 import {
   afterAll,
   afterEach,
@@ -132,6 +133,14 @@ describe('live streams and metrics', () => {
     })
     return { id, stub }
   }
+  const infoEvents = (messages: Message[], serverId: string) => {
+    return messages.filter((m) => {
+      return (
+        m.event === 'info' &&
+        (m.data as { serverId: string }).serverId === serverId
+      )
+    })
+  }
   const names = (messages: Message[]) => {
     return messages.map((m) => {
       return m.event
@@ -204,6 +213,61 @@ describe('live streams and metrics', () => {
       await sleep(50)
       expect(stream.messages).toEqual([
         { event: 'status', data: { serverId: 'mine', status: ONLINE } },
+      ])
+      stream.close()
+    })
+
+    it('sends info for the community servers and not for others', async () => {
+      const { id, stub } = await makeServer()
+      const stream = await openStream(`${base}/api/servers/stream`, cookie)
+      stub.becomeReady()
+      app.live.emit('info', {
+        serverId: 'foreign',
+        organizationId: otherOrganizationId,
+        info: INFO as ServerInfo,
+      })
+
+      await vi.waitFor(() => {
+        return expect(infoEvents(stream.messages, id)).not.toHaveLength(0)
+      })
+      expect(infoEvents(stream.messages, id)[0]).toEqual({
+        event: 'info',
+        data: { serverId: id, info: INFO },
+      })
+      expect(infoEvents(stream.messages, 'foreign')).toEqual([])
+      stream.close()
+    })
+
+    it('sends the current status and last info when a client connects', async () => {
+      const { id, stub } = await makeServer()
+      const down = await makeServer()
+      stub.becomeReady()
+      await vi.waitFor(() => {
+        return expect(app.rcon.lastInfo(id)).toEqual(INFO)
+      })
+      expect(app.rcon.lastInfo(down.id)).toBeUndefined()
+
+      const stream = await openStream(`${base}/api/servers/stream`, cookie)
+      await vi.waitFor(() => {
+        return expect(infoEvents(stream.messages, id)).not.toHaveLength(0)
+      })
+      const mine = (serverId: string) => {
+        return stream.messages.filter((m) => {
+          return (m.data as { serverId: string }).serverId === serverId
+        })
+      }
+      expect(mine(id)[0]).toEqual({
+        event: 'status',
+        data: { serverId: id, status: ONLINE },
+      })
+      expect(mine(down.id)).toEqual([
+        {
+          event: 'status',
+          data: {
+            serverId: down.id,
+            status: { state: 'connecting', lastError: null },
+          },
+        },
       ])
       stream.close()
     })

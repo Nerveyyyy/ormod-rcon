@@ -574,6 +574,57 @@ describe('/api/schedules', () => {
       expect(await schedulerKeys()).not.toContain(id)
     })
 
+    it('reports the next run for cron, every and one-off schedules', async () => {
+      const nextOf = async (id: string) => {
+        const res = await call(app, owner, 'GET', `/api/schedules/${id}`)
+        return res.json().nextRunAt as string | null
+      }
+      const hour = Date.now() + 3_600_000
+      const cron = await make(owner, { name: 'Next cron', tz: 'UTC' })
+      const every = await make(owner, {
+        name: 'Next every',
+        pattern: undefined,
+        everyMs: 3_600_000,
+      })
+      const runAt = new Date(hour).toISOString()
+      const once = await make(owner, {
+        name: 'Next once',
+        pattern: undefined,
+        runAt,
+      })
+
+      const next = new Date(
+        Date.UTC(new Date().getUTCFullYear() + 1, 0, 1)
+      ).toISOString()
+      const thisYear = new Date(
+        Date.UTC(new Date().getUTCFullYear(), 0, 1)
+      ).toISOString()
+      expect([next, thisYear]).toContain(await nextOf(cron.id))
+      expect(Date.parse((await nextOf(every.id))!)).toBeGreaterThan(Date.now())
+      expect(Date.parse((await nextOf(every.id))!)).toBeLessThanOrEqual(
+        Date.now() + 3_600_000
+      )
+      expect(await nextOf(once.id)).toBe(runAt)
+
+      const list = await call(app, owner, 'GET', '/api/schedules?limit=100')
+      const byId = new Map<string, string | null>(
+        list.json().items.map((item: { id: string; nextRunAt: string }) => {
+          return [item.id, item.nextRunAt]
+        })
+      )
+      expect(byId.get(once.id)).toBe(runAt)
+      expect(byId.get(cron.id)).toBe(await nextOf(cron.id))
+
+      await call(app, owner, 'PATCH', `/api/schedules/${cron.id}`, {
+        enabled: false,
+      })
+      expect(await nextOf(cron.id)).toBeNull()
+      await call(app, owner, 'PATCH', `/api/schedules/${cron.id}`, {
+        enabled: true,
+      })
+      expect(await nextOf(cron.id)).not.toBeNull()
+    })
+
     it('repairs BullMQ from the table on boot', async () => {
       const missing = randomUUIDv7()
       const disabled = randomUUIDv7()
@@ -893,6 +944,8 @@ describe('/api/schedules', () => {
         expect(await schedulerKeys()).not.toContain(id)
       })
       expect(commands(stub, 'announce')).toHaveLength(1)
+      const done = await call(app, owner, 'GET', `/api/schedules/${id}`)
+      expect(done.json().nextRunAt).toBeNull()
     })
 
     const oneOff = async (serverId: string, runAt: Date) => {

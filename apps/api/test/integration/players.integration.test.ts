@@ -677,6 +677,46 @@ describe('players, notes, logs and audit', () => {
       ).toEqual(['100% sure'])
     })
 
+    it('filters chat by player', async () => {
+      const quiet = await insertServer(app, organizationId, 'Chat filter')
+      for (const [steamId, message] of [
+        [ALEX, 'one'],
+        [CY, 'two'],
+        [ALEX, 'three'],
+      ]) {
+        await app.db.insert(chatMessage).values({
+          serverId: quiet,
+          eventId: randomUUIDv7(),
+          occurredAt: new Date(),
+          steamId: steamId!,
+          name: 'x',
+          channel: 'global',
+          message: message!,
+        })
+      }
+      const res = await call(
+        app,
+        member,
+        'GET',
+        `/api/servers/${quiet}/logs/chat?steamId=${ALEX}`
+      )
+      expect(
+        res
+          .json()
+          .items.map((m: { message: string }) => {
+            return m.message
+          })
+          .sort()
+      ).toEqual(['one', 'three'])
+      const bad = await call(
+        app,
+        member,
+        'GET',
+        `/api/servers/${quiet}/logs/chat?steamId=nope`
+      )
+      expect(bad.statusCode).toBe(400)
+    })
+
     it('lists deaths and alerts, filtered by player', async () => {
       const deaths = await call(
         app,

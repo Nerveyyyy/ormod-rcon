@@ -60,6 +60,8 @@ interface Connection {
   rcon?: Rcon
   infoTimer?: NodeJS.Timeout
   infoRunning: boolean
+  // the last serverinfo read, gone when the connection drops
+  info?: ServerInfo
   shutdownSeen: boolean
   // name, version and max players as last stored, so serverinfo only writes changes
   reported: string
@@ -209,6 +211,10 @@ export class RconManager extends EventEmitter<ManagerEvents> {
     return conn?.status ?? { state: 'disabled', lastError: null }
   }
 
+  lastInfo(serverId: string): ServerInfo | undefined {
+    return this.connections.get(serverId)?.info
+  }
+
   statuses(): Map<string, ConnectionStatus> {
     return new Map(
       [...this.connections].map(([id, conn]) => {
@@ -260,6 +266,7 @@ export class RconManager extends EventEmitter<ManagerEvents> {
   private stop(conn: Connection): void {
     const rcon = conn.rcon
     conn.rcon = undefined
+    conn.info = undefined
     clearInterval(conn.infoTimer)
     rcon?.disconnect()
   }
@@ -333,6 +340,7 @@ export class RconManager extends EventEmitter<ManagerEvents> {
   private onDisconnect(conn: Connection, code: DisconnectCode): void {
     const { db, log } = this.deps
     const wasOnline = conn.status.state === 'online'
+    conn.info = undefined
     clearInterval(conn.infoTimer)
     log.info({ serverId: conn.id, code }, 'rcon connection dropped')
 
@@ -405,6 +413,7 @@ export class RconManager extends EventEmitter<ManagerEvents> {
     conn.infoRunning = true
     try {
       const info = await rcon.server.info()
+      conn.info = info
       await this.writeRedis(conn, 'serverinfo', () => {
         return writeInfo(this.deps.redis, conn.id, info, Date.now())
       })

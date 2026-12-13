@@ -19,7 +19,7 @@ export const ListChatQuery = listQuery({
   sort: ['occurredAt'],
   defaultSort: 'occurredAt',
   defaultOrder: 'desc',
-  filters: {},
+  filters: { steamId: SteamId.optional() },
 })
 const BySteamIdQuery = byTime('occurredAt', { steamId: SteamId.optional() })
 export const ListConnectionGapsQuery = byTime('startedAt', {})

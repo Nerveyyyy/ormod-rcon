@@ -104,6 +104,8 @@ export const Schedule = z
     tz: z.string().nullable(),
     everyMs: z.int().nullable(),
     runAt: z.iso.datetime().nullable(),
+    // null when disabled or a one-off that has run
+    nextRunAt: z.iso.datetime().nullable(),
     createdByUserId: z.string().nullable(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),

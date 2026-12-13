@@ -1,5 +1,11 @@
 import { z } from 'zod'
-import { listQuery, Page, PlayerFlag, SteamId } from '../../lib/schemas.js'
+import {
+  listQuery,
+  Page,
+  PgText,
+  PlayerFlag,
+  SteamId,
+} from '../../lib/schemas.js'
 import { Ban } from '../bans/schemas.js'
 
 export const SteamIdParams = z.object({ steamId: SteamId })
@@ -8,7 +14,19 @@ export const ListPlayersQuery = listQuery({
   sort: ['lastSeenAt', 'firstSeenAt', 'name'],
   defaultSort: 'lastSeenAt',
   defaultOrder: 'desc',
-  filters: {},
+  filters: {
+    // one flag or several, a player matches when any of them applies
+    flag: z
+      .union([
+        PlayerFlag.transform((flag) => {
+          return [flag]
+        }),
+        z.array(PlayerFlag),
+      ])
+      .optional(),
+    online: z.stringbool().optional(),
+    serverId: PgText.optional(),
+  },
 })
 
 export const Player = z.object({

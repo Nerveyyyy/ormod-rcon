@@ -20,6 +20,8 @@ declare module 'fastify' {
     schedules: {
       sync: (row: Row) => Promise<void>
       remove: (scheduleId: string) => Promise<void>
+      // schedule id to the time of its next run, from one read of Redis
+      nextRuns: () => Promise<Map<string, number>>
     }
   }
 }
@@ -106,7 +108,13 @@ export default fp(
     const { queues, db, redis, rcon, live, log } = fastify
     if (!queues) {
       const noop = async () => {}
-      fastify.decorate('schedules', { sync: noop, remove: noop })
+      fastify.decorate('schedules', {
+        sync: noop,
+        remove: noop,
+        nextRuns: async () => {
+          return new Map()
+        },
+      })
       return
     }
     const queue = queues.queue('schedules')
@@ -125,7 +133,15 @@ export default fp(
       })
     }
 
-    fastify.decorate('schedules', { sync, remove })
+    const nextRuns = async () => {
+      const entries: [string, number][] = []
+      for (const { key, next } of await queue.getJobSchedulers(0, -1)) {
+        if (next !== undefined) entries.push([key, next])
+      }
+      return new Map(entries)
+    }
+
+    fastify.decorate('schedules', { sync, remove, nextRuns })
 
     const runOnServers = async (row: Row, job: ScheduleJob) => {
       const servers = await db

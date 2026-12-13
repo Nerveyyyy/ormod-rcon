@@ -27,7 +27,7 @@ import type {
 export const listChat: Handler<typeof listChatSchema> = async (request) => {
   const { db } = request.server
   const { serverId } = request.params
-  const { q } = request.query
+  const { q, steamId } = request.query
   await assertServer(db, request.member.organizationId, serverId)
   const { items, nextCursor } = await paginate(
     request.query,
@@ -36,7 +36,8 @@ export const listChat: Handler<typeof listChatSchema> = async (request) => {
       idColumn: chatMessage.id,
       where: and(
         eq(chatMessage.serverId, serverId),
-        q ? ilike(chatMessage.message, `%${escapeLike(q)}%`) : undefined
+        q ? ilike(chatMessage.message, `%${escapeLike(q)}%`) : undefined,
+        steamId ? eq(chatMessage.steamId, steamId) : undefined
       ),
     },
     ({ where, orderBy, limit }) => {

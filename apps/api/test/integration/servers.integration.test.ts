@@ -148,6 +148,46 @@ describe('/api/servers', () => {
     })
   })
 
+  describe('reported by the game', () => {
+    it('shows the name, version and player limit once the server has told them', async () => {
+      const made = await add()
+      expect(made).toMatchObject({
+        maxPlayers: null,
+        reportedName: null,
+        reportedVersion: null,
+      })
+      await app.db
+        .update(server)
+        .set({
+          maxPlayers: 32,
+          reportedName: 'Brazen',
+          reportedVersion: '1.0.0',
+        })
+        .where(eq(server.id, made.id))
+      const reported = {
+        maxPlayers: 32,
+        reportedName: 'Brazen',
+        reportedVersion: '1.0.0',
+      }
+      const got = await call(app, owner, 'GET', `/api/servers/${made.id}`)
+      expect(got.json()).toMatchObject(reported)
+      const list = await listAll('limit=100')
+      expect(
+        list.find((item) => {
+          return item.id === made.id
+        })
+      ).toMatchObject(reported)
+      const patched = await call(
+        app,
+        owner,
+        'PATCH',
+        `/api/servers/${made.id}`,
+        { name: 'Renamed again' }
+      )
+      expect(patched.json()).toMatchObject(reported)
+    })
+  })
+
   describe('delete', () => {
     it('removes the server id from webhook rules and schedules', async () => {
       const [org] = await app.db.select().from(organization)
