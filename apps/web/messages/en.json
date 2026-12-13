@@ -159,6 +159,8 @@
   "error_server_offline": "The game server is not connected.",
   "error_player_not_online": "That player is not online.",
   "error_game_command_failed": "The game server could not run that command.",
+  "error_ban_not_found": "That ban no longer exists.",
+  "error_ban_already_lifted": "That ban is already lifted.",
   "table_loading_more": "Loading more...",
   "common_yes": "Yes",
   "common_no": "No",

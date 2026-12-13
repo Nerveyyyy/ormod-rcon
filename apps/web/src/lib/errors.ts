@@ -24,6 +24,8 @@ const API_MESSAGES = {
   SERVER_OFFLINE: m.error_server_offline,
   PLAYER_NOT_ONLINE: m.error_player_not_online,
   GAME_COMMAND_FAILED: m.error_game_command_failed,
+  BAN_NOT_FOUND: m.error_ban_not_found,
+  BAN_ALREADY_LIFTED: m.error_ban_already_lifted,
 } satisfies Record<ErrorCode, () => string>
 
 const insecureContext = (): string => {
