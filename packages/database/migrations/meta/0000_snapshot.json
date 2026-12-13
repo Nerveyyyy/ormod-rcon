@@ -1,5 +1,5 @@
 {
-  "id": "967a224d-ec47-4e2e-bbb9-b204278ff4d0",
+  "id": "35f6c8d4-7d5c-4892-95da-1f04a2c85417",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -2998,6 +2998,12 @@
       "name": "ban_server",
       "schema": "",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
         "ban_id": {
           "name": "ban_id",
           "type": "text",
@@ -3009,9 +3015,104 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "steam_id": {
+          "name": "steam_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "ban_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "banned_at": {
+          "name": "banned_at",
+          "type": "timestamp (3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "banned_by_user_id": {
+          "name": "banned_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lifted_at": {
+          "name": "lifted_at",
+          "type": "timestamp (3)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lifted_by_user_id": {
+          "name": "lifted_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lift_source": {
+          "name": "lift_source",
+          "type": "ban_source",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lift_reason": {
+          "name": "lift_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "ban_server_ban_idx": {
+          "name": "ban_server_ban_idx",
+          "columns": [
+            {
+              "expression": "ban_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ban_server_active_idx": {
+          "name": "ban_server_active_idx",
+          "columns": [
+            {
+              "expression": "server_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "steam_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"ban_server\".\"lifted_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "ban_server_ban_id_ban_id_fk": {
           "name": "ban_server_ban_id_ban_id_fk",
@@ -3038,17 +3139,35 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "ban_server_banned_by_user_id_user_id_fk": {
+          "name": "ban_server_banned_by_user_id_user_id_fk",
+          "tableFrom": "ban_server",
+          "tableTo": "user",
+          "columnsFrom": [
+            "banned_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "ban_server_lifted_by_user_id_user_id_fk": {
+          "name": "ban_server_lifted_by_user_id_user_id_fk",
+          "tableFrom": "ban_server",
+          "tableTo": "user",
+          "columnsFrom": [
+            "lifted_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {
-        "ban_server_ban_id_server_id_pk": {
-          "name": "ban_server_ban_id_server_id_pk",
-          "columns": [
-            "ban_id",
-            "server_id"
-          ]
-        }
-      },
+      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

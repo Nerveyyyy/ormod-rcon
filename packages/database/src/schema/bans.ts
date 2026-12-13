@@ -4,9 +4,9 @@ import {
   index,
   pgEnum,
   pgTable,
-  primaryKey,
   text,
   timestamp,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core'
 import { organization, user } from './auth.js'
 import { server } from './servers.js'
@@ -72,6 +72,7 @@ export const ban = pgTable(
 export const banServer = pgTable(
   'ban_server',
   {
+    id: text('id').primaryKey().$defaultFn(randomUUIDv7),
     banId: text('ban_id')
       .notNull()
       .references(
@@ -88,8 +89,32 @@ export const banServer = pgTable(
         },
         { onDelete: 'cascade' }
       ),
+    steamId: text('steam_id').notNull(),
+    reason: text('reason').notNull(),
+    source: banSourceEnum('source').notNull(),
+    bannedAt: timestamp('banned_at', { precision: 3 }).defaultNow().notNull(),
+    bannedByUserId: text('banned_by_user_id').references(
+      () => {
+        return user.id
+      },
+      { onDelete: 'set null' }
+    ),
+    liftedAt: timestamp('lifted_at', { precision: 3 }),
+    liftedByUserId: text('lifted_by_user_id').references(
+      () => {
+        return user.id
+      },
+      { onDelete: 'set null' }
+    ),
+    liftSource: banSourceEnum('lift_source'),
+    liftReason: text('lift_reason'),
   },
   (table) => {
-    return [primaryKey({ columns: [table.banId, table.serverId] })]
+    return [
+      index('ban_server_ban_idx').on(table.banId),
+      uniqueIndex('ban_server_active_idx')
+        .on(table.serverId, table.steamId)
+        .where(sql`${table.liftedAt} is null`),
+    ]
   }
 )

@@ -358,9 +358,18 @@ CREATE TABLE "ban" (
 );
 --> statement-breakpoint
 CREATE TABLE "ban_server" (
+	"id" text PRIMARY KEY NOT NULL,
 	"ban_id" text NOT NULL,
 	"server_id" text NOT NULL,
-	CONSTRAINT "ban_server_ban_id_server_id_pk" PRIMARY KEY("ban_id","server_id")
+	"steam_id" text NOT NULL,
+	"reason" text NOT NULL,
+	"source" "ban_source" NOT NULL,
+	"banned_at" timestamp (3) DEFAULT now() NOT NULL,
+	"banned_by_user_id" text,
+	"lifted_at" timestamp (3),
+	"lifted_by_user_id" text,
+	"lift_source" "ban_source",
+	"lift_reason" text
 );
 --> statement-breakpoint
 CREATE TABLE "anticheat_alert" (
@@ -504,6 +513,8 @@ ALTER TABLE "ban" ADD CONSTRAINT "ban_created_by_user_id_user_id_fk" FOREIGN KEY
 ALTER TABLE "ban" ADD CONSTRAINT "ban_lifted_by_user_id_user_id_fk" FOREIGN KEY ("lifted_by_user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "ban_server" ADD CONSTRAINT "ban_server_ban_id_ban_id_fk" FOREIGN KEY ("ban_id") REFERENCES "public"."ban"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "ban_server" ADD CONSTRAINT "ban_server_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ban_server" ADD CONSTRAINT "ban_server_banned_by_user_id_user_id_fk" FOREIGN KEY ("banned_by_user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "ban_server" ADD CONSTRAINT "ban_server_lifted_by_user_id_user_id_fk" FOREIGN KEY ("lifted_by_user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "anticheat_alert" ADD CONSTRAINT "anticheat_alert_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "chat_message" ADD CONSTRAINT "chat_message_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "player_death" ADD CONSTRAINT "player_death_server_id_server_id_fk" FOREIGN KEY ("server_id") REFERENCES "public"."server"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -545,6 +556,8 @@ CREATE INDEX "player_session_server_joined_idx" ON "player_session" USING btree 
 CREATE INDEX "player_session_steam_idx" ON "player_session" USING btree ("steam_id");--> statement-breakpoint
 CREATE INDEX "player_snapshot_server_steam_created_idx" ON "player_snapshot" USING btree ("server_id","steam_id","created_at");--> statement-breakpoint
 CREATE INDEX "ban_org_steam_active_idx" ON "ban" USING btree ("organization_id","steam_id") WHERE "ban"."lifted_at" is null;--> statement-breakpoint
+CREATE INDEX "ban_server_ban_idx" ON "ban_server" USING btree ("ban_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "ban_server_active_idx" ON "ban_server" USING btree ("server_id","steam_id") WHERE "ban_server"."lifted_at" is null;--> statement-breakpoint
 CREATE INDEX "anticheat_alert_server_occurred_idx" ON "anticheat_alert" USING btree ("server_id","occurred_at");--> statement-breakpoint
 CREATE INDEX "chat_message_server_occurred_idx" ON "chat_message" USING btree ("server_id","occurred_at");--> statement-breakpoint
 CREATE INDEX "chat_message_message_trgm_idx" ON "chat_message" USING gin ("message" gin_trgm_ops);--> statement-breakpoint
