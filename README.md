@@ -67,7 +67,7 @@ The api writes JSON logs to stdout, and Docker rotates them. Read them with `doc
 
 ### First sign-in
 
-First-account setup is not in place yet, so a fresh install has no way to sign in. A setup flow for the first account is planned. The API docs are at `/api/docs` once you are signed in.
+On the first start, open `PUBLIC_URL/setup` to name your community and create the owner account. `docker compose logs api` prints the link. Setup stays open for 30 minutes after the api starts, and whoever finishes it first becomes the owner, so do it right away. If it closes first, run `docker compose restart api` to open it again. The API docs are at `/api/docs` once you are signed in.
 
 To reset the owner's password, run this on the host:
 
