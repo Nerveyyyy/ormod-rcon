@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.3.0](https://github.com/Nerveyyyy/ormod-rcon/compare/v0.2.0...v0.3.0) (2026-12-15)
+
+
+### Features
+
+* add a community setting to require 2FA or a passkey ([20231be](https://github.com/Nerveyyyy/ormod-rcon/commit/20231be014b682e1cc9249101778197e9c8aeb03))
+* add a discord webhook for in-game commands ([6682c22](https://github.com/Nerveyyyy/ormod-rcon/commit/6682c225d173d8f3864331afbea8bec4a55b32da))
+* add an unstuck action for players ([c2f8b8f](https://github.com/Nerveyyyy/ormod-rcon/commit/c2f8b8fd43084165df896343bfbb2a481456117d))
+* add the MCP address and steps to the account page ([2b34dd2](https://github.com/Nerveyyyy/ormod-rcon/commit/2b34dd2769c7d3ece9c1d97b78671232e41f44bc))
+* **api:** list stored player snapshots and keep one when the data changed ([a71c597](https://github.com/Nerveyyyy/ormod-rcon/commit/a71c5974b7e14cce71a2ad3c801ae712b407dcf2))
+* ask for Turnstile on the invite sign-up ([bd4bac5](https://github.com/Nerveyyyy/ormod-rcon/commit/bd4bac5a8ff60cab5aa0b8a2a840b77847011dad))
+* let owners and admins force a password change ([ea331bf](https://github.com/Nerveyyyy/ormod-rcon/commit/ea331bf9ba8ff5eb7277b4990a39717e242c8b83))
+* offer a passkey on the 2FA step ([fa7dc75](https://github.com/Nerveyyyy/ormod-rcon/commit/fa7dc753f0052bf81dc3e5b9232361a1c2942f2e))
+* serve item pictures ([b3a11be](https://github.com/Nerveyyyy/ormod-rcon/commit/b3a11be962c9c5462acab4e7d805e3373b32e903))
+* show who has 2FA or a passkey on the members page ([6f5c1c8](https://github.com/Nerveyyyy/ormod-rcon/commit/6f5c1c870fc547fd87f5d72d7fbb58e27997ea9c))
+* **web:** add a switch to disable a server ([2aa71ca](https://github.com/Nerveyyyy/ormod-rcon/commit/2aa71ca3469adc81a2dabfa66cb6820a7fca8317))
+* **web:** give each player flag its own colour and icon ([3073864](https://github.com/Nerveyyyy/ormod-rcon/commit/3073864182109f4f7e5e0b6603c6447e0cd7f80d))
+* **web:** group the combat log into fights ([0b656c1](https://github.com/Nerveyyyy/ormod-rcon/commit/0b656c1c1c020c67e49d2b89968c4de2e3b5b23c))
+* **web:** list online servers first and fold disabled ones ([8b9ef27](https://github.com/Nerveyyyy/ormod-rcon/commit/8b9ef27213a7e61893b2f2581fd7d6787e1df28a))
+* **web:** show player inventories with pictures and compare snapshots ([90d185b](https://github.com/Nerveyyyy/ormod-rcon/commit/90d185bd58ca95140949ee2369680a2d08cbcae6))
+* **web:** show when party members joined and left ([f320e56](https://github.com/Nerveyyyy/ormod-rcon/commit/f320e56742e1fd153f57c10ea20224cfcf25d203))
+* **web:** teleport players to coordinates ([29885f1](https://github.com/Nerveyyyy/ormod-rcon/commit/29885f1baf97fbcaca9aa33f0184260550c05d66))
+
+
+### Bug Fixes
+
+* **api:** ignore private addresses a game server reports for players ([625a720](https://github.com/Nerveyyyy/ormod-rcon/commit/625a720f9d4651e3148279b6b9e91e420bcc659c))
+* **web:** let accounts with 2FA sign in to connect an MCP client ([d3f07b2](https://github.com/Nerveyyyy/ormod-rcon/commit/d3f07b2fcb456ba5f23e6a9d6de17a373e733ff4))
+* **web:** say when a forced password change ends the session ([c58d8fa](https://github.com/Nerveyyyy/ormod-rcon/commit/c58d8fa5f8d5405bcb67c2b68a69c0c545df696e))
+* **web:** show IP details on the player page without a refresh ([e3c2bf2](https://github.com/Nerveyyyy/ormod-rcon/commit/e3c2bf294c0ecc747c651e845aad27dbacc86c70))
+* **web:** take the maximum health from the server settings ([de5bc10](https://github.com/Nerveyyyy/ormod-rcon/commit/de5bc10789963a7ee93d20a1f5d251767ab5da2e))
+
 ## [0.2.0](https://github.com/Nerveyyyy/ormod-rcon/compare/v0.1.0...v0.2.0) (2026-12-15)
 
 
