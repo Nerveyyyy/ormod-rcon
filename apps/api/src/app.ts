@@ -99,6 +99,7 @@ const serviceApp: FastifyPluginAsync<ServiceAppOptions> = async (
         fastify.serveWeb &&
         request.method === 'GET' &&
         !request.url.startsWith('/api') &&
+        !request.url.startsWith('/items/') &&
         !request.url.startsWith('/.well-known/')
       ) {
         return reply.type('text/html; charset=utf-8').send(fastify.indexHtml)

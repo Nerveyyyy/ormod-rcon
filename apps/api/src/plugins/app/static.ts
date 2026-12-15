@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import fastifyStatic from '@fastify/static'
+import type { FastifyPluginAsync } from 'fastify'
 import fp from 'fastify-plugin'
 
 declare module 'fastify' {
@@ -28,6 +29,28 @@ export const withSiteKey = (html: string, siteKey: string): string => {
   })
 }
 
+export const webFiles: FastifyPluginAsync<{ root: string }> = async (
+  files,
+  { root }
+) => {
+  files.addHook('onRoute', (route) => {
+    // a page loads dozens of pictures at once, so files skip the global limit
+    route.config = { ...route.config, public: true, rateLimit: false }
+  })
+  // index.html goes out of the not-found fallback, with the site key
+  await files.register(fastifyStatic, {
+    root,
+    wildcard: false,
+    index: false,
+    decorateReply: false,
+    setHeaders: (reply, path) => {
+      if (path.startsWith(join(root, 'items') + sep)) {
+        reply.header('cache-control', 'public, max-age=86400')
+      }
+    },
+  })
+}
+
 export default fp(
   async (fastify) => {
     const present = existsSync(webDir)
@@ -42,18 +65,7 @@ export default fp(
         ? withSiteKey(html, TURNSTILE_SITE_KEY)
         : html
 
-    await fastify.register(async (files) => {
-      files.addHook('onRoute', (route) => {
-        route.config = { ...route.config, public: true }
-      })
-      // index.html goes out of the not-found fallback, with the site key
-      await files.register(fastifyStatic, {
-        root: webDir,
-        wildcard: false,
-        index: false,
-        decorateReply: false,
-      })
-    })
+    await fastify.register(webFiles, { root: webDir })
   },
   { name: 'static', dependencies: ['@fastify/env'] }
 )
