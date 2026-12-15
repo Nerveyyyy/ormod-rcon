@@ -64,6 +64,7 @@ const TABLE: Record<string, string[]> = {
   'POST /api/servers/:serverId/players/:steamId/kick': MODERATE,
   'POST /api/servers/:serverId/players/:steamId/message': MODERATE,
   'POST /api/servers/:serverId/players/:steamId/teleport': MODERATE,
+  'GET /api/servers/:serverId/players/:steamId/snapshots': READ,
   'GET /api/servers/:serverId/players/:steamId/data': READ,
   'GET /api/servers/:serverId/players/:steamId/combat-log': READ,
   'GET /api/servers/:serverId/players/:steamId/inventory': READ,

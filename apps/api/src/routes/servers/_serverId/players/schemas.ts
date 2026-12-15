@@ -6,7 +6,7 @@ import type {
   Vector3,
 } from 'ormod-rcon'
 import { z } from 'zod'
-import { NoContent, PgText, SteamId } from '#lib/schemas.js'
+import { listQuery, NoContent, Page, PgText, SteamId } from '#lib/schemas.js'
 import { PlayerParams, ServerParams } from '#routes/servers/schemas.js'
 
 export const KickBody = z.object({ reason: PgText.max(200).optional() })
@@ -82,6 +82,35 @@ export const CombatLogSnapshot = snapshot(CombatLogFields)
 export const InventorySnapshot = snapshot(InventoryFields)
 export const PartySnapshot = snapshot(PartyFields)
 
+export const ListPlayerSnapshotsQuery = listQuery({
+  sort: ['createdAt'],
+  defaultSort: 'createdAt',
+  defaultOrder: 'desc',
+  filters: { kind: z.enum(['data', 'inventory', 'party', 'combat-log']) },
+}).omit({ q: true })
+
+const historyEntry = <K extends string, T extends z.ZodType>(
+  kind: K,
+  data: T
+) => {
+  return z.object({
+    id: z.string(),
+    kind: z.literal(kind),
+    createdAt: z.iso.datetime(),
+    polled: z.boolean(),
+    data,
+  })
+}
+
+export const PlayerSnapshot = z.discriminatedUnion('kind', [
+  historyEntry('data', PlayerDataFields),
+  historyEntry('inventory', InventoryFields),
+  historyEntry('party', PartyFields),
+  historyEntry('combat-log', CombatLogFields),
+])
+
+export const PlayerSnapshotPage = Page(PlayerSnapshot)
+
 export const OnlinePlayers = z.object({
   items: z.array(
     z.object({
@@ -138,4 +167,10 @@ export const getPlayerPartySchema = {
   params: PlayerParams,
   querystring: SnapshotQuery,
   response: { 200: PartySnapshot },
+}
+
+export const listPlayerSnapshotsSchema = {
+  params: PlayerParams,
+  querystring: ListPlayerSnapshotsQuery,
+  response: { 200: PlayerSnapshotPage },
 }

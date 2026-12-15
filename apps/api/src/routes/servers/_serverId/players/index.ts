@@ -6,6 +6,7 @@ import {
   getPlayerPartySchema,
   kickPlayerSchema,
   listOnlinePlayersSchema,
+  listPlayerSnapshotsSchema,
   messagePlayerSchema,
   teleportPlayerSchema,
 } from './schemas.js'
@@ -16,6 +17,7 @@ import {
   getPlayerParty,
   kickPlayer,
   listOnlinePlayers,
+  listPlayerSnapshots,
   messagePlayer,
   teleportPlayer,
 } from './service.js'
@@ -84,6 +86,20 @@ const players: FastifyPluginAsyncZod = async (fastify) => {
       },
     },
     teleportPlayer
+  )
+
+  fastify.get(
+    '/:steamId/snapshots',
+    {
+      config: { permissions: { server: ['read'] } },
+      schema: {
+        operationId: 'listPlayerSnapshots',
+        tags: ['players'],
+        summary: 'List stored snapshots of a player, newest first',
+        ...listPlayerSnapshotsSchema,
+      },
+    },
+    listPlayerSnapshots
   )
 
   fastify.get(

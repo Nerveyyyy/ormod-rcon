@@ -1,5 +1,6 @@
 import { randomUUIDv7 } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { isDeepStrictEqual } from 'node:util'
 import {
   and,
   auditLog,
@@ -539,104 +540,110 @@ describe('/api/servers/:serverId', () => {
         cmd: 'playerinv',
       },
       { kind: 'party', path: `/players/${STEAM}/party`, cmd: 'playerparty' },
-    ])('caches $kind and keeps a snapshot on a miss only', async (read) => {
-      const { id, stub } = await online()
-      let calls = 0
-      const answers = {
-        playerdata: () => {
-          return { ...PLAYER_DATA, health: 90 - calls }
-        },
-        combatlog: () => {
-          return { steamId: STEAM, lines: [`line ${calls}`] }
-        },
-        inventory: () => {
-          return {
-            steamId: STEAM,
-            nodes: [
-              {
-                entityId: calls,
-                itemId: 'axe',
-                parentId: 0,
-                slot: 1,
-                tags: [{ key: 'durability', value: '5' }],
-              },
-            ],
-          }
-        },
-        party: () => {
-          return {
-            parties: [
-              {
-                leaderSteamId: STEAM,
-                members: [{ steamId: STEAM, displayName: `Rook ${calls}` }],
-              },
-            ],
-          }
-        },
+    ])(
+      'caches $kind and keeps a snapshot when the data changed',
+      async (read) => {
+        const { id, stub } = await online()
+        let calls = 0
+        const answers = {
+          playerdata: () => {
+            return { ...PLAYER_DATA, health: 90 - calls }
+          },
+          combatlog: () => {
+            return { steamId: STEAM, lines: [`line ${calls}`] }
+          },
+          inventory: () => {
+            return {
+              steamId: STEAM,
+              nodes: [
+                {
+                  entityId: calls,
+                  itemId: 'axe',
+                  parentId: 0,
+                  slot: 1,
+                  tags: [{ key: 'durability', value: '5' }],
+                },
+              ],
+            }
+          },
+          party: () => {
+            return {
+              parties: [
+                {
+                  leaderSteamId: STEAM,
+                  members: [{ steamId: STEAM, displayName: `Rook ${calls}` }],
+                },
+              ],
+            }
+          },
+        }
+        stub.handlers.set(read.cmd, () => {
+          calls += 1
+          return answers[read.kind as keyof typeof answers]()
+        })
+        const sends = () => {
+          return stub.sent.filter((c) => {
+            return c.cmd === read.cmd
+          }).length
+        }
+
+        const miss = await call(
+          app,
+          member,
+          'GET',
+          `/api/servers/${id}${read.path}`
+        )
+        expect(miss.statusCode).toBe(200)
+        expect(sends()).toBe(1)
+        expect(lastSent(stub)).toEqual({
+          cmd: read.cmd,
+          data: { steamId: STEAM },
+        })
+        expect(await snapshots(id)).toHaveLength(1)
+        expect(miss.json().fetchedAt).toEqual(expect.any(String))
+
+        const hit = await call(
+          app,
+          member,
+          'GET',
+          `/api/servers/${id}${read.path}`
+        )
+        expect(hit.json()).toEqual(miss.json())
+        expect(sends()).toBe(1)
+        expect(await snapshots(id)).toHaveLength(1)
+
+        const refreshed = await call(
+          app,
+          member,
+          'GET',
+          `/api/servers/${id}${read.path}?refresh=true`
+        )
+        expect(refreshed.statusCode).toBe(200)
+        expect(sends()).toBe(2)
+        expect(refreshed.json().data).not.toEqual(miss.json().data)
+        expect(await snapshots(id)).toHaveLength(2)
+
+        const after = await call(
+          app,
+          member,
+          'GET',
+          `/api/servers/${id}${read.path}`
+        )
+        expect(after.json()).toEqual(refreshed.json())
+        expect(sends()).toBe(2)
+        expect(await snapshots(id)).toHaveLength(2)
+
+        const row = (await snapshots(id)).find((candidate) => {
+          return isDeepStrictEqual(candidate.data, miss.json().data)
+        })
+        expect(row).toMatchObject({
+          kind: read.kind,
+          steamId: STEAM,
+          data: miss.json().data,
+        })
+        expect(row?.requestedByUserId).toBeTruthy()
       }
-      stub.handlers.set(read.cmd, () => {
-        calls += 1
-        return answers[read.kind as keyof typeof answers]()
-      })
-      const sends = () => {
-        return stub.sent.filter((c) => {
-          return c.cmd === read.cmd
-        }).length
-      }
-
-      const miss = await call(
-        app,
-        member,
-        'GET',
-        `/api/servers/${id}${read.path}`
-      )
-      expect(miss.statusCode).toBe(200)
-      expect(sends()).toBe(1)
-      expect(lastSent(stub)).toEqual({
-        cmd: read.cmd,
-        data: { steamId: STEAM },
-      })
-      expect(await snapshots(id)).toHaveLength(1)
-      expect(miss.json().fetchedAt).toEqual(expect.any(String))
-
-      const hit = await call(
-        app,
-        member,
-        'GET',
-        `/api/servers/${id}${read.path}`
-      )
-      expect(hit.json()).toEqual(miss.json())
-      expect(sends()).toBe(1)
-      expect(await snapshots(id)).toHaveLength(1)
-
-      const refreshed = await call(
-        app,
-        member,
-        'GET',
-        `/api/servers/${id}${read.path}?refresh=true`
-      )
-      expect(refreshed.statusCode).toBe(200)
-      expect(sends()).toBe(2)
-      expect(refreshed.json().data).not.toEqual(miss.json().data)
-      expect(await snapshots(id)).toHaveLength(1)
-
-      const after = await call(
-        app,
-        member,
-        'GET',
-        `/api/servers/${id}${read.path}`
-      )
-      expect(after.json()).toEqual(refreshed.json())
-      expect(sends()).toBe(2)
-
-      const [row] = await snapshots(id)
-      expect(row).toMatchObject({
-        kind: read.kind,
-        steamId: STEAM,
-        data: miss.json().data,
-      })
-      expect(row?.requestedByUserId).toBeTruthy()
-    })
+    )
 
     it('keeps the cache per server and per player', async () => {
       const first = await online()

@@ -1,10 +1,14 @@
 import type { DbClient } from '@ormod/database'
 import { and, eq, isNull, playerSession, playerSnapshot } from '@ormod/database'
 import type { Redis } from '@ormod/redis'
+import type { z } from 'zod'
 import { assertServer } from '#lib/assert-server.js'
 import { sendKick } from '#lib/kick.js'
+import { paginate } from '#lib/paginate.js'
 import type { Handler } from '#lib/server.js'
 import { toWire } from '#lib/wire.js'
+import type { SnapshotKind } from '#rcon/snapshots.js'
+import { storeSnapshot } from '#rcon/snapshots.js'
 import type {
   getPlayerCombatLogSchema,
   getPlayerDataSchema,
@@ -12,7 +16,9 @@ import type {
   getPlayerPartySchema,
   kickPlayerSchema,
   listOnlinePlayersSchema,
+  listPlayerSnapshotsSchema,
   messagePlayerSchema,
+  PlayerSnapshot,
   teleportPlayerSchema,
 } from './schemas.js'
 
@@ -76,7 +82,65 @@ export const teleportPlayer: Handler<typeof teleportPlayerSchema> = async (
   return reply.code(204).send()
 }
 
-const CACHE_SECONDS = 900
+const SNAPSHOT_KINDS = {
+  data: 'playerdata',
+  inventory: 'inventory',
+  party: 'party',
+  'combat-log': 'combatlog',
+} as const
+
+const KIND_NAMES = {
+  playerdata: 'data',
+  inventory: 'inventory',
+  party: 'party',
+  combatlog: 'combat-log',
+} as const
+
+export const listPlayerSnapshots: Handler<
+  typeof listPlayerSnapshotsSchema
+> = async (request) => {
+  const { db } = request.server
+  const { serverId, steamId } = request.params
+  await assertServer(db, request.member.organizationId, serverId)
+  const { items, nextCursor } = await paginate(
+    request.query,
+    {
+      sortColumns: { createdAt: playerSnapshot.createdAt },
+      idColumn: playerSnapshot.id,
+      where: and(
+        eq(playerSnapshot.serverId, serverId),
+        eq(playerSnapshot.steamId, steamId),
+        eq(playerSnapshot.kind, SNAPSHOT_KINDS[request.query.kind])
+      ),
+    },
+    ({ where, orderBy, limit }) => {
+      return db
+        .select({
+          id: playerSnapshot.id,
+          kind: playerSnapshot.kind,
+          createdAt: playerSnapshot.createdAt,
+          polled: playerSnapshot.polled,
+          data: playerSnapshot.data,
+        })
+        .from(playerSnapshot)
+        .where(where)
+        .orderBy(...orderBy)
+        .limit(limit)
+    }
+  )
+  return {
+    items: items.map((item) => {
+      // the stored data was written from the typed game reads
+      return toWire({
+        ...item,
+        kind: KIND_NAMES[item.kind],
+      }) as z.output<typeof PlayerSnapshot>
+    }),
+    nextCursor,
+  }
+}
+
+const CACHE_SECONDS = 60
 
 interface Cached<T> {
   fetchedAt: string
@@ -86,14 +150,14 @@ interface Cached<T> {
 interface Read<T> {
   serverId: string
   steamId: string
-  kind: typeof playerSnapshot.$inferInsert.kind
+  kind: SnapshotKind
   userId: string
   refresh: boolean
   fetch: () => Promise<T>
 }
 
-// A hit returns the cache. A miss asks the game, caches the answer and keeps a
-// snapshot row. A refresh asks the game and overwrites the cache, with no row.
+// A hit returns the cache. A miss or a refresh asks the game, caches the answer
+// and keeps a snapshot row when it differs from the last one.
 const readOnDemand = async <T>(
   db: DbClient,
   redis: Redis,
@@ -107,11 +171,9 @@ const readOnDemand = async <T>(
   const data = await read.fetch()
   const fresh = { fetchedAt: new Date().toISOString(), data }
   await redis.set(key, JSON.stringify(fresh), 'EX', CACHE_SECONDS)
-  if (!refresh) {
-    await db
-      .insert(playerSnapshot)
-      .values({ serverId, steamId, kind, data, requestedByUserId: userId })
-  }
+  await storeSnapshot(db, serverId, steamId, kind, data, {
+    requestedByUserId: userId,
+  })
   return fresh
 }
 
