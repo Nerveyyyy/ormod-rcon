@@ -1,3 +1,4 @@
+import { IconKey } from '@tabler/icons-react'
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { useAppForm } from '@/components/form/use-app-form'
@@ -6,29 +7,34 @@ import { FormError } from '@/components/ui/form-error'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
 import type { Challenge } from './queries'
-import { useVerifyBackupCode, useVerifyTotp } from './queries'
+import { useSignInPasskey, useVerifyBackupCode, useVerifyTotp } from './queries'
 
-// a reloaded page no longer knows the challenge, so it offers the choice
+// a reloaded page no longer knows the challenge, so it offers both
 interface Props extends Challenge {
   onComplete: () => void
   onBack: () => void
 }
 
 export const TwoFactorForm = ({
+  passkey = true,
   trustDevice = true,
   onComplete,
   onBack,
 }: Props): JSX.Element => {
   const verifyTotp = useVerifyTotp()
   const verifyBackup = useVerifyBackupCode()
+  const signInPasskey = useSignInPasskey()
   const [useBackup, setUseBackup] = useState(false)
 
-  const error = useBackup ? verifyBackup.error : verifyTotp.error
-  const pending = verifyTotp.isPending || verifyBackup.isPending
+  const verifying = verifyTotp.isPending || verifyBackup.isPending
+  const pending = verifying || signInPasskey.isPending
+  const error =
+    signInPasskey.error ?? (useBackup ? verifyBackup.error : verifyTotp.error)
 
   const form = useAppForm({
     defaultValues: { code: '', trustDevice: false },
     onSubmit: ({ value }): void => {
+      signInPasskey.reset()
       const onSuccess = (): void => {
         onComplete()
       }
@@ -88,8 +94,26 @@ export const TwoFactorForm = ({
           className="mt-1 w-full"
           disabled={pending}
         >
-          {pending ? m.auth_twofactor_submitting() : m.auth_twofactor_submit()}
+          {verifying
+            ? m.auth_twofactor_submitting()
+            : m.auth_twofactor_submit()}
         </Button>
+
+        {passkey && (
+          <Button
+            type="button"
+            variant="subtle"
+            size="md"
+            className="w-full"
+            disabled={pending}
+            onClick={() => {
+              signInPasskey.mutate(undefined, { onSuccess: onComplete })
+            }}
+          >
+            <IconKey size={16} stroke={1.75} aria-hidden="true" />
+            {m.auth_twofactor_use_passkey()}
+          </Button>
+        )}
 
         <Button
           type="button"

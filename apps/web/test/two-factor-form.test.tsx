@@ -1,13 +1,18 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { verifyTotp, verifyBackupCode } = vi.hoisted(() => {
-  return { verifyTotp: vi.fn(), verifyBackupCode: vi.fn() }
+const { verifyTotp, verifyBackupCode, signInPasskey } = vi.hoisted(() => {
+  return {
+    verifyTotp: vi.fn(),
+    verifyBackupCode: vi.fn(),
+    signInPasskey: vi.fn(),
+  }
 })
 
 vi.mock('@/lib/auth-client', async () => {
   const { mockAuthClient } = await import('./helpers/auth-client')
   return mockAuthClient({
+    signIn: { passkey: signInPasskey },
     twoFactor: { verifyTotp, verifyBackupCode },
   })
 })
@@ -63,16 +68,35 @@ describe('TwoFactorForm', () => {
     )
   })
 
-  it('hides the trusted device choice when the challenge rules it out', () => {
+  it('signs in with a passkey instead of the code', async () => {
+    signInPasskey.mockResolvedValue({ data: {}, error: null })
+    const onComplete = vi.fn()
+    render(wrap(<TwoFactorForm onComplete={onComplete} onBack={vi.fn()} />))
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /use a passkey instead/i })
+    )
+
+    await waitFor(() => {
+      expect(onComplete).toHaveBeenCalledOnce()
+    })
+    expect(verifyTotp).not.toHaveBeenCalled()
+  })
+
+  it('offers only what the challenge allows', () => {
     render(
       wrap(
         <TwoFactorForm
+          passkey={false}
           trustDevice={false}
           onComplete={vi.fn()}
           onBack={vi.fn()}
         />
       )
     )
+    expect(
+      screen.queryByRole('button', { name: /use a passkey instead/i })
+    ).toBeNull()
     expect(screen.queryByLabelText(/trust this device/i)).toBeNull()
   })
 

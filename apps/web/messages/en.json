@@ -33,6 +33,7 @@
   "auth_twofactor_submitting": "Verifying...",
   "auth_twofactor_use_backup": "Use a backup code",
   "auth_twofactor_use_code": "Use an authenticator code",
+  "auth_twofactor_use_passkey": "Use a passkey instead",
   "auth_twofactor_back": "Back to sign in",
   "auth_passkey_title": "Confirm with your passkey",
   "auth_passkey_subtitle": "Your password is correct. This account also needs its passkey to sign in.",

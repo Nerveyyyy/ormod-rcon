@@ -51,8 +51,9 @@ export const refetchSession = async (
   }
 }
 
-// whether the code step may trust the device, from the answer to a correct password
+// what the code step may offer, from the answer to a correct password
 export interface Challenge {
+  passkey?: boolean
   trustDevice?: boolean
 }
 
@@ -62,8 +63,8 @@ export type SignInStep =
 
 export const signInStep = (data: object | null): SignInStep => {
   if (data && 'twoFactorRedirect' in data && data.twoFactorRedirect) {
-    const { trustDevice } = data as Challenge
-    return { step: 'twoFactor', challenge: { trustDevice } }
+    const { passkey, trustDevice } = data as Challenge
+    return { step: 'twoFactor', challenge: { passkey, trustDevice } }
   }
   if (data && 'passkeyRequired' in data) return { step: 'passkey' }
   return { step: 'done' }

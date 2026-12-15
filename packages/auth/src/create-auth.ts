@@ -12,7 +12,7 @@ import { captcha, jwt, organization, twoFactor } from 'better-auth/plugins'
 import { authHooks } from './hooks.js'
 import { findMembership } from './membership.js'
 import { ac, roles } from './permissions.js'
-import { secondFactorRequired } from './second-factor.js'
+import { findSecondFactors, secondFactorRequired } from './second-factor.js'
 
 export interface CreateAuthOptions {
   db: DbClient
@@ -139,7 +139,7 @@ export const authBaseOptions = {
   },
 } satisfies Partial<BetterAuthOptions>
 
-// Tells the code step whether it may trust the device. Listed after twoFactor, which
+// Tells the code step what else it may offer. Listed after twoFactor, which
 // answers a correct password with the challenge this adds to.
 const challengeOptions = (db: DbClient) => {
   return {
@@ -163,11 +163,13 @@ const challengeOptions = (db: DbClient) => {
             if (!found) {
               return
             }
-            const membership = await findMembership(db, found.user.id)
+            const { id } = found.user
+            const membership = await findMembership(db, id)
+            const { passkey } = await findSecondFactors(db, id)
             const required =
               membership !== null &&
               (await secondFactorRequired(db, membership.organizationId))
-            return ctx.json({ ...challenge, trustDevice: !required })
+            return ctx.json({ ...challenge, passkey, trustDevice: !required })
           }),
         },
       ],

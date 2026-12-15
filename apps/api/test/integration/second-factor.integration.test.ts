@@ -130,13 +130,16 @@ describe('requiring a second factor', () => {
       ).toBe(200)
     })
 
-    it('tells the code step that it may trust the device', async () => {
+    it('tells the code step about a passkey and trusted devices', async () => {
       const { email, userId } = await newAccount()
       await enableTotp(app, userId, SECRET)
       expect((await passwordSignIn(email)).json()).toMatchObject({
         twoFactorRedirect: true,
+        passkey: false,
         trustDevice: true,
       })
+      await addPasskey(app, userId)
+      expect((await passwordSignIn(email)).json().passkey).toBe(true)
     })
 
     it('still skips the code on a trusted device', async () => {
@@ -474,6 +477,7 @@ describe('requiring a second factor', () => {
       const res = await passwordSignIn(email)
       expect(res.json()).toMatchObject({
         twoFactorRedirect: true,
+        passkey: true,
         trustDevice: false,
       })
       expect(await sessionsOf(userId)).toHaveLength(0)

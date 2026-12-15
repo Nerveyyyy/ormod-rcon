@@ -32,7 +32,7 @@ describe('SignInForm', () => {
 
   it('calls onTwoFactorRequired when sign-in returns a 2FA challenge', async () => {
     signInEmail.mockResolvedValue({
-      data: { twoFactorRedirect: true, trustDevice: false },
+      data: { twoFactorRedirect: true, passkey: true, trustDevice: false },
       error: null,
     })
     const onTwoFactorRequired = vi.fn()
@@ -50,7 +50,10 @@ describe('SignInForm', () => {
     fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }))
 
     await waitFor(() => {
-      expect(onTwoFactorRequired).toHaveBeenCalledWith({ trustDevice: false })
+      expect(onTwoFactorRequired).toHaveBeenCalledWith({
+        passkey: true,
+        trustDevice: false,
+      })
     })
     expect(onComplete).not.toHaveBeenCalled()
   })
