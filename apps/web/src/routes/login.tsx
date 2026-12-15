@@ -14,7 +14,7 @@ import { TwoFactorForm } from '@/features/auth/two-factor-form'
 import { pageTitle } from '@/lib/page-title'
 import { m } from '@/paraglide/messages.js'
 
-type Step = 'credentials' | 'changePassword'
+type Step = 'credentials' | 'twoFactor' | 'changePassword'
 
 const isInternal = (target: string): boolean => {
   return (
@@ -33,7 +33,7 @@ const loginSearch = z.object({
 const LoginPage = (): JSX.Element => {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { redirect: redirectTo, step: searchStep } = Route.useSearch()
+  const { redirect: redirectTo, sig, step: searchStep } = Route.useSearch()
   const [step, setStep] = useState<Step>(() => {
     const session = queryClient.getQueryData(sessionQueryOptions.queryKey)
     return session?.user.mustChangePassword ? 'changePassword' : 'credentials'
@@ -84,7 +84,7 @@ const LoginPage = (): JSX.Element => {
 
   // the URL keeps this step so Back and reload stay on it; a lost two-factor
   // cookie shows up as an error on verify, with a way back below
-  if (searchStep === 'twoFactor') {
+  if (step === 'twoFactor' || searchStep === 'twoFactor') {
     return (
       <AuthLayout>
         <AuthForegroundCard
@@ -94,6 +94,8 @@ const LoginPage = (): JSX.Element => {
           <TwoFactorForm
             onComplete={afterAuth}
             onBack={() => {
+              setStep('credentials')
+              if (sig) return
               void navigate({
                 to: '/login',
                 search: (prev) => {
@@ -116,6 +118,11 @@ const LoginPage = (): JSX.Element => {
       >
         <SignInForm
           onTwoFactorRequired={() => {
+            // the router would rewrite the signed query and break its signature
+            if (sig) {
+              setStep('twoFactor')
+              return
+            }
             void navigate({
               to: '/login',
               search: (prev) => {

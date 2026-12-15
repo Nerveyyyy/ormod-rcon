@@ -36,6 +36,8 @@ const validate = (search: Record<string, unknown>): unknown => {
   return (Route.options.validateSearch as z.ZodType).parse(search)
 }
 
+let history: ReturnType<typeof createMemoryHistory>
+
 const renderLogin = (
   session?: unknown,
   seed?: (client: QueryClient) => void,
@@ -46,9 +48,10 @@ const renderLogin = (
   })
   if (session) queryClient.setQueryData(SESSION_KEY, session)
   seed?.(queryClient)
+  history = createMemoryHistory({ initialEntries: [path] })
   const router = createRouter({
     routeTree,
-    history: createMemoryHistory({ initialEntries: [path] }),
+    history,
     context: { queryClient },
   })
   render(
@@ -123,6 +126,33 @@ describe('Route', () => {
       fireEvent.click(screen.getByRole('button', { name: /back to sign in/i }))
 
       expect(await screen.findByText('Welcome back')).toBeTruthy()
+    })
+
+    it('leaves a signed MCP query untouched on the code step', async () => {
+      signInEmail.mockResolvedValue({
+        data: { twoFactorRedirect: true },
+        error: null,
+      })
+      const path = '/login?scope=a&ba_param=exp&ba_param=scope&sig=x%2Fy%3D'
+      renderLogin(undefined, undefined, path)
+      const credentials = async (): Promise<void> => {
+        expect(await screen.findByText('Welcome back')).toBeTruthy()
+      }
+
+      await credentials()
+      fireEvent.change(screen.getByPlaceholderText(/email/i), {
+        target: { value: 'a@b.co' },
+      })
+      fireEvent.change(screen.getByPlaceholderText(/password/i), {
+        target: { value: 'pw' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }))
+
+      expect(await screen.findByText('Two-factor authentication')).toBeTruthy()
+      expect(history.location.href).toBe(path)
+      fireEvent.click(screen.getByRole('button', { name: /back to sign in/i }))
+      await credentials()
+      expect(history.location.href).toBe(path)
     })
 
     it('opens on the two-factor step from the URL and goes back', async () => {
