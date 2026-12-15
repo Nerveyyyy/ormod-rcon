@@ -8,7 +8,7 @@ import {
   useNavigate,
 } from '@tanstack/react-router'
 import type { JSX } from 'react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { z } from 'zod'
 import { Chip } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -19,6 +19,7 @@ import { canAnyInRoute, useAccess } from '@/features/auth/permissions'
 import type { ProfileAction } from '@/features/players/player-actions'
 import { ActiveBans } from '@/features/players/profile/active-bans'
 import { Activity } from '@/features/players/profile/activity'
+import { CombatLogTab } from '@/features/players/profile/combat-log'
 import { FlagList } from '@/features/players/profile/flag-list'
 import { Ips, Names, Sessions } from '@/features/players/profile/history'
 import { Identity } from '@/features/players/profile/identity'
@@ -37,11 +38,12 @@ import { ApiError } from '@/lib/api'
 import { pageTitle } from '@/lib/page-title'
 import { m } from '@/paraglide/messages.js'
 
-const TABS = ['overview', 'inventory'] as const
+const TABS = ['overview', 'inventory', 'combat'] as const
 
 const TAB_LABEL = {
   overview: m.players_tab_overview,
   inventory: m.players_tab_inventory,
+  combat: m.players_tab_combat,
 } satisfies Record<(typeof TABS)[number], () => string>
 
 const PlayerPage = (): JSX.Element => {
@@ -66,6 +68,11 @@ const PlayerPage = (): JSX.Element => {
   // the commands run on that one server, so they go with its snapshots only
   const operable =
     commandServerId !== undefined && commandServerId === scope?.serverId
+  const names = useMemo(() => {
+    return profile.names.map((entry) => {
+      return entry.name
+    })
+  }, [profile.names])
   const noServer = <EmptyState>{m.players_snapshot_no_server()}</EmptyState>
 
   return (
@@ -164,6 +171,12 @@ const PlayerPage = (): JSX.Element => {
         {tab === 'inventory' &&
           (scope ? (
             <InventoryTab key={scope.serverId} scope={scope} />
+          ) : (
+            noServer
+          ))}
+        {tab === 'combat' &&
+          (scope ? (
+            <CombatLogTab key={scope.serverId} scope={scope} names={names} />
           ) : (
             noServer
           ))}
