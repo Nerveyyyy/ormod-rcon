@@ -107,6 +107,13 @@ export const playerQueryOptions = (steamId: string) => {
     queryFn: () => {
       return api<PlayerProfile>(playerPath(steamId))
     },
+    // the lookup of a new address lands seconds after the join; a minute of
+    // asking is enough, since lookups can be off
+    refetchInterval: ({ state }) => {
+      return state.data?.ips[0]?.info === null && state.dataUpdateCount < 12
+        ? 5_000
+        : false
+    },
   })
 }
 
