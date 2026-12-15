@@ -112,6 +112,7 @@ describe('requiring a second factor', () => {
       expect(res.json()).toMatchObject({
         requireSecondFactor: false,
         viewOnly: false,
+        mcpUrl: null,
       })
     })
 
@@ -199,6 +200,7 @@ describe('requiring a second factor', () => {
       expect(on.json()).toMatchObject({
         requireSecondFactor: true,
         viewOnly: false,
+        mcpUrl: null,
         alertCount: 9,
       })
       // a change to another setting leaves it on

@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import type { JSX } from 'react'
 import { TitleStrip } from '@/components/ui/title-strip'
 import { EmailSection } from '@/features/account/email-section'
+import { McpSection } from '@/features/account/mcp-section'
 import { PasskeySection } from '@/features/account/passkey-section'
 import { TwoFactorSection } from '@/features/account/two-factor-section'
 import { ChangePasswordForm } from '@/features/auth/change-password-form'
@@ -21,6 +22,7 @@ const AccountPage = (): JSX.Element => {
         <ChangePasswordForm variant="account" />
         <PasskeySection />
         <TwoFactorSection />
+        <McpSection />
       </div>
     </>
   )

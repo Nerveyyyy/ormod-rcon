@@ -9,6 +9,8 @@ export const Community = z.object({
   requireSecondFactor: z.boolean(),
   // the caller has no second factor while the community requires one
   viewOnly: z.boolean(),
+  // null while MCP is off
+  mcpUrl: z.string().nullable(),
 })
 
 // no defaults here, a field left out of the PATCH stays as stored

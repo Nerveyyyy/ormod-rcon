@@ -241,6 +241,14 @@ describe('mcp', () => {
     expect(clients.statusCode).toBe(404)
   })
 
+  it('gives the dashboard the address to connect to', async () => {
+    const res = await app.inject({
+      url: '/api/community',
+      headers: { cookie: ownerCookie },
+    })
+    expect(res.json().mcpUrl).toBe(`${url}/mcp`)
+  })
+
   it('challenges a call without a token', async () => {
     const res = await app.inject({
       method: 'POST',

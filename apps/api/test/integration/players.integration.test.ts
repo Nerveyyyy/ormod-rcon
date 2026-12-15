@@ -1038,6 +1038,7 @@ describe('players, notes, logs and audit', () => {
         ...FLAGS,
         requireSecondFactor: false,
         viewOnly: false,
+        mcpUrl: null,
       })
       expect(await flagsOf(BO)).toEqual(['anticheat'])
     })
@@ -1130,6 +1131,7 @@ describe('players, notes, logs and audit', () => {
         ...FLAGS,
         requireSecondFactor: false,
         viewOnly: false,
+        mcpUrl: null,
       })
     })
 

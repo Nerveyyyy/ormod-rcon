@@ -7,13 +7,16 @@ import {
 } from '@ormod/auth'
 import type { DbClient } from '@ormod/database'
 import { eq, organization, organizationSettings } from '@ormod/database'
+import type { FastifyInstance } from 'fastify'
 import { OwnSecondFactorMissing } from '#lib/errors.js'
+import { mcpResource } from '#lib/mcp-caller.js'
 import { loadFlagSettings } from '#lib/player-flags.js'
 import type { Handler } from '#lib/server.js'
 import type { getCommunitySchema, updateCommunitySchema } from './schemas.js'
 
 const loadCommunity = async (
   db: DbClient,
+  config: FastifyInstance['config'],
   { organizationId, userId }: { organizationId: string; userId: string }
 ) => {
   const [row] = await db
@@ -29,19 +32,21 @@ const loadCommunity = async (
     ...(await loadFlagSettings(db, organizationId)),
     requireSecondFactor: await secondFactorRequired(db, organizationId),
     viewOnly: await isViewOnly(db, userId, organizationId),
+    mcpUrl: config.MCP_ENABLED ? mcpResource(config.PUBLIC_URL) : null,
   }
 }
 
 export const getCommunity: Handler<typeof getCommunitySchema> = async (
   request
 ) => {
-  return loadCommunity(request.server.db, request.member)
+  const { db, config } = request.server
+  return loadCommunity(db, config, request.member)
 }
 
 export const updateCommunity: Handler<typeof updateCommunitySchema> = async (
   request
 ) => {
-  const { db, auth } = request.server
+  const { db, auth, config } = request.server
   const { organizationId, userId } = request.member
   const { name, logo, ...settings } = request.body
   // an owner without one would lose the right to turn it off again
@@ -70,5 +75,5 @@ export const updateCommunity: Handler<typeof updateCommunitySchema> = async (
         set: values,
       })
   }
-  return loadCommunity(db, request.member)
+  return loadCommunity(db, config, request.member)
 }

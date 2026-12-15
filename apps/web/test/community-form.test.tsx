@@ -40,6 +40,7 @@ const community = {
   watchIntervalMinutes: 15,
   requireSecondFactor: false,
   viewOnly: false,
+  mcpUrl: null,
 }
 
 describe('CommunityForm', () => {
