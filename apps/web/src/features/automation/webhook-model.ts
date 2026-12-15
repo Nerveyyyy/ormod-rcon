@@ -37,12 +37,12 @@ export const kindLabel = (kind: WebhookKind): string => {
 }
 
 export const FLAGS = [
-  'vpn',
-  'new_account',
-  'private_profile',
   'game_bans',
   'shared_ip_with_banned',
   'anticheat',
+  'vpn',
+  'new_account',
+  'private_profile',
   'watched',
 ] as const satisfies readonly PlayerFlag[]
 

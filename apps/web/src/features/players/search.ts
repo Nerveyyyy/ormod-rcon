@@ -2,11 +2,12 @@ import { z } from 'zod'
 import { listSearch } from '@/lib/list-search'
 import type { PlayerFlag } from './queries'
 
-// every flag the api knows, in the order the filter chips show them
+// every flag the api knows, worst first: the order of the filter chips and
+// of the flags on a row
 export const PLAYER_FLAGS = [
-  'anticheat',
   'game_bans',
   'shared_ip_with_banned',
+  'anticheat',
   'vpn',
   'new_account',
   'private_profile',

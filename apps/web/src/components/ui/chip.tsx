@@ -1,17 +1,15 @@
-import type { ComponentProps, JSX, ReactNode } from 'react'
+import type { ComponentProps, JSX } from 'react'
 import { cn } from '@/lib/utils'
 
-interface Props {
+interface Props extends ComponentProps<'span'> {
   tone?: 'default' | 'watch'
-  className?: string
-  children: ReactNode
 }
 
 // context next to a title, or a flag on a player row
 export const Chip = ({
   tone = 'default',
   className,
-  children,
+  ...props
 }: Props): JSX.Element => {
   return (
     <span
@@ -22,9 +20,8 @@ export const Chip = ({
           : 'border-line-2 text-muted',
         className
       )}
-    >
-      {children}
-    </span>
+      {...props}
+    />
   )
 }
 

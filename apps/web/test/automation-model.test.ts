@@ -11,6 +11,7 @@ import {
 } from '@/features/automation/schedule-model'
 import {
   emptyValues as emptyWebhookValues,
+  FLAGS,
   isDiscordWebhook,
   KINDS,
   kindFromValues,
@@ -167,5 +168,19 @@ describe('command webhook', () => {
     expect(
       kindFromValues({ ...emptyWebhookValues(), kind: 'command' })
     ).toEqual({ kind: 'command', options: { commands: [] } })
+  })
+})
+
+describe('FLAGS', () => {
+  it('keeps the form order', () => {
+    expect(FLAGS).toEqual([
+      'game_bans',
+      'shared_ip_with_banned',
+      'anticheat',
+      'vpn',
+      'new_account',
+      'private_profile',
+      'watched',
+    ])
   })
 })

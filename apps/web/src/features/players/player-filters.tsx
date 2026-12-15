@@ -6,7 +6,7 @@ import { SearchInput } from '@/components/data-table/search-input'
 import { FilterChip } from '@/components/ui/chip'
 import { Menu } from '@/components/ui/menu'
 import { m } from '@/paraglide/messages.js'
-import { flagLabel } from './flags'
+import { FlagIcon, flagLabel } from './flags'
 import type { PlayersSearch } from './search'
 import { PLAYER_FLAGS } from './search'
 import { ServerFilter } from './server-filter'
@@ -104,6 +104,7 @@ export const PlayerFilters = ({
                 })
               }}
             >
+              <FlagIcon flag={flag} />
               {flagLabel(flag)}
             </FilterChip>
           )

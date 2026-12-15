@@ -25,6 +25,14 @@
   --offline: #9aa3ad;
   --restarting: #7eaedc;
 
+  --flag-game-bans: var(--bad);
+  --flag-shared-ip: #f08bb4;
+  --flag-anticheat: #b69cf6;
+  --flag-vpn: #62b0f7;
+  --flag-new-account: var(--watch);
+  --flag-private-profile: var(--offline);
+  --flag-watched: var(--ok);
+
   --t1: #e7dcc6;
   --t2: #a99f8d;
   --t3: #5f6975;
@@ -72,6 +80,14 @@
   --color-bad: var(--bad);
   --color-offline: var(--offline);
   --color-restarting: var(--restarting);
+
+  --color-flag-game-bans: var(--flag-game-bans);
+  --color-flag-shared-ip: var(--flag-shared-ip);
+  --color-flag-anticheat: var(--flag-anticheat);
+  --color-flag-vpn: var(--flag-vpn);
+  --color-flag-new-account: var(--flag-new-account);
+  --color-flag-private-profile: var(--flag-private-profile);
+  --color-flag-watched: var(--flag-watched);
 
   --color-t1: var(--t1);
   --color-t2: var(--t2);

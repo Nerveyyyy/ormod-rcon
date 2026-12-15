@@ -82,7 +82,7 @@ export const PlayersTable = ({
         header: () => {
           return m.players_column_flags()
         },
-        size: 260,
+        size: 320,
         meta: { className: 'max-nav:w-auto!' },
         cell: ({ row }) => {
           return <FlagChips flags={row.original.flags} compact />

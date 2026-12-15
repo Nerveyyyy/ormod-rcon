@@ -15,12 +15,12 @@ export const SteamId = z.string().regex(STEAM_ID, 'not a SteamID64')
 export const NoContent = z.undefined()
 
 export const PlayerFlag = z.enum([
-  'vpn',
-  'new_account',
-  'private_profile',
   'game_bans',
   'shared_ip_with_banned',
   'anticheat',
+  'vpn',
+  'new_account',
+  'private_profile',
   'watched',
 ])
 
