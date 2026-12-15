@@ -25,6 +25,7 @@ import { Ips, Names, Sessions } from '@/features/players/profile/history'
 import { Identity } from '@/features/players/profile/identity'
 import { InventoryTab } from '@/features/players/profile/inventory'
 import { Notes } from '@/features/players/profile/notes'
+import { PartyTab } from '@/features/players/profile/party'
 import { ProfileActions } from '@/features/players/profile/profile-actions'
 import { RightNow } from '@/features/players/profile/right-now'
 import { useSnapshotScope } from '@/features/players/profile/snapshots'
@@ -38,12 +39,13 @@ import { ApiError } from '@/lib/api'
 import { pageTitle } from '@/lib/page-title'
 import { m } from '@/paraglide/messages.js'
 
-const TABS = ['overview', 'inventory', 'combat'] as const
+const TABS = ['overview', 'inventory', 'combat', 'party'] as const
 
 const TAB_LABEL = {
   overview: m.players_tab_overview,
   inventory: m.players_tab_inventory,
   combat: m.players_tab_combat,
+  party: m.players_tab_party,
 } satisfies Record<(typeof TABS)[number], () => string>
 
 const PlayerPage = (): JSX.Element => {
@@ -180,6 +182,8 @@ const PlayerPage = (): JSX.Element => {
           ) : (
             noServer
           ))}
+        {tab === 'party' &&
+          (scope ? <PartyTab key={scope.serverId} scope={scope} /> : noServer)}
       </div>
     </>
   )
