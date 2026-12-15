@@ -25,7 +25,7 @@ ELv2 already permits these without any additional agreement:
 
 ## How to request a commercial license
 
-Email **[licensing@ormod.gg](mailto:licensing@ormod.gg)** with:
+Email **[licensing@playbrazen.gg](mailto:licensing@playbrazen.gg)** with:
 
 - Your company / organization name
 - The intended use case (what you plan to build or offer)
