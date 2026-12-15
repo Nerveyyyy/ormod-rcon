@@ -1,4 +1,4 @@
-import { hasRole } from '@ormod/auth/permissions'
+import { hasRole, hasSecondFactor } from '@ormod/auth/permissions'
 import {
   IconPassword,
   IconShieldCheck,
@@ -17,13 +17,18 @@ import { DROP, KEBAB, TABLE, TD, TH, TR } from '@/components/ui/table'
 import { When } from '@/components/ui/when'
 import { useCan, useIsOwner } from '@/features/auth/permissions'
 import { sessionQueryOptions } from '@/features/auth/queries'
+import { communityQueryOptions } from '@/features/community/queries'
 import { allServersQueryOptions } from '@/features/servers/queries'
 import { errorMessage } from '@/lib/errors'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
 import type { MemberAction, Target } from './member-dialogs'
 import { MemberDialogs } from './member-dialogs'
-import { membersQueryOptions, serverRolesQueryOptions } from './queries'
+import {
+  membersQueryOptions,
+  secondFactorsQueryOptions,
+  serverRolesQueryOptions,
+} from './queries'
 import { accessSummary, COMMUNITY_ROLE_LABELS } from './server-access'
 
 interface ActionRules {
@@ -91,6 +96,19 @@ const AccessCell = ({
   )
 }
 
+const FactorCell = ({ memberId }: { memberId: string }): JSX.Element => {
+  const { data, isError } = useQuery(secondFactorsQueryOptions)
+  const factors = data?.get(memberId)
+  if (!factors) {
+    return <span className="text-dim">{data || isError ? '-' : '...'}</span>
+  }
+  const { twoFactor, passkey } = factors
+  if (twoFactor && passkey) return <>{m.members_factor_both()}</>
+  if (twoFactor) return <>{m.members_factor_twofactor()}</>
+  if (passkey) return <>{m.members_factor_passkey()}</>
+  return <span className="text-dim">{m.members_factor_none()}</span>
+}
+
 const ROLE_ORDER = ['owner', 'admin', 'member']
 
 const rank = (role: string): number => {
@@ -105,6 +123,9 @@ export const MembersTable = (): JSX.Element => {
   const { data: session } = useQuery(sessionQueryOptions)
   const callerOwner = useIsOwner()
   const canManage = useCan({ member: ['update'] })
+  const { data: factors } = useQuery(secondFactorsQueryOptions)
+  const required =
+    useQuery(communityQueryOptions).data?.requireSecondFactor ?? false
   const [open, setOpen] = useState<{
     action: MemberAction
     target: Target
@@ -140,19 +161,22 @@ export const MembersTable = (): JSX.Element => {
       >
         <thead>
           <tr>
-            <th scope="col" className={cn(TH, 'w-[26%] max-nav:w-auto')}>
+            <th scope="col" className={cn(TH, 'w-[20%] max-nav:w-auto')}>
               {m.common_name()}
             </th>
-            <th scope="col" className={cn(TH, DROP, 'w-[26%]')}>
+            <th scope="col" className={cn(TH, DROP, 'w-[22%]')}>
               {m.common_email()}
             </th>
-            <th scope="col" className={cn(TH, 'w-[13%] max-nav:w-[84px]')}>
+            <th scope="col" className={cn(TH, 'w-[15%] max-nav:w-[84px]')}>
               {m.members_column_role()}
+            </th>
+            <th scope="col" className={cn(TH, DROP, 'w-[11%]')}>
+              {m.members_column_factor()}
             </th>
             <th scope="col" className={TH}>
               {m.members_column_access()}
             </th>
-            <th scope="col" className={cn(TH, DROP, 'w-[11%]')}>
+            <th scope="col" className={cn(TH, DROP, 'w-[10%]')}>
               {m.members_column_joined()}
             </th>
             <th scope="col" className={cn(TH, KEBAB)}>
@@ -166,6 +190,8 @@ export const MembersTable = (): JSX.Element => {
             const actions = canManage
               ? memberActions({ callerOwner, self, role: member.role })
               : []
+            const held = factors?.get(member.id)
+            const viewOnly = required && held && !hasSecondFactor(held)
             const target: Target = {
               memberId: member.id,
               name: member.user.name,
@@ -194,9 +220,20 @@ export const MembersTable = (): JSX.Element => {
                     hasRole(member.role, 'member') ? 'text-muted' : 'text-fg'
                   )}
                 >
-                  {(
-                    COMMUNITY_ROLE_LABELS[member.role] ?? m.members_role_member
-                  )()}
+                  <span className="flex flex-wrap items-center gap-x-2">
+                    {(
+                      COMMUNITY_ROLE_LABELS[member.role] ??
+                      m.members_role_member
+                    )()}
+                    {viewOnly && (
+                      <span className="text-[13px] font-medium text-watch">
+                        {m.members_view_only()}
+                      </span>
+                    )}
+                  </span>
+                </td>
+                <td className={cn(TD, DROP, 'text-muted')}>
+                  <FactorCell memberId={member.id} />
                 </td>
                 {/* a phone has room for the summary only on two lines */}
                 <td className={cn(TD, 'max-nav:whitespace-normal')}>

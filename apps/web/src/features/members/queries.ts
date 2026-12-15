@@ -3,6 +3,7 @@ import type {
   ServerRoleGrant,
   ServerRoleList,
 } from '@ormod/api/schemas/members/_memberId/server-roles'
+import type { MemberSecondFactorsList } from '@ormod/api/schemas/members/second-factors'
 import {
   queryOptions,
   useMutation,
@@ -52,6 +53,22 @@ export const membersQueryOptions = queryOptions({
     } while (members.length < total)
     return members
   },
+})
+
+export const secondFactorsQueryOptions = queryOptions({
+  queryKey: [...MEMBERS_KEY, 'second-factors'],
+  queryFn: async () => {
+    const { items } = await api<MemberSecondFactorsList>(
+      '/api/members/second-factors'
+    )
+    return new Map(
+      items.map((item) => {
+        return [item.memberId, item]
+      })
+    )
+  },
+  // members add and remove theirs on their own account page
+  staleTime: 0,
 })
 
 const serverRolesPath = (memberId: string): string => {

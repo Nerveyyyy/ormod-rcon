@@ -1,6 +1,7 @@
 import { resetOwnerPassword } from '@ormod/auth'
 import {
   eq,
+  member,
   organization,
   organizationSettings,
   passkey,
@@ -533,6 +534,57 @@ describe('requiring a second factor', () => {
       )
       expect(again.json().twoFactorRedirect).toBe(true)
     })
+  })
+})
+
+describe('GET /api/members/second-factors', () => {
+  let app: FastifyInstance
+
+  beforeAll(async () => {
+    const started = await startApp()
+    app = started.app
+  }, 180_000)
+
+  afterAll(async () => {
+    await app?.close()
+  })
+
+  it('lists what each member has and nothing more', async () => {
+    const owner = await asUser(app, 'owner')
+    const admin = await asUser(app, 'admin')
+    const plain = await asMember(app, 'plain')
+    const ids = new Map(
+      (
+        await app.db
+          .select({ id: member.id, userId: user.id, email: user.email })
+          .from(member)
+          .innerJoin(user, eq(user.id, member.userId))
+      ).map((row) => {
+        return [row.email.split('@')[0] ?? '', row]
+      })
+    )
+    const ownerId = ids.get('owner')?.userId ?? ''
+    await enableTotp(app, ownerId, SECRET)
+    await addPasskey(app, ownerId)
+    // two on one account are still one row
+    await addPasskey(app, ownerId)
+    await addPasskey(app, ids.get('admin')?.userId ?? '')
+
+    for (const cookie of [owner, admin]) {
+      const res = await call(app, cookie, 'GET', '/api/members/second-factors')
+      expect(res.statusCode).toBe(200)
+      const { items } = res.json()
+      expect(items).toHaveLength(3)
+      expect(items).toEqual(
+        expect.arrayContaining([
+          { memberId: ids.get('owner')?.id, twoFactor: true, passkey: true },
+          { memberId: ids.get('admin')?.id, twoFactor: false, passkey: true },
+          { memberId: ids.get('plain')?.id, twoFactor: false, passkey: false },
+        ])
+      )
+    }
+    const refused = await call(app, plain, 'GET', '/api/members/second-factors')
+    expect(refused.statusCode).toBe(403)
   })
 })
 

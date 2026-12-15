@@ -109,6 +109,7 @@ const TABLE: Record<string, string[]> = {
   'GET /api/audit': READ,
   'GET /api/community': EVERYONE,
   'PATCH /api/community': ['owner'],
+  'GET /api/members/second-factors': STAFF,
   'GET /api/members/:memberId/server-roles': STAFF,
   'PUT /api/members/:memberId/server-roles': STAFF,
   'POST /api/members/:memberId/require-password-change': STAFF,
