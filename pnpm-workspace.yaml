@@ -8,7 +8,7 @@ syncInjectedDepsAfterScripts:
   - build
 
 # minutes; setting it explicitly also turns on minimumReleaseAgeStrict
-minimumReleaseAge: 1440
+minimumReleaseAge: 10080
 
 trustPolicy: no-downgrade
 blockExoticSubdeps: true

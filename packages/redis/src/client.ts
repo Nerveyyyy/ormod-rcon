@@ -17,7 +17,7 @@ export const createRedisClient = (
   options: CreateRedisOptions = {}
 ): RedisHandle => {
   const { onError, ...redisOptions } = options
-  const client = new RedisClient(url, redisOptions)
+  const client = new RedisClient(url, { protocol: 2, ...redisOptions })
   client.on('error', (err) => {
     onError?.(err)
   })
