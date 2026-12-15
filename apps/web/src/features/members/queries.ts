@@ -109,6 +109,17 @@ export const useUpdateMemberRole = () => {
   })
 }
 
+export const useRequirePasswordChange = () => {
+  return useMutation({
+    mutationFn: (memberId: string) => {
+      return api<undefined>(
+        `/api/members/${encodeURIComponent(memberId)}/require-password-change`,
+        { method: 'POST' }
+      )
+    },
+  })
+}
+
 export const useRemoveMember = () => {
   const queryClient = useQueryClient()
   return useMutation({

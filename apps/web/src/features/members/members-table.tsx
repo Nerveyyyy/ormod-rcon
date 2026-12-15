@@ -1,5 +1,6 @@
 import { hasRole } from '@ormod/auth/permissions'
 import {
+  IconPassword,
   IconShieldCheck,
   IconShieldDown,
   IconTrash,
@@ -44,7 +45,7 @@ export const memberActions = ({
   const actions: MemberAction[] = []
   if (!admin) actions.push('access')
   if (callerOwner) actions.push(admin ? 'make-member' : 'make-admin')
-  actions.push('remove')
+  actions.push('password', 'remove')
   return actions
 }
 
@@ -55,6 +56,7 @@ const ACTION_ITEMS: Record<
   access: { label: m.members_action_access, icon: IconUserCog },
   'make-admin': { label: m.members_action_make_admin, icon: IconShieldCheck },
   'make-member': { label: m.members_action_make_member, icon: IconShieldDown },
+  password: { label: m.members_action_password, icon: IconPassword },
   remove: { label: m.members_action_remove, icon: IconTrash, danger: true },
 }
 

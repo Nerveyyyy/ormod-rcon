@@ -114,10 +114,10 @@ describe('memberActions', () => {
   it('lets the owner change roles both ways', () => {
     expect(
       memberActions({ callerOwner: true, self: false, role: 'member' })
-    ).toEqual(['access', 'make-admin', 'remove'])
+    ).toEqual(['access', 'make-admin', 'password', 'remove'])
     expect(
       memberActions({ callerOwner: true, self: false, role: 'admin' })
-    ).toEqual(['make-member', 'remove'])
+    ).toEqual(['make-member', 'password', 'remove'])
   })
 
   it('keeps admins away from other admins and roles', () => {
@@ -126,6 +126,6 @@ describe('memberActions', () => {
     ).toEqual([])
     expect(
       memberActions({ callerOwner: false, self: false, role: 'member' })
-    ).toEqual(['access', 'remove'])
+    ).toEqual(['access', 'password', 'remove'])
   })
 })

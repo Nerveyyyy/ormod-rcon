@@ -10,6 +10,7 @@ import { m } from '@/paraglide/messages.js'
 import {
   serverRolesQueryOptions,
   useRemoveMember,
+  useRequirePasswordChange,
   useSetServerRoles,
   useUpdateMemberRole,
 } from './queries'
@@ -23,7 +24,12 @@ export interface Target {
   role: string
 }
 
-export type MemberAction = 'access' | 'make-admin' | 'make-member' | 'remove'
+export type MemberAction =
+  | 'access'
+  | 'make-admin'
+  | 'make-member'
+  | 'password'
+  | 'remove'
 
 interface AccessFormProps {
   target: Target
@@ -139,6 +145,7 @@ export const MemberDialogs = ({
   onClose,
 }: Props): JSX.Element => {
   const update = useUpdateMemberRole()
+  const requireChange = useRequirePasswordChange()
   const remove = useRemoveMember()
   const name = target?.name ?? ''
   const toAdmin = action === 'make-admin'
@@ -190,6 +197,27 @@ export const MemberDialogs = ({
               },
             }
           )
+        }}
+      />
+      <ConfirmDialog
+        open={action === 'password' && target !== null}
+        onClose={() => {
+          onClose()
+          requireChange.reset()
+        }}
+        title={m.members_password_title({ name })}
+        description={m.members_password_description()}
+        confirmLabel={m.members_action_password()}
+        pending={requireChange.isPending}
+        error={requireChange.error}
+        onConfirm={() => {
+          if (!target) return
+          requireChange.mutate(target.memberId, {
+            onSuccess: (): void => {
+              toast.success(m.members_password_required({ name }))
+              onClose()
+            },
+          })
         }}
       />
       <ConfirmDialog

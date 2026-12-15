@@ -1,9 +1,8 @@
-import { hasRole } from '@ormod/auth'
 import type { DbClient } from '@ormod/database'
-import { and, eq, member, serverAccess } from '@ormod/database'
+import { eq, serverAccess } from '@ormod/database'
 import { assertServers } from '#lib/assert-server.js'
-import { MemberNotFound, PermissionDenied } from '#lib/errors.js'
 import type { Handler } from '#lib/server.js'
+import { findManageableMember, findMember } from '../service.js'
 import type {
   listServerRolesSchema,
   ServerRoleList,
@@ -22,21 +21,6 @@ const listGrants = async (
   return { items }
 }
 
-const findMember = async (
-  db: DbClient,
-  organizationId: string,
-  memberId: string
-): Promise<{ role: string }> => {
-  const [row] = await db
-    .select({ role: member.role })
-    .from(member)
-    .where(
-      and(eq(member.id, memberId), eq(member.organizationId, organizationId))
-    )
-  if (!row) throw new MemberNotFound()
-  return row
-}
-
 export const listServerRoles: Handler<typeof listServerRolesSchema> = async (
   request
 ) => {
@@ -52,19 +36,11 @@ export const setServerRoles: Handler<typeof setServerRolesSchema> = async (
   const { db } = request.server
   const { memberId } = request.params
   const { items } = request.body
-  const { organizationId, role } = request.member
 
-  const target = await findMember(db, organizationId, memberId)
-  // admins hand out server roles to members, not to each other
-  if (
-    !hasRole(role, 'owner') &&
-    (hasRole(target.role, 'owner') || hasRole(target.role, 'admin'))
-  ) {
-    throw new PermissionDenied()
-  }
+  await findManageableMember(db, request.member, memberId)
   await assertServers(
     db,
-    organizationId,
+    request.member.organizationId,
     items.flatMap((item) => {
       return item.serverId === null ? [] : [item.serverId]
     })

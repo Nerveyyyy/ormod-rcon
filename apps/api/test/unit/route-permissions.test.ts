@@ -109,6 +109,7 @@ const TABLE: Record<string, string[]> = {
   'PATCH /api/community': ['owner'],
   'GET /api/members/:memberId/server-roles': STAFF,
   'PUT /api/members/:memberId/server-roles': STAFF,
+  'POST /api/members/:memberId/require-password-change': STAFF,
 }
 
 const routes = new Map<string, RouteOptions>()

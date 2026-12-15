@@ -1,10 +1,7 @@
 import { z } from 'zod'
 import { PgText } from '#lib/schemas.js'
 import { ServerRole } from '#routes/servers/schemas.js'
-
-export const MemberParams = z.object({
-  memberId: PgText,
-})
+import { MemberParams } from '../schemas.js'
 
 export const ServerRoleGrant = z.object({
   // null is every server, current and future
