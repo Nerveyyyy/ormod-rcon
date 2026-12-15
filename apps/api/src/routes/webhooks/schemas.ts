@@ -12,6 +12,23 @@ export const KindOptions = z.discriminatedUnion('kind', [
     }),
   }),
   z.object({
+    kind: z.literal('command'),
+    options: z.object({
+      commands: z
+        .array(
+          PgText.trim()
+            .toLowerCase()
+            .overwrite((value) => {
+              return value.replace(/^\//, '')
+            })
+            .regex(/^\S+$/)
+            .max(50)
+        )
+        .max(50)
+        .default([]),
+    }),
+  }),
+  z.object({
     kind: z.literal('death'),
     options: z.object({
       minDistance: z.number().min(0).optional(),

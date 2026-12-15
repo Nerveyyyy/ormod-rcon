@@ -20,6 +20,7 @@ export const webhookKindEnum = pgEnum('webhook_kind', [
   'server_offline',
   'restart',
   'performance',
+  'command',
 ])
 
 export const webhookRule = pgTable('webhook_rule', {

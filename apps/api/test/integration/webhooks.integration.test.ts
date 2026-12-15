@@ -7,6 +7,7 @@ import {
   banServer,
   eq,
   organization,
+  player,
   playerSession,
   server,
   steamProfile,
@@ -112,7 +113,7 @@ describe('/api/webhooks', () => {
       options,
       ...extra,
     })
-    expect(res.statusCode).toBe(201)
+    expect(res.statusCode, res.body).toBe(201)
     return res.json().id as string
   }
 
@@ -221,6 +222,18 @@ describe('/api/webhooks', () => {
     it.each([
       ['a non-list keywords', { kind: 'chat', options: { keywords: 'x' } }],
       ['an empty keyword', { kind: 'chat', options: { keywords: [''] } }],
+      [
+        'a command with a space',
+        { kind: 'command', options: { commands: ['spawn wood'] } },
+      ],
+      [
+        'a bare slash command',
+        { kind: 'command', options: { commands: ['/'] } },
+      ],
+      [
+        'a command over 50 characters',
+        { kind: 'command', options: { commands: ['a'.repeat(51)] } },
+      ],
       ['a blank keyword', { kind: 'chat', options: { keywords: ['  '] } }],
       [
         'a keyword over 50 characters',
@@ -682,6 +695,88 @@ describe('/api/webhooks', () => {
         'Server performance dropped',
         'Server performance recovered',
       ])
+    })
+
+    describe('command', () => {
+      const run = (command: string, steamId = STEAM) => {
+        return {
+          name: 'server.command.executed' as const,
+          steamId,
+          command,
+        }
+      }
+
+      it('posts every command when the list is empty', async () => {
+        const { stub } = await makeServer()
+        const rule = await makeRule('command', { commands: [] })
+        stub.gameEvent(run('spawn wood 5'), randomUUIDv7())
+        await expectPosts(rule, 1)
+        stub.gameEvent(run('heal'), randomUUIDv7())
+        await expectPosts(rule, 2)
+      })
+
+      it('matches the first word, ignoring case and arguments', async () => {
+        const { stub } = await makeServer()
+        const rule = await makeRule('command', {
+          commands: [' /Spawn ', 'godmode'],
+        })
+        const get = await call(app, owner, 'GET', `/api/webhooks/${rule}`)
+        expect(get.json().options).toEqual({ commands: ['spawn', 'godmode'] })
+        stub.gameEvent(run('heal'), randomUUIDv7())
+        stub.gameEvent(run('give spawn 1'), randomUUIDv7())
+        await expectQuiet(rule)
+        stub.gameEvent(run('SPAWN wood 5'), randomUUIDv7())
+        await expectPosts(rule, 1)
+        stub.gameEvent(run('godmode'), randomUUIDv7())
+        await expectPosts(rule, 2)
+      })
+
+      it('names the player, and falls back to the steam id', async () => {
+        const { stub } = await makeServer()
+        const rule = await makeRule('command', {})
+        await app.db.insert(player).values({
+          organizationId,
+          steamId: STEAM,
+          name: 'Alex',
+          firstSeenAt: new Date(),
+          lastSeenAt: new Date(),
+        })
+        stub.gameEvent(run('spawn @everyone'), randomUUIDv7())
+        await expectPosts(rule, 1)
+        stub.gameEvent(run('noclip', OTHER), randomUUIDv7())
+        await expectPosts(rule, 2)
+        const [known, unknown] = await postsOfRule(rule)
+        expect(known?.body.embeds[0]?.title).toBe('In-game command')
+        expect(known?.body.embeds[0]?.description).toBe('spawn @everyone')
+        expect(known?.body.allowed_mentions).toEqual({ parse: [] })
+        expect(known?.body.embeds[0]?.fields).toContainEqual({
+          name: 'Player',
+          value: 'Alex',
+          inline: true,
+        })
+        expect(unknown?.body.embeds[0]?.fields).toContainEqual({
+          name: 'Player',
+          value: OTHER,
+          inline: true,
+        })
+      })
+
+      it('respects serverIds', async () => {
+        const a = await makeServer()
+        const b = await makeServer()
+        const rule = await makeRule('command', {}, { serverIds: [a.id] })
+        b.stub.gameEvent(run('spawn'), randomUUIDv7())
+        await expectQuiet(rule)
+        a.stub.gameEvent(run('spawn'), randomUUIDv7())
+        await expectPosts(rule, 1)
+      })
+
+      it('leaves moderation rules alone for a kick command', async () => {
+        const { stub } = await makeServer()
+        const rule = await makeRule('moderation', { bans: true, kicks: true })
+        stub.gameEvent(run(`kick ${OTHER}`), randomUUIDv7())
+        await expectQuiet(rule)
+      })
     })
 
     describe('moderation', () => {

@@ -6,6 +6,7 @@ import {
   gt,
   inArray,
   isNull,
+  player,
   server,
   sql,
   webhookRule,
@@ -241,6 +242,37 @@ export default fp<WebhooksPluginOptions>(
       })
     }
 
+    const command = async (record: RecordOf<'game_audit'>) => {
+      const { data, organizationId, serverId } = record
+      if (data.kind !== 'command_executed' || !data.command) return
+      const text = data.command.trim()
+      const word = (text.split(/\s/, 1)[0] ?? '').toLowerCase()
+      const matching = (await rulesOf(record, 'command')).filter((rule) => {
+        const { commands } = rule.options
+        return commands.length === 0 || commands.includes(word)
+      })
+      if (matching.length === 0) return
+      const steamId = data.steamId ?? '-'
+      const [known] = await db
+        .select({ name: player.name })
+        .from(player)
+        .where(
+          and(
+            eq(player.organizationId, organizationId),
+            eq(player.steamId, steamId)
+          )
+        )
+      await send(matching, serverId, {
+        title: 'In-game command',
+        description: text,
+        fields: [
+          { name: 'Player', value: known?.name ?? steamId },
+          { name: 'SteamID', value: steamId },
+        ],
+        at: data.occurredAt.toISOString(),
+      })
+    }
+
     const moderation = async (record: RecordOf<'game_audit'>) => {
       const { data, serverId } = record
       if ((data.kind !== 'ban' && data.kind !== 'kick') || !data.steamId) return
@@ -420,6 +452,7 @@ export default fp<WebhooksPluginOptions>(
         case 'game_audit':
           guard(restart(record))
           guard(moderation(record))
+          guard(command(record))
           break
         case 'session':
           guard(flaggedJoin(record))

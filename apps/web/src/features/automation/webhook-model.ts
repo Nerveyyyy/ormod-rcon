@@ -15,6 +15,7 @@ export const KINDS = [
   'server_offline',
   'restart',
   'performance',
+  'command',
 ] as const satisfies readonly WebhookKind[]
 
 const KIND_LABEL = {
@@ -28,6 +29,7 @@ const KIND_LABEL = {
   server_offline: m.automation_kind_server_offline,
   restart: m.automation_kind_restart,
   performance: m.automation_kind_performance,
+  command: m.automation_kind_command,
 } satisfies Record<WebhookKind, () => string>
 
 export const kindLabel = (kind: WebhookKind): string => {
@@ -52,6 +54,7 @@ export interface WebhookValues {
   url: string
   kind: WebhookKind
   keywords: string[]
+  commands: string[]
   minDistance: string
   headshotOnly: boolean
   violations: string[]
@@ -73,6 +76,7 @@ export const emptyValues = (): WebhookValues => {
     url: '',
     kind: 'chat',
     keywords: [],
+    commands: [],
     minDistance: '',
     headshotOnly: false,
     violations: [],
@@ -98,6 +102,9 @@ export const toValues = (webhook: Webhook): WebhookValues => {
   switch (webhook.kind) {
     case 'chat':
       values.keywords = webhook.options.keywords
+      break
+    case 'command':
+      values.commands = webhook.options.commands
       break
     case 'death':
       values.minDistance = String(webhook.options.minDistance ?? '')
@@ -130,6 +137,8 @@ export const kindFromValues = (values: WebhookValues): KindOptions => {
   switch (values.kind) {
     case 'chat':
       return { kind: 'chat', options: { keywords: values.keywords } }
+    case 'command':
+      return { kind: 'command', options: { commands: values.commands } }
     case 'death': {
       const minDistance = values.minDistance.trim()
       return {

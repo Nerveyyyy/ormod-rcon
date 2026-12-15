@@ -9,7 +9,14 @@ import {
   timeText,
   timingFromValues,
 } from '@/features/automation/schedule-model'
-import { isDiscordWebhook } from '@/features/automation/webhook-model'
+import {
+  emptyValues as emptyWebhookValues,
+  isDiscordWebhook,
+  KINDS,
+  kindFromValues,
+  kindLabel,
+  toValues,
+} from '@/features/automation/webhook-model'
 
 describe('everyLabel', () => {
   it('picks the largest whole unit', () => {
@@ -131,5 +138,34 @@ describe('isDiscordWebhook', () => {
       false
     )
     expect(isDiscordWebhook('https://discord.com/other')).toBe(false)
+  })
+})
+
+describe('command webhook', () => {
+  it('lists the kind with its label', () => {
+    expect(KINDS).toContain('command')
+    expect(kindLabel('command')).toBe('In-game command')
+  })
+
+  it('round-trips the command list', () => {
+    const webhook = {
+      id: 'w',
+      name: 'Admins',
+      enabled: true,
+      serverIds: [],
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      kind: 'command' as const,
+      options: { commands: ['spawn', 'godmode'] },
+    }
+    const values = toValues(webhook)
+    expect(values.commands).toEqual(['spawn', 'godmode'])
+    expect(kindFromValues(values)).toEqual({
+      kind: 'command',
+      options: { commands: ['spawn', 'godmode'] },
+    })
+    expect(
+      kindFromValues({ ...emptyWebhookValues(), kind: 'command' })
+    ).toEqual({ kind: 'command', options: { commands: [] } })
   })
 })

@@ -248,6 +248,23 @@ const KindFields = ({ form, kind }: KindFieldsProps): JSX.Element | null => {
           }}
         </form.AppField>
       )
+    case 'command':
+      return (
+        <form.AppField name="commands">
+          {(field) => {
+            return (
+              <field.TagsField
+                id="webhook-commands"
+                label={m.automation_opt_commands()}
+                hint={m.automation_opt_commands_hint()}
+                placeholder={m.automation_opt_commands_placeholder()}
+                maxLength={50}
+                maxItems={50}
+              />
+            )
+          }}
+        </form.AppField>
+      )
     case 'death':
       return (
         <>
