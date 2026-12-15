@@ -38,6 +38,7 @@ const community = {
   alertCount: 3,
   alertWindowDays: 7,
   watchIntervalMinutes: 15,
+  positionIntervalSeconds: 10,
   requireSecondFactor: false,
   viewOnly: false,
   mcpUrl: null,
@@ -68,5 +69,35 @@ describe('CommunityForm', () => {
       name: /go to your account/i,
     })
     expect(link.getAttribute('href')).toBe('/account')
+  })
+
+  it('sends the save interval as a number', async () => {
+    apiFn.mockResolvedValue({ ...community, positionIntervalSeconds: 30 })
+    render(
+      wrap(<CommunityForm community={community} canEditIdentity canEdit />)
+    )
+    fireEvent.change(screen.getByLabelText(/save interval/i), {
+      target: { value: '30' },
+    })
+    fireEvent.click(await screen.findByRole('button', { name: /save/i }))
+
+    await waitFor(() => {
+      expect(apiFn).toHaveBeenCalledWith('/api/community', {
+        method: 'PATCH',
+        body: { positionIntervalSeconds: 30 },
+      })
+    })
+  })
+
+  it('rejects a save interval of 3', async () => {
+    render(
+      wrap(<CommunityForm community={community} canEditIdentity canEdit />)
+    )
+    fireEvent.change(screen.getByLabelText(/save interval/i), {
+      target: { value: '3' },
+    })
+    expect(
+      await screen.findByText('Enter 0, or a number from 5 to 300.')
+    ).toBeTruthy()
   })
 })

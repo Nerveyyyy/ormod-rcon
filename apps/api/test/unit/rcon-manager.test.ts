@@ -15,7 +15,19 @@ const setup = (
   const log = { warn: vi.fn(), info: vi.fn(), error: vi.fn() }
   const stubs = stubFactory()
   const manager = new RconManager({
-    db: {} as never,
+    db: {
+      select: () => {
+        return {
+          from: () => {
+            return {
+              where: () => {
+                return []
+              },
+            }
+          },
+        }
+      },
+    } as never,
     redis: { call } as never,
     encrypter: {
       decrypt: () => {

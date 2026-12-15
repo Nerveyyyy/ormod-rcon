@@ -1026,6 +1026,7 @@ describe('players, notes, logs and audit', () => {
       alertCount: 3,
       alertWindowDays: 7,
       watchIntervalMinutes: 15,
+      positionIntervalSeconds: 10,
     }
 
     it('lets any member read the name, logo and thresholds', async () => {

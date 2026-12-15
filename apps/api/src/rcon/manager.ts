@@ -1,6 +1,13 @@
 import { EventEmitter } from 'node:events'
 import type { DbClient, SecretEncrypter } from '@ormod/database'
-import { and, connectionGap, eq, isNull, server } from '@ormod/database'
+import {
+  and,
+  connectionGap,
+  eq,
+  isNull,
+  organizationSettings,
+  server,
+} from '@ormod/database'
 import type { Redis } from '@ormod/redis'
 import type { FastifyBaseLogger } from 'fastify'
 import type {
@@ -340,10 +347,7 @@ export class RconManager extends EventEmitter<ManagerEvents> {
     conn.infoTimer = setInterval(() => {
       void this.readServerInfo(conn, rcon)
     }, this.deps.infoIntervalMs)
-    clearInterval(conn.playersTimer)
-    conn.playersTimer = setInterval(() => {
-      void this.readPlayers(conn, rcon)
-    }, this.deps.playersIntervalMs)
+    void this.startPlayersTimer(conn, rcon)
     rcon.server.watchFrames(true).catch((err: unknown) => {
       log.warn({ err, serverId: conn.id }, 'could not start the frame feed')
     })
@@ -439,6 +443,46 @@ export class RconManager extends EventEmitter<ManagerEvents> {
     } finally {
       conn.infoRunning = false
     }
+  }
+
+  async reloadPlayersInterval(organizationId: string): Promise<void> {
+    await Promise.all(
+      [...this.connections.values()].map((conn) => {
+        const { rcon } = conn
+        if (
+          conn.organizationId !== organizationId ||
+          conn.status.state !== 'online' ||
+          !rcon
+        ) {
+          return undefined
+        }
+        return this.startPlayersTimer(conn, rcon)
+      })
+    )
+  }
+
+  private async startPlayersTimer(conn: Connection, rcon: Rcon): Promise<void> {
+    const { db, log, playersIntervalMs } = this.deps
+    let ms = playersIntervalMs
+    try {
+      const [row] = await db
+        .select({ seconds: organizationSettings.positionIntervalSeconds })
+        .from(organizationSettings)
+        .where(eq(organizationSettings.organizationId, conn.organizationId))
+      if (row) ms = row.seconds * 1000
+    } catch (err) {
+      log.warn(
+        { err, serverId: conn.id },
+        'could not read the position interval'
+      )
+    }
+    if (conn.rcon !== rcon || conn.status.state !== 'online') return
+    clearInterval(conn.playersTimer)
+    conn.playersTimer = undefined
+    if (ms === 0) return
+    conn.playersTimer = setInterval(() => {
+      void this.readPlayers(conn, rcon)
+    }, ms)
   }
 
   private async readPlayers(conn: Connection, rcon: Rcon): Promise<void> {

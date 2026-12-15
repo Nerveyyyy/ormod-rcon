@@ -4,6 +4,7 @@ import {
   desc,
   eq,
   organization,
+  organizationSettings,
   playerPosition,
   playerSession,
   server,
@@ -42,17 +43,20 @@ const entry = (
 describe('player positions', () => {
   let app: FastifyInstance
   let organizationId = ''
+  let quietOrganizationId = ''
   let counter = 0
   const stubs = stubFactory()
 
-  const makeServer = async (): Promise<{ id: string; stub: StubRcon }> => {
+  const makeServer = async (
+    organization = organizationId
+  ): Promise<{ id: string; stub: StubRcon }> => {
     counter += 1
     const id = randomUUIDv7()
     const [row] = await app.db
       .insert(server)
       .values({
         id,
-        organizationId,
+        organizationId: organization,
         name: `Positions ${counter}`,
         host: `positions${counter}.example.com`,
         port: 27_015,
@@ -139,6 +143,20 @@ describe('player positions', () => {
       name: 'Positions',
       slug: 'positions',
       createdAt: new Date(),
+    })
+    quietOrganizationId = randomUUIDv7()
+    await app.db.insert(organization).values({
+      id: quietOrganizationId,
+      name: 'Quiet',
+      slug: 'quiet',
+      createdAt: new Date(),
+    })
+    await app.db.insert(organizationSettings).values({
+      organizationId: quietOrganizationId,
+      newAccountDays: 30,
+      alertCount: 3,
+      alertWindowDays: 7,
+      positionIntervalSeconds: 0,
     })
   })
 
@@ -415,5 +433,38 @@ describe('player positions', () => {
     const after = polls(stub)
     await sleep(200)
     expect(polls(stub)).toBe(after)
+  })
+
+  describe('position interval setting', () => {
+    const setSeconds = async (seconds: number) => {
+      await app.db
+        .update(organizationSettings)
+        .set({ positionIntervalSeconds: seconds })
+        .where(eq(organizationSettings.organizationId, quietOrganizationId))
+      await app.rcon.reloadPlayersInterval(quietOrganizationId)
+    }
+
+    it('never polls at 0, starts without a reconnect and stops again', async () => {
+      await setSeconds(0)
+      const { stub } = await makeServer(quietOrganizationId)
+      stub.becomeReady()
+      await settle(app, stub)
+      const onConnect = polls(stub)
+      await sleep(200)
+      expect(polls(stub)).toBe(onConnect)
+
+      await setSeconds(1)
+      await vi.waitFor(
+        () => {
+          expect(polls(stub)).toBeGreaterThan(onConnect + 1)
+        },
+        { timeout: 5000 }
+      )
+
+      await setSeconds(0)
+      const after = polls(stub)
+      await sleep(1500)
+      expect(polls(stub)).toBe(after)
+    })
   })
 })

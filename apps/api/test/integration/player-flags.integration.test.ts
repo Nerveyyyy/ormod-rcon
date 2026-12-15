@@ -348,6 +348,7 @@ describe('player flags', () => {
         alertCount: 3,
         alertWindowDays: 7,
         watchIntervalMinutes: 15,
+        positionIntervalSeconds: 10,
       })
     })
 
@@ -382,6 +383,7 @@ describe('player flags', () => {
         alertCount: 2,
         alertWindowDays: 30,
         watchIntervalMinutes: 15,
+        positionIntervalSeconds: 10,
       })
       expect(await flagsOf(id)).toEqual(['anticheat'])
     })

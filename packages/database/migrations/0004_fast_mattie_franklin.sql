@@ -1,0 +1,1 @@
+ALTER TABLE "organization_settings" ADD COLUMN "position_interval_seconds" integer DEFAULT 10 NOT NULL;

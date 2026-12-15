@@ -46,7 +46,7 @@ export const getCommunity: Handler<typeof getCommunitySchema> = async (
 export const updateCommunity: Handler<typeof updateCommunitySchema> = async (
   request
 ) => {
-  const { db, auth, config } = request.server
+  const { db, auth, config, rcon } = request.server
   const { organizationId, userId } = request.member
   const { name, logo, ...settings } = request.body
   // an owner without one would lose the right to turn it off again
@@ -74,6 +74,9 @@ export const updateCommunity: Handler<typeof updateCommunitySchema> = async (
         target: organizationSettings.organizationId,
         set: values,
       })
+    if (settings.positionIntervalSeconds !== undefined) {
+      await rcon.reloadPlayersInterval(organizationId)
+    }
   }
   return loadCommunity(db, config, request.member)
 }

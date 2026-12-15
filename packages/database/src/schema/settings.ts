@@ -14,6 +14,9 @@ export const organizationSettings = pgTable('organization_settings', {
   alertCount: integer('alert_count').notNull(),
   alertWindowDays: integer('alert_window_days').notNull(),
   watchIntervalMinutes: integer('watch_interval_minutes').default(15).notNull(),
+  positionIntervalSeconds: integer('position_interval_seconds')
+    .default(10)
+    .notNull(),
   requireSecondFactor: boolean('require_second_factor')
     .default(false)
     .notNull(),

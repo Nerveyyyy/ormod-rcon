@@ -32,6 +32,13 @@ export const FlagSettings = z.object({
   alertWindowDays: z.int().min(1).max(365).default(7),
   // how often the panel snapshots a watched player who is online
   watchIntervalMinutes: z.int().min(1).max(1440).default(15),
+  // how often the panel saves where everyone is, 0 turns it off
+  positionIntervalSeconds: z
+    .int()
+    .refine((seconds) => {
+      return seconds === 0 || (seconds >= 5 && seconds <= 300)
+    })
+    .default(10),
 })
 
 export type FlagSettings = z.output<typeof FlagSettings>

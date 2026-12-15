@@ -519,6 +519,19 @@ describe('watched players', () => {
       ).toMatchObject({ watchIntervalMinutes: 5 })
       await app.db.delete(organizationSettings)
     })
+
+    it('keeps the position interval at 0 or 5 to 300', async () => {
+      const put = (positionIntervalSeconds: number) => {
+        return call(app, owner, 'PATCH', '/api/community', {
+          positionIntervalSeconds,
+        })
+      }
+      expect((await put(3)).statusCode).toBe(400)
+      expect((await put(301)).statusCode).toBe(400)
+      expect((await put(0)).json().positionIntervalSeconds).toBe(0)
+      expect((await put(5)).json().positionIntervalSeconds).toBe(5)
+      await app.db.delete(organizationSettings)
+    })
   })
 
   describe('polling', () => {

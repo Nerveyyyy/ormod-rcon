@@ -27,6 +27,7 @@ const toValues = (community: Community) => {
     alertCount: String(community.alertCount),
     alertWindowDays: String(community.alertWindowDays),
     watchIntervalMinutes: String(community.watchIntervalMinutes),
+    positionIntervalSeconds: String(community.positionIntervalSeconds),
     requireSecondFactor: community.requireSecondFactor,
   }
 }
@@ -40,6 +41,17 @@ const whole = (min: number, max: number) => {
       ? undefined
       : m.communitysettings_error_range({ min, max })
   }
+}
+
+const validPositionInterval = ({
+  value,
+}: {
+  value: string
+}): string | undefined => {
+  const number = Number(value)
+  return /^\d+$/.test(value) && (number === 0 || (number >= 5 && number <= 300))
+    ? undefined
+    : m.communitysettings_error_position_interval()
 }
 
 const validName = ({ value }: { value: string }): string | undefined => {
@@ -79,6 +91,7 @@ export const CommunityForm = ({
         'alertCount',
         'alertWindowDays',
         'watchIntervalMinutes',
+        'positionIntervalSeconds',
       ] as const) {
         if (value[key] !== original[key]) body[key] = Number(value[key])
       }
@@ -238,6 +251,34 @@ export const CommunityForm = ({
                   inputMode="numeric"
                   disabled={!canEdit}
                   changed={changed('watchIntervalMinutes', field.state.value)}
+                />
+              )
+            }}
+          </form.AppField>
+        </SettingsSection>
+
+        <SettingsSection
+          title={m.communitysettings_section_positions()}
+          description={m.communitysettings_section_positions_description()}
+        >
+          <form.AppField
+            name="positionIntervalSeconds"
+            validators={{ onChange: validPositionInterval }}
+          >
+            {(field) => {
+              return (
+                <field.TextField
+                  id="community-position-interval"
+                  row
+                  label={m.communitysettings_position_interval()}
+                  hint={m.communitysettings_position_interval_hint()}
+                  type="number"
+                  inputMode="numeric"
+                  disabled={!canEdit}
+                  changed={changed(
+                    'positionIntervalSeconds',
+                    field.state.value
+                  )}
                 />
               )
             }}
