@@ -4,11 +4,16 @@ import {
   Link,
   notFound,
   redirect,
+  stripSearchParams,
+  useNavigate,
 } from '@tanstack/react-router'
 import type { JSX } from 'react'
 import { useState } from 'react'
+import { z } from 'zod'
 import { Chip } from '@/components/ui/chip'
+import { EmptyState } from '@/components/ui/empty-state'
 import { StateDot } from '@/components/ui/state-dot'
+import { Tabs } from '@/components/ui/tabs'
 import { TitleStrip } from '@/components/ui/title-strip'
 import { canAnyInRoute, useAccess } from '@/features/auth/permissions'
 import type { ProfileAction } from '@/features/players/player-actions'
@@ -17,9 +22,11 @@ import { Activity } from '@/features/players/profile/activity'
 import { FlagList } from '@/features/players/profile/flag-list'
 import { Ips, Names, Sessions } from '@/features/players/profile/history'
 import { Identity } from '@/features/players/profile/identity'
+import { InventoryTab } from '@/features/players/profile/inventory'
 import { Notes } from '@/features/players/profile/notes'
 import { ProfileActions } from '@/features/players/profile/profile-actions'
-import { SnapshotsSection } from '@/features/players/profile/snapshots'
+import { RightNow } from '@/features/players/profile/right-now'
+import { useSnapshotScope } from '@/features/players/profile/snapshots'
 import { WatchInfo } from '@/features/players/profile/watch-info'
 import {
   playerQueryOptions,
@@ -30,8 +37,17 @@ import { ApiError } from '@/lib/api'
 import { pageTitle } from '@/lib/page-title'
 import { m } from '@/paraglide/messages.js'
 
+const TABS = ['overview', 'inventory'] as const
+
+const TAB_LABEL = {
+  overview: m.players_tab_overview,
+  inventory: m.players_tab_inventory,
+} satisfies Record<(typeof TABS)[number], () => string>
+
 const PlayerPage = (): JSX.Element => {
   const { steamId } = Route.useParams()
+  const { tab } = Route.useSearch()
+  const navigate = useNavigate({ from: Route.fullPath })
   const { data: profile } = useSuspenseQuery(playerQueryOptions(steamId))
   const watched = profile.flags.includes('watched')
   const { data: watch } = useQuery({
@@ -46,6 +62,11 @@ const PlayerPage = (): JSX.Element => {
   const commandServerId = profile.onlineServerIds.find((id) => {
     return access.can(id, { server: ['operate'] })
   })
+  const scope = useSnapshotScope(profile)
+  // the commands run on that one server, so they go with its snapshots only
+  const operable =
+    commandServerId !== undefined && commandServerId === scope?.serverId
+  const noServer = <EmptyState>{m.players_snapshot_no_server()}</EmptyState>
 
   return (
     <>
@@ -82,40 +103,80 @@ const PlayerPage = (): JSX.Element => {
           />
         }
       />
-      <div className="grid content-start gap-x-12 gap-y-10 px-5 pt-6 pb-12 nav:px-10 xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)] xl:grid-rows-[auto_1fr]">
-        <div className="min-w-0 space-y-10 xl:col-start-1 xl:row-span-2 xl:row-start-1">
-          <FlagList profile={profile} watch={watch} />
-          <Notes steamId={steamId} />
-          <SnapshotsSection steamId={steamId} serverId={session?.serverId} />
-          <Activity profile={profile} />
-          <Sessions profile={profile} />
-        </div>
-        <div className="min-w-0 space-y-10 xl:col-start-2 xl:row-start-1">
-          <Identity profile={profile} />
-          {watch && (
-            <WatchInfo
-              watch={watch}
-              onEdit={
-                access.canEvery(watch.serverIds, { server: ['operate'] })
-                  ? () => {
-                      setAction('watch')
-                    }
-                  : undefined
-              }
-            />
-          )}
-          <ActiveBans profile={profile} />
-        </div>
-        <div className="min-w-0 space-y-10 xl:col-start-2 xl:row-start-2">
-          <Names profile={profile} />
-          <Ips profile={profile} />
-        </div>
+      <div className="space-y-6 px-5 pt-3 pb-12 nav:px-10">
+        <Tabs
+          label={m.players_tabs_label()}
+          value={tab}
+          tabs={TABS.map((id) => {
+            return { id, label: TAB_LABEL[id]() }
+          })}
+          onChange={(next) => {
+            void navigate({
+              search: { tab: next },
+              resetScroll: false,
+              replace: true,
+            })
+          }}
+        />
+        {tab === 'overview' && (
+          <div className="grid content-start gap-x-12 gap-y-10 xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)] xl:grid-rows-[auto_1fr]">
+            <div className="min-w-0 space-y-10 xl:col-start-1 xl:row-span-2 xl:row-start-1">
+              <FlagList profile={profile} watch={watch} />
+              {scope && (
+                <RightNow
+                  key={scope.serverId}
+                  scope={scope}
+                  onTeleport={
+                    operable
+                      ? () => {
+                          setAction('teleport')
+                        }
+                      : undefined
+                  }
+                />
+              )}
+              <Notes steamId={steamId} />
+              <Activity profile={profile} />
+              <Sessions profile={profile} />
+            </div>
+            <div className="min-w-0 space-y-10 xl:col-start-2 xl:row-start-1">
+              <Identity profile={profile} />
+              {watch && (
+                <WatchInfo
+                  watch={watch}
+                  onEdit={
+                    access.canEvery(watch.serverIds, { server: ['operate'] })
+                      ? () => {
+                          setAction('watch')
+                        }
+                      : undefined
+                  }
+                />
+              )}
+              <ActiveBans profile={profile} />
+            </div>
+            <div className="min-w-0 space-y-10 xl:col-start-2 xl:row-start-2">
+              <Names profile={profile} />
+              <Ips profile={profile} />
+            </div>
+          </div>
+        )}
+        {tab === 'inventory' &&
+          (scope ? (
+            <InventoryTab key={scope.serverId} scope={scope} />
+          ) : (
+            noServer
+          ))}
       </div>
     </>
   )
 }
 
 export const Route = createFileRoute('/_app/players/$steamId')({
+  validateSearch: z.object({
+    tab: z.enum(TABS).default('overview').catch('overview'),
+  }),
+  search: { middlewares: [stripSearchParams({ tab: 'overview' })] },
   beforeLoad: async ({ context }) => {
     if (!(await canAnyInRoute(context.queryClient, { player: ['read'] }))) {
       throw redirect({ to: '/' })

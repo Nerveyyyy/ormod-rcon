@@ -21,7 +21,9 @@ import type {
   InventorySnapshot,
   PartySnapshot,
   PlayerDataSnapshot,
+  PlayerSnapshot,
 } from '@ormod/api/schemas/servers/_serverId/players'
+import type { QueryClient } from '@tanstack/react-query'
 import {
   infiniteQueryOptions,
   queryOptions,
@@ -226,8 +228,41 @@ export interface Snapshots {
 
 export type SnapshotKind = keyof Snapshots
 
-// Asked for with a button and never refetched on its own: each read reaches
-// the game. A refresh writes into the same cache entry.
+export interface SnapshotRow<K extends SnapshotKind>
+  extends Omit<z.output<typeof PlayerSnapshot>, 'kind' | 'data'> {
+  data: Snapshots[K]['data']
+}
+
+// a combat log row repeats the whole log, so a page holds fewer
+const HISTORY_LIMIT = {
+  data: 20,
+  inventory: 30,
+  party: 100,
+  'combat-log': 10,
+} satisfies Record<SnapshotKind, number>
+
+export const snapshotHistoryQueryOptions = <K extends SnapshotKind>(
+  serverId: string,
+  steamId: string,
+  kind: K
+) => {
+  return infiniteQueryOptions({
+    queryKey: [...PLAYERS_KEY, 'snapshot-history', serverId, steamId, kind],
+    queryFn: ({ pageParam }) => {
+      return api<{ items: SnapshotRow<K>[]; nextCursor: string | null }>(
+        `${serverPlayerPath(serverId, steamId)}/snapshots`,
+        { query: { kind, limit: HISTORY_LIMIT[kind], cursor: pageParam } }
+      )
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => {
+      return page.nextCursor ?? undefined
+    },
+  })
+}
+
+// Opening the player asks the game, the api answers from its cache for a
+// minute. Nothing refetches while the page stays open.
 export const snapshotQueryOptions = <K extends SnapshotKind>(
   serverId: string,
   steamId: string,
@@ -235,13 +270,40 @@ export const snapshotQueryOptions = <K extends SnapshotKind>(
 ) => {
   return queryOptions({
     queryKey: [...PLAYERS_KEY, 'snapshot', serverId, steamId, kind],
-    queryFn: () => {
-      return api<Snapshots[K]>(`${serverPlayerPath(serverId, steamId)}/${kind}`)
+    queryFn: async ({ client }) => {
+      const snapshot = await api<Snapshots[K]>(
+        `${serverPlayerPath(serverId, steamId)}/${kind}`
+      )
+      // the read may have stored a row
+      void client.invalidateQueries({
+        queryKey: snapshotHistoryQueryOptions(serverId, steamId, kind).queryKey,
+      })
+      return snapshot
     },
-    staleTime: Infinity,
+    staleTime: 60_000,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: false,
+  })
+}
+
+// asks the game past the api's cache
+const refreshSnapshot = async <K extends SnapshotKind>(
+  queryClient: QueryClient,
+  serverId: string,
+  steamId: string,
+  kind: K
+): Promise<void> => {
+  const snapshot = await api<Snapshots[K]>(
+    `${serverPlayerPath(serverId, steamId)}/${kind}`,
+    { query: { refresh: true } }
+  )
+  queryClient.setQueryData(
+    snapshotQueryOptions(serverId, steamId, kind).queryKey,
+    snapshot
+  )
+  await queryClient.invalidateQueries({
+    queryKey: snapshotHistoryQueryOptions(serverId, steamId, kind).queryKey,
   })
 }
 
@@ -251,16 +313,9 @@ export const useRefreshSnapshot = <K extends SnapshotKind>(
   kind: K
 ) => {
   const queryClient = useQueryClient()
-  const { queryKey } = snapshotQueryOptions(serverId, steamId, kind)
   return useMutation({
     mutationFn: () => {
-      return api<Snapshots[K]>(
-        `${serverPlayerPath(serverId, steamId)}/${kind}`,
-        { query: { refresh: true } }
-      )
-    },
-    onSuccess: (snapshot): void => {
-      queryClient.setQueryData(queryKey, snapshot)
+      return refreshSnapshot(queryClient, serverId, steamId, kind)
     },
   })
 }
