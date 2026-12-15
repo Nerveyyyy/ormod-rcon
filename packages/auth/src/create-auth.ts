@@ -21,7 +21,8 @@ export interface CreateAuthOptions {
   redisClient: Redis
   // the MCP server's URL; MCP stays off without it
   mcpResource?: string
-  // Cloudflare Turnstile secret; email sign-in needs a token while it is set
+  // Cloudflare Turnstile secret; email sign-in and sign-up need a token while
+  // it is set
   turnstileSecretKey?: string
   // secure cookies and rate limiting; false only for local development
   secure?: boolean
@@ -189,7 +190,7 @@ export const createAuth = (opts: CreateAuthOptions) => {
             captcha({
               provider: 'cloudflare-turnstile',
               secretKey: opts.turnstileSecretKey,
-              endpoints: ['/sign-in/email'],
+              endpoints: ['/sign-in/email', '/sign-up/email'],
             }),
           ]
         : []),

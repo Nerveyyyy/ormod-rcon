@@ -4,8 +4,8 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { signUpEmail, getSession, apiFn } = vi.hoisted(() => {
   return { signUpEmail: vi.fn(), getSession: vi.fn(), apiFn: vi.fn() }
@@ -78,6 +78,74 @@ describe('invite route', () => {
         { name: 'Ann', email: 'new@b.co', password: 'password123' },
         { body: { invitationId: 'inv 1' } }
       )
+    })
+  })
+
+  describe('with a turnstile site key', () => {
+    const renderWidget = vi.fn()
+
+    beforeEach(() => {
+      const meta = document.createElement('meta')
+      meta.name = 'turnstile-site-key'
+      meta.content = 'site-key'
+      document.head.append(meta)
+      window.turnstile = { render: renderWidget, remove: vi.fn() }
+    })
+
+    afterEach(() => {
+      document.querySelector('meta[name="turnstile-site-key"]')?.remove()
+      document.querySelector('script[src*="turnstile"]')?.remove()
+      window.turnstile = undefined
+    })
+
+    it('waits for a token, sends it, and asks again after a failure', async () => {
+      apiFn.mockResolvedValue({ email: 'new@b.co', communityName: 'Wasteland' })
+      signUpEmail.mockResolvedValue({
+        data: null,
+        error: { status: 403, message: 'no', code: 'VERIFICATION_FAILED' },
+      })
+      renderInvite()
+      await screen.findByText('Join Wasteland')
+      const submit = screen.getByRole('button', {
+        name: /create account/i,
+      }) as HTMLButtonElement
+      expect(submit.disabled).toBe(true)
+
+      document
+        .querySelector('script[src*="turnstile"]')
+        ?.dispatchEvent(new Event('load'))
+      await waitFor(() => {
+        expect(renderWidget).toHaveBeenCalledOnce()
+      })
+      act(() => {
+        renderWidget.mock.calls[0]?.[1].callback('token-1')
+      })
+      expect(submit.disabled).toBe(false)
+
+      fireEvent.change(screen.getByLabelText('Your name'), {
+        target: { value: 'Ann' },
+      })
+      for (const label of ['Password', 'Confirm password']) {
+        fireEvent.change(screen.getByLabelText(label), {
+          target: { value: 'password123' },
+        })
+      }
+      fireEvent.click(submit)
+
+      await waitFor(() => {
+        expect(signUpEmail).toHaveBeenCalledWith(
+          { name: 'Ann', email: 'new@b.co', password: 'password123' },
+          {
+            body: { invitationId: 'inv 1' },
+            headers: { 'x-captcha-response': 'token-1' },
+          }
+        )
+      })
+      // a token works once
+      await waitFor(() => {
+        expect(renderWidget).toHaveBeenCalledTimes(2)
+      })
+      expect(submit.disabled).toBe(true)
     })
   })
 

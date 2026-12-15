@@ -203,16 +203,23 @@ export const useAcceptInvitation = () => {
       name,
       email,
       password,
+      captchaToken,
     }: {
       invitationId: string
       name: string
       email: string
       password: string
+      captchaToken?: string
     }) => {
       return unwrap(
         await authClient.signUp.email(
           { name, email, password },
-          { body: { invitationId } }
+          {
+            body: { invitationId },
+            headers: captchaToken
+              ? { 'x-captcha-response': captchaToken }
+              : undefined,
+          }
         )
       )
     },

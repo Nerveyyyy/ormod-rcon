@@ -1,6 +1,7 @@
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { useAppForm } from '@/components/form/use-app-form'
+import { Turnstile, turnstileSiteKey } from '@/components/turnstile'
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
 import { errorMessage } from '@/lib/errors'
@@ -20,6 +21,9 @@ export const AcceptForm = ({
 }: Props): JSX.Element => {
   const accept = useAcceptInvitation()
   const [mismatch, setMismatch] = useState(false)
+  const siteKey = turnstileSiteKey()
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [captchaReset, setCaptchaReset] = useState(0)
 
   const form = useAppForm({
     defaultValues: { name: '', email, password: '', confirm: '' },
@@ -27,8 +31,22 @@ export const AcceptForm = ({
       setMismatch(value.password !== value.confirm)
       if (value.password !== value.confirm) return
       accept.mutate(
-        { invitationId, email, name: value.name, password: value.password },
-        { onSuccess: onComplete }
+        {
+          invitationId,
+          email,
+          name: value.name,
+          password: value.password,
+          captchaToken: captchaToken ?? undefined,
+        },
+        {
+          onSuccess: onComplete,
+          onError: (): void => {
+            setCaptchaToken(null)
+            setCaptchaReset((n) => {
+              return n + 1
+            })
+          },
+        }
       )
     },
   })
@@ -106,12 +124,22 @@ export const AcceptForm = ({
           }}
         </form.AppField>
 
+        {siteKey && (
+          <Turnstile
+            key={captchaReset}
+            siteKey={siteKey}
+            onToken={setCaptchaToken}
+          />
+        )}
+
         <Button
           type="submit"
           variant="glow"
           size="lg"
           className="mt-1 w-full"
-          disabled={accept.isPending}
+          disabled={
+            accept.isPending || (siteKey !== undefined && !captchaToken)
+          }
         >
           {accept.isPending ? m.invite_submitting() : m.invite_submit()}
         </Button>
