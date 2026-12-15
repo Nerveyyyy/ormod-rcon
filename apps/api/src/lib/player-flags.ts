@@ -18,6 +18,7 @@ import {
   watchedPlayer,
 } from '@ormod/database'
 import { orgServers } from './assert-server.js'
+import { hasPublicIp } from './public-ip.js'
 import { DAY_MS, FlagSettings, PlayerFlag } from './schemas.js'
 
 export const loadFlagSettings = async (
@@ -57,7 +58,7 @@ export const flagConditions = (
   const usedHere = and(
     eq(playerSession.steamId, steamId),
     inArray(playerSession.serverId, servers),
-    sql`${playerSession.ip} is not null`
+    hasPublicIp
   )
 
   return {
@@ -75,7 +76,7 @@ export const flagConditions = (
         gt(steamProfile.gameBanCount, 0)
       )
     ),
-    // the address of the latest session on the community's servers
+    // the latest public address on the community's servers
     vpn: exists(
       db
         .select({ one: sql`1` })

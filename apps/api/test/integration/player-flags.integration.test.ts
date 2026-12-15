@@ -143,6 +143,16 @@ describe('player flags', () => {
       expect(await flagsOf(id)).toEqual([])
     })
 
+    it('judges the last public address when a server reports a private one', async () => {
+      const id = steamId()
+      await app.db
+        .insert(ipInfo)
+        .values({ ip: '33.0.0.1', proxy: true, raw: {}, expiresAt: ago(-1) })
+      await session(id, '33.0.0.1', ago(5))
+      await session(id, '172.18.0.1', ago(1))
+      expect(await flagsOf(id)).toEqual(['vpn'])
+    })
+
     it('ignores an address that was never looked up', async () => {
       const id = steamId()
       await session(id, '32.0.0.1')
@@ -220,6 +230,34 @@ describe('player flags', () => {
       expect(await flagsOf(player)).toEqual(['shared_ip_with_banned'])
       // the banned player shares the ip only with themselves
       expect(await flagsOf(banned)).toEqual([])
+    })
+
+    it('ignores a private address every player gets from the game server', async () => {
+      const addresses = [
+        '172.18.0.1',
+        '10.0.0.1',
+        '192.168.1.1',
+        '100.64.0.1',
+        '::ffff:172.18.0.1',
+        'fdba:17c8:6c94::1011',
+      ]
+      for (const ip of addresses) {
+        const [player, banned] = [steamId(), steamId()]
+        await session(player, ip)
+        await session(banned, ip)
+        await banPlayer(banned)
+        expect(await flagsOf(player), ip).toEqual([])
+      }
+    })
+
+    it('still compares public addresses next to the private ranges', async () => {
+      for (const ip of ['172.32.0.1', '100.128.0.1', '2001:db8::1']) {
+        const [player, banned] = [steamId(), steamId()]
+        await session(player, ip)
+        await session(banned, ip)
+        await banPlayer(banned)
+        expect(await flagsOf(player), ip).toEqual(['shared_ip_with_banned'])
+      }
     })
 
     it('ignores a ban that has expired', async () => {

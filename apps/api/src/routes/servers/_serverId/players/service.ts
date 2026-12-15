@@ -1,10 +1,19 @@
 import type { DbClient } from '@ormod/database'
-import { and, eq, isNull, playerSession, playerSnapshot } from '@ormod/database'
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  playerSession,
+  playerSnapshot,
+} from '@ormod/database'
 import type { Redis } from '@ormod/redis'
 import type { z } from 'zod'
-import { assertServer } from '#lib/assert-server.js'
+import { assertServer, orgServers } from '#lib/assert-server.js'
 import { sendKick } from '#lib/kick.js'
 import { paginate } from '#lib/paginate.js'
+import { hasPublicIp } from '#lib/public-ip.js'
 import type { Handler } from '#lib/server.js'
 import { toWire } from '#lib/wire.js'
 import type { SnapshotKind } from '#rcon/snapshots.js'
@@ -28,12 +37,12 @@ export const listOnlinePlayers: Handler<
 > = async (request) => {
   const { db } = request.server
   const { serverId } = request.params
-  await assertServer(db, request.member.organizationId, serverId)
+  const { organizationId } = request.member
+  await assertServer(db, organizationId, serverId)
   const rows = await db
     .select({
       steamId: playerSession.steamId,
       name: playerSession.name,
-      ip: playerSession.ip,
       joinedAt: playerSession.joinedAt,
     })
     .from(playerSession)
@@ -41,7 +50,36 @@ export const listOnlinePlayers: Handler<
       and(eq(playerSession.serverId, serverId), isNull(playerSession.leftAt))
     )
     .orderBy(playerSession.name)
-  return { items: rows.map(toWire) }
+  // the last public address on any of the community's servers
+  const ips = await db
+    .selectDistinctOn([playerSession.steamId], {
+      steamId: playerSession.steamId,
+      ip: playerSession.ip,
+    })
+    .from(playerSession)
+    .where(
+      and(
+        inArray(
+          playerSession.steamId,
+          rows.map(({ steamId }) => {
+            return steamId
+          })
+        ),
+        inArray(playerSession.serverId, orgServers(db, organizationId)),
+        hasPublicIp
+      )
+    )
+    .orderBy(playerSession.steamId, desc(playerSession.joinedAt))
+  const ipOf = new Map(
+    ips.map(({ steamId, ip }) => {
+      return [steamId, ip]
+    })
+  )
+  return {
+    items: rows.map((row) => {
+      return { ...toWire(row), ip: ipOf.get(row.steamId) ?? null }
+    }),
+  }
 }
 
 export const kickPlayer: Handler<typeof kickPlayerSchema> = async (

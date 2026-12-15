@@ -8,12 +8,14 @@ import {
   connectionGap,
   eq,
   gameAudit,
+  inArray,
   ipInfo,
   organization,
   player,
   playerDeath,
   playerNote,
   playerSession,
+  server,
   steamProfile,
 } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
@@ -620,6 +622,34 @@ describe('players, notes, logs and audit', () => {
           await call(app, member, 'GET', `/api/servers/${serverA}/players`)
         ).json().items
       ).toEqual([])
+    })
+
+    it('shows the last public address instead of a private one, or none', async () => {
+      const gateway = await insertServer(app, organizationId, 'Gateway')
+      const [known, unknown] = ['76561198000000071', '76561198000000072']
+      await seen(organizationId, known, 'Known', at(60), at(1))
+      await session(serverA, known, 'Known', '7.7.7.7', 60)
+      await session(foreignServer, unknown, 'Unknown', '7.7.7.8', 60)
+      await session(gateway, known, 'Known', '172.18.0.1', 1, true)
+      await session(gateway, unknown, 'Unknown', '172.18.0.1', 1, true)
+
+      const { items } = (
+        await call(app, member, 'GET', `/api/servers/${gateway}/players`)
+      ).json()
+      expect(items).toMatchObject([
+        { steamId: known, ip: '7.7.7.7' },
+        { steamId: unknown, ip: null },
+      ])
+      const profile = (
+        await call(app, member, 'GET', `/api/players/${known}`)
+      ).json()
+      expect(profile.ips).toMatchObject([{ ip: '7.7.7.7' }])
+      expect(profile.sessions).toMatchObject([{ ip: null }, { ip: '7.7.7.7' }])
+      await app.db.delete(server).where(eq(server.id, gateway))
+      await app.db.delete(player).where(eq(player.steamId, known))
+      await app.db
+        .delete(playerSession)
+        .where(inArray(playerSession.steamId, [known, unknown]))
     })
 
     it("answers 404 for another community's server", async () => {

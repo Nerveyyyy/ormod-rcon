@@ -12,7 +12,6 @@ import {
   ilike,
   inArray,
   ipInfo,
-  isNotNull,
   isNull,
   not,
   or,
@@ -31,6 +30,7 @@ import {
   flagConditions,
   loadFlagSettings,
 } from '#lib/player-flags.js'
+import { hasPublicIp } from '#lib/public-ip.js'
 import type { Handler } from '#lib/server.js'
 import { toWire } from '#lib/wire.js'
 import type { getPlayerSchema, listPlayersSchema } from './schemas.js'
@@ -287,7 +287,9 @@ export const getPlayer: Handler<typeof getPlayerSchema> = async (request) => {
           serverId: playerSession.serverId,
           serverName: server.name,
           name: playerSession.name,
-          ip: playerSession.ip,
+          ip: sql<
+            string | null
+          >`case when ${hasPublicIp} then ${playerSession.ip} end`,
           joinedAt: playerSession.joinedAt,
           leftAt: playerSession.leftAt,
           leaveReason: playerSession.leaveReason,
@@ -316,7 +318,7 @@ export const getPlayer: Handler<typeof getPlayerSchema> = async (request) => {
           lastSeenAt,
         })
         .from(playerSession)
-        .where(and(playedHere, isNotNull(playerSession.ip)))
+        .where(and(playedHere, hasPublicIp))
         .groupBy(playerSession.ip)
         .orderBy(desc(lastSeenAt)),
       db.select().from(steamProfile).where(eq(steamProfile.steamId, steamId)),
