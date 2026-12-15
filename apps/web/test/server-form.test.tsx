@@ -89,8 +89,21 @@ describe('ServerForm', () => {
       host: 'play.example.com',
       port: 7777,
       secure: true,
+      enabled: true,
       password: 'secret',
     })
+  })
+
+  it('sends enabled off when the switch is turned off', async () => {
+    const onSubmit = renderCreate()
+    fillValid()
+    fireEvent.click(screen.getByLabelText('Enabled'))
+    submit(/^add server$/i)
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledOnce()
+    })
+    expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({ enabled: false })
   })
 
   it('prefills in edit mode and sends no password when it is blank', async () => {
@@ -119,6 +132,7 @@ describe('ServerForm', () => {
       host: 'play.example.com',
       port: 7777,
       secure: true,
+      enabled: true,
     })
     expect('password' in body).toBe(false)
   })

@@ -45,6 +45,7 @@ export const ServerForm = ({
       port: server ? String(server.port) : '',
       password: '',
       secure: server?.secure ?? false,
+      enabled: server?.enabled ?? true,
     },
     onSubmit: ({ value }): void => {
       onSubmit({
@@ -52,6 +53,7 @@ export const ServerForm = ({
         host: value.host.trim(),
         port: Number(value.port),
         secure: value.secure,
+        enabled: value.enabled,
         ...(value.password === '' ? {} : { password: value.password }),
       })
     },
@@ -152,6 +154,20 @@ export const ServerForm = ({
               <field.CheckboxField
                 id="server-secure"
                 label={m.servers_field_secure()}
+                disabled={readOnly}
+                row
+              />
+            )
+          }}
+        </form.AppField>
+
+        <form.AppField name="enabled">
+          {(field) => {
+            return (
+              <field.CheckboxField
+                id="server-enabled"
+                label={m.servers_field_enabled()}
+                hint={m.servers_enabled_hint()}
                 disabled={readOnly}
                 row
               />

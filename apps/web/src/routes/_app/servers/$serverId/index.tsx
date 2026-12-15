@@ -7,12 +7,17 @@ import {
   IconUsers,
 } from '@tabler/icons-react'
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
+import {
+  createFileRoute,
+  Link,
+  stripSearchParams,
+} from '@tanstack/react-router'
 import type { JSX } from 'react'
 import { z } from 'zod'
 import { Chip } from '@/components/ui/chip'
 import { StateDot } from '@/components/ui/state-dot'
 import { MetaItem, TitleStrip } from '@/components/ui/title-strip'
+import { useCan } from '@/features/auth/permissions'
 import { STATE_LABEL, STATE_TONE } from '@/features/servers/connection-state'
 import { CommunityCrumb, ServerCrumb } from '@/features/servers/crumbs'
 import { OnlinePlayers } from '@/features/servers/overview/online-players'
@@ -35,6 +40,7 @@ const OverviewPage = (): JSX.Element => {
   const info = useServerStream(serverId)
   const state = server.status.state
   const connected = state === 'online'
+  const canUpdate = useCan({ server: ['update'] })
   const reported = server.reportedName && stripRichText(server.reportedName)
   const reportedName = reported &&
     reported.toLowerCase() !== server.name.trim().toLowerCase() && (
@@ -70,6 +76,23 @@ const OverviewPage = (): JSX.Element => {
         <MetaItem icon={IconClock}>
           {m.overview_meta_uptime({ uptime: duration(info.uptimeMs) })}
         </MetaItem>
+      </>
+    )
+  } else if (state === 'disabled') {
+    meta = (
+      <>
+        {reportedName}
+        <span className="text-muted">{m.overview_disabled()}</span>
+        {canUpdate && (
+          <Link
+            to="/servers/$serverId/settings"
+            params={{ serverId }}
+            search={{ tab: 'connection' }}
+            className="text-fg underline underline-offset-4"
+          >
+            {m.overview_enable_link()}
+          </Link>
+        )}
       </>
     )
   } else {
