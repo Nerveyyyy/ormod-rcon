@@ -4,6 +4,7 @@ import type { RconHandlers } from '../manager.js'
 import { writeSave } from '../timeseries.js'
 import { activityHandlers } from './activity.js'
 import { gameAuditHandlers } from './game-audit.js'
+import { positionHandlers } from './positions.js'
 import { sessionHandlers } from './sessions.js'
 import type { EventHandlers, IngestDeps } from './types.js'
 
@@ -18,6 +19,7 @@ export const createIngest = (deps: IngestDeps): RconHandlers => {
   const { db, redis, log, live } = deps
   const sessions = sessionHandlers(deps)
   const audit = gameAuditHandlers(deps)
+  const positions = positionHandlers(deps)
 
   const handlers: EventHandlers = {
     ...activityHandlers(deps),
@@ -59,11 +61,21 @@ export const createIngest = (deps: IngestDeps): RconHandlers => {
     },
 
     onReady: async (ctx) => {
+      positions.reset(ctx.serverId)
       await sessions.reconcile(ctx)
       // outside the write chain, so a slow ban list cannot stall the events
       syncBans(db, ctx).catch((err: unknown) => {
         log.warn({ err, serverId: ctx.serverId }, 'could not sync bans')
       })
+    },
+
+    onPlayers: async (ctx, players) => {
+      try {
+        await positions.save(ctx, players)
+      } catch (err) {
+        log.error({ err, serverId: ctx.serverId }, 'could not save positions')
+      }
+      await sessions.repair(ctx, players)
     },
 
     onInfo: async (ctx, info) => {

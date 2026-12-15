@@ -7,6 +7,7 @@ import type {
   DisconnectCode,
   Events,
   GameEvent,
+  PlayerEntry,
   Rcon,
   RconOptions,
   ServerInfo,
@@ -38,12 +39,14 @@ export interface RconHandlers {
   ) => Promise<void> | void
   onReady: (ctx: RconContext) => Promise<void> | void
   onInfo: (ctx: RconContext, info: ServerInfo) => Promise<void> | void
+  onPlayers: (ctx: RconContext, players: PlayerEntry[]) => Promise<void> | void
 }
 
 export const noHandlers: RconHandlers = {
   onEvent: () => {},
   onReady: () => {},
   onInfo: () => {},
+  onPlayers: () => {},
 }
 
 interface ManagerEvents {
@@ -60,6 +63,8 @@ interface Connection {
   rcon?: Rcon
   infoTimer?: NodeJS.Timeout
   infoRunning: boolean
+  playersTimer?: NodeJS.Timeout
+  playersRunning: boolean
   // the last serverinfo read, gone when the connection drops
   info?: ServerInfo
   shutdownSeen: boolean
@@ -78,6 +83,7 @@ export interface ManagerDeps {
   log: FastifyBaseLogger
   createRcon: (options: RconOptions) => Rcon
   infoIntervalMs: number
+  playersIntervalMs: number
   retention: Retention
   handlers: RconHandlers
 }
@@ -138,6 +144,7 @@ export class RconManager extends EventEmitter<ManagerEvents> {
       settings: this.settingsOf(row),
       status: { state: 'disabled', lastError: null },
       infoRunning: false,
+      playersRunning: false,
       shutdownSeen: false,
       reported: reportedOf(
         row.reportedName,
@@ -268,6 +275,7 @@ export class RconManager extends EventEmitter<ManagerEvents> {
     conn.rcon = undefined
     conn.info = undefined
     clearInterval(conn.infoTimer)
+    clearInterval(conn.playersTimer)
     rcon?.disconnect()
   }
 
@@ -332,6 +340,10 @@ export class RconManager extends EventEmitter<ManagerEvents> {
     conn.infoTimer = setInterval(() => {
       void this.readServerInfo(conn, rcon)
     }, this.deps.infoIntervalMs)
+    clearInterval(conn.playersTimer)
+    conn.playersTimer = setInterval(() => {
+      void this.readPlayers(conn, rcon)
+    }, this.deps.playersIntervalMs)
     rcon.server.watchFrames(true).catch((err: unknown) => {
       log.warn({ err, serverId: conn.id }, 'could not start the frame feed')
     })
@@ -342,6 +354,7 @@ export class RconManager extends EventEmitter<ManagerEvents> {
     const wasOnline = conn.status.state === 'online'
     conn.info = undefined
     clearInterval(conn.infoTimer)
+    clearInterval(conn.playersTimer)
     log.info({ serverId: conn.id, code }, 'rcon connection dropped')
 
     const authFailed = code === 'AUTH_FAILED'
@@ -425,6 +438,23 @@ export class RconManager extends EventEmitter<ManagerEvents> {
       log.warn({ err, serverId: conn.id }, 'serverinfo failed')
     } finally {
       conn.infoRunning = false
+    }
+  }
+
+  private async readPlayers(conn: Connection, rcon: Rcon): Promise<void> {
+    if (conn.playersRunning) return
+    const { log } = this.deps
+    conn.playersRunning = true
+    try {
+      const { players } = await rcon.players.list()
+      if (conn.rcon !== rcon || conn.status.state !== 'online') return
+      this.queueWrite(conn, 'players', () => {
+        return this.deps.handlers.onPlayers(this.contextOf(conn, rcon), players)
+      })
+    } catch (err) {
+      log.warn({ err, serverId: conn.id }, 'getplayers failed')
+    } finally {
+      conn.playersRunning = false
     }
   }
 

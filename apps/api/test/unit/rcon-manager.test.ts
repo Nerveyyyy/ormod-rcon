@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import type { FastifyBaseLogger } from 'fastify'
 import { describe, expect, it, vi } from 'vitest'
 import type { RconHandlers } from '#rcon/manager.js'
@@ -6,7 +7,10 @@ import { stubFactory } from '../helpers/stub-rcon.js'
 
 const FRAMES = { name: 'server.frames', start: 1_000, cpu: 1, frames: [8333] }
 
-const setup = (handlers: Partial<RconHandlers> = {}) => {
+const setup = (
+  handlers: Partial<RconHandlers> = {},
+  playersIntervalMs = 60_000
+) => {
   const call = vi.fn().mockRejectedValue(new Error('redis is down'))
   const log = { warn: vi.fn(), info: vi.fn(), error: vi.fn() }
   const stubs = stubFactory()
@@ -21,6 +25,7 @@ const setup = (handlers: Partial<RconHandlers> = {}) => {
     log: log as unknown as FastifyBaseLogger,
     createRcon: stubs.createRcon,
     infoIntervalMs: 60_000,
+    playersIntervalMs,
     retention: { rawHours: 6, fineHours: 24 },
     handlers: { ...noHandlers, ...handlers },
   })
@@ -141,6 +146,66 @@ describe('RconManager', () => {
         'server-2:first',
         'server-1:second',
       ])
+      manager.close()
+    })
+  })
+
+  describe('players poll', () => {
+    const PLAYER = {
+      steamId: '76561198000000001',
+      displayName: 'Alex',
+      ip: '1.2.3.4',
+      location: { x: 1, y: 2, z: 3 },
+      ready: true,
+    }
+
+    it('stops polling after a disconnect', async () => {
+      const onPlayers = vi.fn()
+      const { manager, addServer } = setup({ onPlayers }, 10)
+      const stub = addServer('server-1')
+      stub.handlers.set('getplayers', () => {
+        return { players: [PLAYER] }
+      })
+      stub.becomeReady()
+      await vi.waitFor(() => {
+        expect(onPlayers).toHaveBeenCalled()
+      })
+      stub.drop()
+      const polls = () => {
+        return stub.sent.filter((sent) => {
+          return sent.cmd === 'getplayers'
+        }).length
+      }
+      const after = polls()
+      await sleep(60)
+      expect(polls()).toBe(after)
+      manager.close()
+    })
+
+    it('drops the result of a client that was replaced', async () => {
+      const onPlayers = vi.fn()
+      const { manager, addServer } = setup({ onPlayers }, 10)
+      const old = addServer('server-1')
+      let release = () => {}
+      old.handlers.set('getplayers', () => {
+        return new Promise((resolve) => {
+          release = () => {
+            resolve({ players: [PLAYER] })
+          }
+        })
+      })
+      old.becomeReady()
+      await vi.waitFor(() => {
+        expect(
+          old.sent.some((sent) => {
+            return sent.cmd === 'getplayers'
+          })
+        ).toBe(true)
+      })
+      addServer('server-1')
+      release()
+      await sleep(30)
+      expect(onPlayers).not.toHaveBeenCalled()
       manager.close()
     })
   })

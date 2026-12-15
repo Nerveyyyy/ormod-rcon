@@ -8,9 +8,12 @@ import { createLive } from '#rcon/live.js'
 import { RconManager } from '#rcon/manager.js'
 import { INFO_INTERVAL_MS, retentionOf } from '#rcon/timeseries.js'
 
+const PLAYERS_INTERVAL_MS = 10_000
+
 export interface RconPluginOptions {
   createRcon?: (options: RconOptions) => Rcon
   infoIntervalMs?: number
+  playersIntervalMs?: number
 }
 
 declare module 'fastify' {
@@ -37,6 +40,7 @@ export default fp<RconPluginOptions>(
           return new Rcon(options)
         }),
       infoIntervalMs: opts.infoIntervalMs ?? INFO_INTERVAL_MS,
+      playersIntervalMs: opts.playersIntervalMs ?? PLAYERS_INTERVAL_MS,
       retention: retentionOf(fastify.config),
       handlers: createIngest({
         db: fastify.db,

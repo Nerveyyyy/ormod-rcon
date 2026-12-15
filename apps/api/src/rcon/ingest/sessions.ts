@@ -1,23 +1,29 @@
 import type { SQL } from '@ormod/database'
-import {
-  and,
-  eq,
-  inArray,
-  isNull,
-  ne,
-  or,
-  player,
-  playerSession,
-} from '@ormod/database'
+import { and, eq, isNull, ne, or, player, playerSession } from '@ormod/database'
+import type { PlayerEntry } from 'ormod-rcon'
 import type { RconContext } from '../manager.js'
 import type { EventHandlers, IngestDeps } from './types.js'
+
+// a player still loading has no usable position or session yet
+export const isReadyPlayer = (entry: PlayerEntry): boolean => {
+  return entry.ready && entry.steamId !== '' && entry.steamId !== '0'
+}
+
+interface Pending {
+  // open session id -> when it first went missing from getplayers
+  gone: Map<string, Date>
+  // steam id -> when it first showed up without an open session
+  joined: Map<string, Date>
+}
 
 export const sessionHandlers = (
   deps: IngestDeps
 ): Pick<EventHandlers, 'player.join' | 'player.leave'> & {
   reconcile: (ctx: RconContext) => Promise<void>
+  repair: (ctx: RconContext, players: PlayerEntry[]) => Promise<void>
 } => {
   const { db, log, live } = deps
+  const pending = new Map<string, Pending>()
 
   const touchPlayer = async (
     organizationId: string,
@@ -51,6 +57,79 @@ export const sessionHandlers = (
         topic: 'session',
         data,
       })
+    }
+  }
+
+  // on ready a mismatch is fixed at once. A poll fixes it when two polls in a
+  // row show it, dated from the first one.
+  const repair = async (
+    ctx: RconContext,
+    players: PlayerEntry[],
+    immediate: boolean
+  ) => {
+    const now = new Date()
+    const before = pending.get(ctx.serverId)
+    const next: Pending = { gone: new Map(), joined: new Map() }
+    pending.set(ctx.serverId, next)
+
+    const open = await db
+      .select()
+      .from(playerSession)
+      .where(
+        and(
+          eq(playerSession.serverId, ctx.serverId),
+          isNull(playerSession.leftAt)
+        )
+      )
+    const listed = new Set(
+      players.map((entry) => {
+        return entry.steamId
+      })
+    )
+    const openIds = new Set(
+      open.map((session) => {
+        return session.steamId
+      })
+    )
+
+    for (const session of open) {
+      if (listed.has(session.steamId)) continue
+      const first = immediate ? now : before?.gone.get(session.id)
+      if (!first) {
+        next.gone.set(session.id, now)
+        continue
+      }
+      await closeSessions(ctx, eq(playerSession.id, session.id), {
+        leftAt: new Date(Math.max(first.getTime(), session.joinedAt.getTime())),
+        inferred: true,
+      })
+    }
+
+    for (const entry of players.filter(isReadyPlayer)) {
+      if (openIds.has(entry.steamId)) continue
+      const first = immediate ? now : before?.joined.get(entry.steamId)
+      if (!first) {
+        next.joined.set(entry.steamId, now)
+        continue
+      }
+      await touchPlayer(
+        ctx.organizationId,
+        entry.steamId,
+        entry.displayName,
+        first
+      )
+      const rows = await db
+        .insert(playerSession)
+        .values({
+          serverId: ctx.serverId,
+          steamId: entry.steamId,
+          joinedAt: first,
+          name: entry.displayName,
+          ip: entry.ip,
+          inferred: true,
+        })
+        .returning()
+      publish(ctx, rows)
     }
   }
 
@@ -130,65 +209,13 @@ export const sessionHandlers = (
     },
 
     reconcile: async (ctx) => {
+      pending.delete(ctx.serverId)
       const { players } = await ctx.rcon.players.list()
-      const now = new Date()
-      const open = await db
-        .select()
-        .from(playerSession)
-        .where(
-          and(
-            eq(playerSession.serverId, ctx.serverId),
-            isNull(playerSession.leftAt)
-          )
-        )
-      const openIds = new Set(
-        open.map((session) => {
-          return session.steamId
-        })
-      )
-      const onlineIds = new Set(
-        players.map((entry) => {
-          return entry.steamId
-        })
-      )
+      await repair(ctx, players, true)
+    },
 
-      const gone = open.filter((session) => {
-        return !onlineIds.has(session.steamId)
-      })
-      if (gone.length > 0) {
-        await closeSessions(
-          ctx,
-          inArray(
-            playerSession.id,
-            gone.map((session) => {
-              return session.id
-            })
-          ),
-          { leftAt: now, inferred: true }
-        )
-      }
-
-      for (const entry of players) {
-        if (openIds.has(entry.steamId)) continue
-        await touchPlayer(
-          ctx.organizationId,
-          entry.steamId,
-          entry.displayName,
-          now
-        )
-        const rows = await db
-          .insert(playerSession)
-          .values({
-            serverId: ctx.serverId,
-            steamId: entry.steamId,
-            joinedAt: now,
-            name: entry.displayName,
-            ip: entry.ip,
-            inferred: true,
-          })
-          .returning()
-        publish(ctx, rows)
-      }
+    repair: (ctx, players) => {
+      return repair(ctx, players, false)
     },
   }
 }
