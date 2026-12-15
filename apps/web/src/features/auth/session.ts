@@ -59,7 +59,11 @@ export const createSessionLostHandler = (
     const router = getRouter()
     if (router.state.location.pathname === '/login') return
     ending = true
-    toast(m.error_signed_out())
+    toast(
+      error instanceof ApiError && error.statusCode === 401
+        ? m.error_signed_out()
+        : m.error_password_change_required()
+    )
     try {
       await endSession(router.navigate, queryClient, router.state.location.href)
     } finally {

@@ -162,6 +162,7 @@ describe('createSessionLostHandler', () => {
   it('triggers on a forced password change', async () => {
     await failQuery(passwordChange)
     expect(router.navigate).toHaveBeenCalledOnce()
+    expect(toast).toHaveBeenCalledWith('Change your password to continue.')
   })
 
   it('ignores another 403', async () => {
