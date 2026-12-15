@@ -12,6 +12,16 @@ export const PasswordChangeRequired = createError(
   'change your password to continue',
   403
 )
+export const SecondFactorRequired = createError(
+  'SECOND_FACTOR_REQUIRED',
+  'set up 2FA or a passkey to make changes',
+  403
+)
+export const OwnSecondFactorMissing = createError(
+  'OWN_SECOND_FACTOR_MISSING',
+  'set up 2FA or a passkey on your own account first',
+  409
+)
 export const OriginNotAllowed = createError(
   'ORIGIN_NOT_ALLOWED',
   'this request did not come from the dashboard',

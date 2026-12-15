@@ -10,7 +10,7 @@ const community: FastifyPluginAsyncZod = async (fastify) => {
       schema: {
         operationId: 'getCommunity',
         tags: ['community'],
-        summary: 'Get the community name, logo and player flag thresholds',
+        summary: 'Get the community name, logo and settings',
         ...getCommunitySchema,
       },
     },
@@ -27,7 +27,7 @@ const community: FastifyPluginAsyncZod = async (fastify) => {
       schema: {
         operationId: 'updateCommunity',
         tags: ['community'],
-        summary: 'Change the community name, logo or player flag thresholds',
+        summary: 'Change the community name, logo or settings',
         ...updateCommunitySchema,
       },
     },

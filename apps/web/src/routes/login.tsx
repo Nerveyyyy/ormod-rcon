@@ -8,13 +8,15 @@ import { AuthForegroundCard } from '@/components/auth/auth-foreground-card'
 import { AuthLayout } from '@/components/auth/auth-layout'
 import { ChangePasswordForm } from '@/features/auth/change-password-form'
 import { redirectIfSignedIn } from '@/features/auth/guards'
+import { PasskeyForm } from '@/features/auth/passkey-form'
+import type { Challenge } from '@/features/auth/queries'
 import { sessionQueryOptions } from '@/features/auth/queries'
 import { SignInForm } from '@/features/auth/sign-in-form'
 import { TwoFactorForm } from '@/features/auth/two-factor-form'
 import { pageTitle } from '@/lib/page-title'
 import { m } from '@/paraglide/messages.js'
 
-type Step = 'credentials' | 'twoFactor' | 'changePassword'
+type Step = 'credentials' | 'twoFactor' | 'passkey' | 'changePassword'
 
 const isInternal = (target: string): boolean => {
   return (
@@ -38,6 +40,8 @@ const LoginPage = (): JSX.Element => {
     const session = queryClient.getQueryData(sessionQueryOptions.queryKey)
     return session?.user.mustChangePassword ? 'changePassword' : 'credentials'
   })
+
+  const [challenge, setChallenge] = useState<Challenge>()
 
   // a guard redirect leaves the previous session's cache; clear it once the
   // old pages have unmounted. The step initialiser already read it above
@@ -82,6 +86,24 @@ const LoginPage = (): JSX.Element => {
     )
   }
 
+  if (step === 'passkey') {
+    return (
+      <AuthLayout>
+        <AuthForegroundCard
+          title={m.auth_passkey_title()}
+          subtitle={m.auth_passkey_subtitle()}
+        >
+          <PasskeyForm
+            onComplete={afterAuth}
+            onBack={() => {
+              setStep('credentials')
+            }}
+          />
+        </AuthForegroundCard>
+      </AuthLayout>
+    )
+  }
+
   // the URL keeps this step so Back and reload stay on it; a lost two-factor
   // cookie shows up as an error on verify, with a way back below
   if (step === 'twoFactor' || searchStep === 'twoFactor') {
@@ -92,6 +114,7 @@ const LoginPage = (): JSX.Element => {
           subtitle={m.auth_twofactor_subtitle()}
         >
           <TwoFactorForm
+            {...challenge}
             onComplete={afterAuth}
             onBack={() => {
               setStep('credentials')
@@ -117,7 +140,8 @@ const LoginPage = (): JSX.Element => {
         subtitle={m.auth_signin_subtitle()}
       >
         <SignInForm
-          onTwoFactorRequired={() => {
+          onTwoFactorRequired={(next) => {
+            setChallenge(next)
             // the router would rewrite the signed query and break its signature
             if (sig) {
               setStep('twoFactor')
@@ -130,6 +154,9 @@ const LoginPage = (): JSX.Element => {
               },
               replace: true,
             })
+          }}
+          onPasskeyRequired={() => {
+            setStep('passkey')
           }}
           onComplete={afterAuth}
         />

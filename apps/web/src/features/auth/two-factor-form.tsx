@@ -5,14 +5,20 @@ import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
+import type { Challenge } from './queries'
 import { useVerifyBackupCode, useVerifyTotp } from './queries'
 
-interface Props {
+// a reloaded page no longer knows the challenge, so it offers the choice
+interface Props extends Challenge {
   onComplete: () => void
   onBack: () => void
 }
 
-export const TwoFactorForm = ({ onComplete, onBack }: Props): JSX.Element => {
+export const TwoFactorForm = ({
+  trustDevice = true,
+  onComplete,
+  onBack,
+}: Props): JSX.Element => {
   const verifyTotp = useVerifyTotp()
   const verifyBackup = useVerifyBackupCode()
   const [useBackup, setUseBackup] = useState(false)
@@ -61,7 +67,7 @@ export const TwoFactorForm = ({ onComplete, onBack }: Props): JSX.Element => {
           }}
         </form.AppField>
 
-        {!useBackup && (
+        {!useBackup && trustDevice && (
           <form.AppField name="trustDevice">
             {(field) => {
               return (

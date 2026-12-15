@@ -17,6 +17,8 @@ const API_MESSAGES = {
   NOT_SIGNED_IN: m.error_session_expired,
   PERMISSION_DENIED: m.error_forbidden,
   PASSWORD_CHANGE_REQUIRED: m.error_password_change_required,
+  SECOND_FACTOR_REQUIRED: m.error_second_factor_required,
+  OWN_SECOND_FACTOR_MISSING: m.error_own_second_factor_missing,
   ORIGIN_NOT_ALLOWED: wrongAddress,
   SETUP_REQUIRED: m.error_generic,
   SETUP_EXPIRED: m.error_generic,

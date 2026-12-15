@@ -8,14 +8,19 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { z } from 'zod'
 
-const { signInEmail } = vi.hoisted(() => {
-  return { signInEmail: vi.fn() }
+const { signInEmail, signInPasskey, getSession } = vi.hoisted(() => {
+  return {
+    signInEmail: vi.fn(),
+    signInPasskey: vi.fn(),
+    getSession: vi.fn(),
+  }
 })
 
 vi.mock('@/lib/auth-client', async () => {
   const { mockAuthClient } = await import('./helpers/auth-client')
   return mockAuthClient({
-    signIn: { email: signInEmail, passkey: vi.fn() },
+    signIn: { email: signInEmail, passkey: signInPasskey },
+    getSession,
     twoFactor: { verifyTotp: vi.fn(), verifyBackupCode: vi.fn() },
     changePassword: vi.fn(),
   })
@@ -153,6 +158,45 @@ describe('Route', () => {
       fireEvent.click(screen.getByRole('button', { name: /back to sign in/i }))
       await credentials()
       expect(history.location.href).toBe(path)
+    })
+
+    it('asks for the passkey after the password, with a way back', async () => {
+      signInEmail.mockResolvedValue({
+        data: { passkeyRequired: true },
+        error: null,
+      })
+      signInPasskey.mockResolvedValue({ data: {}, error: null })
+      getSession.mockResolvedValue({
+        data: {
+          user: { id: 'u1', email: 'a@b.co', mustChangePassword: true },
+          session: { id: 's1' },
+        },
+        error: null,
+      })
+      renderLogin()
+      const submit = async (): Promise<void> => {
+        expect(await screen.findByText('Welcome back')).toBeTruthy()
+        fireEvent.change(screen.getByPlaceholderText(/email/i), {
+          target: { value: 'a@b.co' },
+        })
+        fireEvent.change(screen.getByPlaceholderText(/password/i), {
+          target: { value: 'pw' },
+        })
+        fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }))
+        expect(
+          await screen.findByText('Confirm with your passkey')
+        ).toBeTruthy()
+      }
+
+      await submit()
+      // only a click opens the browser prompt
+      expect(signInPasskey).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: /back to sign in/i }))
+
+      await submit()
+      fireEvent.click(screen.getByRole('button', { name: /use your passkey/i }))
+      // a forced password change still comes after it
+      expect(await screen.findByText('Update your password')).toBeTruthy()
     })
 
     it('opens on the two-factor step from the URL and goes back', async () => {

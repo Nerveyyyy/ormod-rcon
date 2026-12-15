@@ -13,15 +13,18 @@ import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
-import { useSignIn, useSignInPasskey } from './queries'
+import type { Challenge } from './queries'
+import { signInStep, useSignIn, useSignInPasskey } from './queries'
 
 interface Props {
-  onTwoFactorRequired: () => void
+  onTwoFactorRequired: (challenge: Challenge) => void
+  onPasskeyRequired: () => void
   onComplete: () => void
 }
 
 export const SignInForm = ({
   onTwoFactorRequired,
+  onPasskeyRequired,
   onComplete,
 }: Props): JSX.Element => {
   const signIn = useSignIn()
@@ -40,11 +43,14 @@ export const SignInForm = ({
         { ...value, captchaToken: captchaToken ?? undefined },
         {
           onSuccess: (data): void => {
-            if (data && 'twoFactorRedirect' in data && data.twoFactorRedirect) {
-              onTwoFactorRequired()
-              return
+            const result = signInStep(data)
+            if (result.step === 'twoFactor') {
+              onTwoFactorRequired(result.challenge)
+            } else if (result.step === 'passkey') {
+              onPasskeyRequired()
+            } else {
+              onComplete()
             }
-            onComplete()
           },
           onError: (): void => {
             setCaptchaToken(null)

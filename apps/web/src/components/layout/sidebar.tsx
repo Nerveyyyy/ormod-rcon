@@ -20,7 +20,7 @@ import type { ComponentType, JSX } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import type { Tone } from '@/components/ui/state-dot'
 import { StateDot } from '@/components/ui/state-dot'
-import { useAccess, useCan } from '@/features/auth/permissions'
+import { useAccess, useCan, useRoleCan } from '@/features/auth/permissions'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
 
@@ -251,7 +251,7 @@ export const Sidebar = ({
     return sum + (server.online ?? 0)
   }, 0)
   const inCommunity = currentServerId === undefined
-  const canInvite = useCan({ invitation: ['create'] })
+  const canSeeMembers = useRoleCan({ invitation: ['create'] })
   const canSchedule = useCan({ schedule: ['read'] })
   const canReadServers = useAccess().canAny({ server: ['read'] })
 
@@ -346,7 +346,7 @@ export const Sidebar = ({
       >
         <ul className="shrink-0 space-y-px px-3">
           {NAV.filter((item) => {
-            if (item.to === '/members') return canInvite
+            if (item.to === '/members') return canSeeMembers
             if (item.to === '/automation') return canSchedule
             if (['/players', '/bans', '/audit'].includes(item.to)) {
               return canReadServers

@@ -4,13 +4,15 @@ import { passkey } from '@better-auth/passkey'
 import { redisStorage } from '@better-auth/redis-storage'
 import type { DbClient } from '@ormod/database'
 import type { Redis } from '@ormod/redis'
-import type { BetterAuthOptions } from 'better-auth'
+import type { BetterAuthOptions, BetterAuthPlugin } from 'better-auth'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { createAuthMiddleware } from 'better-auth/api'
 import { captcha, jwt, organization, twoFactor } from 'better-auth/plugins'
 import { authHooks } from './hooks.js'
 import { findMembership } from './membership.js'
 import { ac, roles } from './permissions.js'
+import { secondFactorRequired } from './second-factor.js'
 
 export interface CreateAuthOptions {
   db: DbClient
@@ -137,6 +139,42 @@ export const authBaseOptions = {
   },
 } satisfies Partial<BetterAuthOptions>
 
+// Tells the code step whether it may trust the device. Listed after twoFactor, which
+// answers a correct password with the challenge this adds to.
+const challengeOptions = (db: DbClient) => {
+  return {
+    id: 'challenge-options',
+    hooks: {
+      after: [
+        {
+          matcher: (ctx) => {
+            return ctx.path === '/sign-in/email'
+          },
+          handler: createAuthMiddleware(async (ctx) => {
+            const challenge = ctx.context.returned as
+              | { twoFactorRedirect?: boolean }
+              | undefined
+            if (!challenge?.twoFactorRedirect) {
+              return
+            }
+            const found = await ctx.context.internalAdapter.findUserByEmail(
+              ctx.body.email
+            )
+            if (!found) {
+              return
+            }
+            const membership = await findMembership(db, found.user.id)
+            const required =
+              membership !== null &&
+              (await secondFactorRequired(db, membership.organizationId))
+            return ctx.json({ ...challenge, trustDevice: !required })
+          }),
+        },
+      ],
+    },
+  } satisfies BetterAuthPlugin
+}
+
 export const createAuth = (opts: CreateAuthOptions) => {
   const secure = opts.secure ?? true
   return betterAuth({
@@ -184,6 +222,7 @@ export const createAuth = (opts: CreateAuthOptions) => {
         },
       }),
       twoFactor(),
+      challengeOptions(opts.db),
       passkey({ rpName: 'ORMOD RCON' }),
       ...(opts.turnstileSecretKey
         ? [

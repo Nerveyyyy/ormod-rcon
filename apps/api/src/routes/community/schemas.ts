@@ -6,6 +6,9 @@ export const Community = z.object({
   slug: z.string(),
   logo: z.string().nullable(),
   ...FlagSettings.shape,
+  requireSecondFactor: z.boolean(),
+  // the caller has no second factor while the community requires one
+  viewOnly: z.boolean(),
 })
 
 // no defaults here, a field left out of the PATCH stays as stored
@@ -28,6 +31,7 @@ export const updateCommunitySchema = {
     alertCount: alertCount.unwrap().optional(),
     alertWindowDays: alertWindowDays.unwrap().optional(),
     watchIntervalMinutes: watchIntervalMinutes.unwrap().optional(),
+    requireSecondFactor: z.boolean().optional(),
   }),
   response: { 200: Community },
 }

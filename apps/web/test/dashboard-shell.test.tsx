@@ -20,11 +20,20 @@ const signOutPending = vi.hoisted(() => {
 const canInvite = vi.hoisted(() => {
   return { value: false }
 })
+const viewOnly = vi.hoisted(() => {
+  return { value: false }
+})
 
 vi.mock('@/features/auth/permissions', () => {
   return {
     useCan: (): boolean => {
+      return canInvite.value && !viewOnly.value
+    },
+    useRoleCan: (): boolean => {
       return canInvite.value
+    },
+    useViewOnly: (): boolean => {
+      return viewOnly.value
     },
     useAccess: (): { canAny: () => boolean } => {
       return {
@@ -310,11 +319,12 @@ describe('AppLayout', () => {
     signOutFails.value = false
     signOutPending.value = false
     params.value = {}
+    viewOnly.value = false
     navigate.mockReset()
   })
 
-  const renderLayout = (client: QueryClient): void => {
-    render(
+  const renderLayout = (client: QueryClient) => {
+    return render(
       <QueryClientProvider client={client}>
         <AppLayout />
       </QueryClientProvider>
@@ -358,6 +368,23 @@ describe('AppLayout', () => {
     fireEvent.click(screen.getByRole('button', { name: /sign out/i }))
     expect(toastError).toHaveBeenCalledOnce()
     expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('tells a view-only member how to get their access back', () => {
+    const text = 'Set up 2FA or a passkey to make changes.'
+    canInvite.value = true
+    const { unmount } = renderLayout(new QueryClient())
+    expect(screen.queryByText(text)).toBeNull()
+    unmount()
+
+    viewOnly.value = true
+    renderLayout(new QueryClient())
+    expect(screen.getByText(text)).toBeTruthy()
+    expect(
+      screen.getByRole('link', { name: 'Go to your account' })
+    ).toBeTruthy()
+    // the page stays open to read
+    expect(screen.getByRole('link', { name: 'Members' })).toBeTruthy()
   })
 
   it('names the community and counts players from the live cache', async () => {

@@ -1036,6 +1036,8 @@ describe('players, notes, logs and audit', () => {
         slug: 'ormod',
         logo: null,
         ...FLAGS,
+        requireSecondFactor: false,
+        viewOnly: false,
       })
       expect(await flagsOf(BO)).toEqual(['anticheat'])
     })
@@ -1126,6 +1128,8 @@ describe('players, notes, logs and audit', () => {
         slug: 'ormod',
         logo: null,
         ...FLAGS,
+        requireSecondFactor: false,
+        viewOnly: false,
       })
     })
 

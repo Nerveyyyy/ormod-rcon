@@ -7,8 +7,11 @@ import {
   getSessionFromCtx,
   isAPIError,
 } from 'better-auth/api'
+import { deleteSessionCookie } from 'better-auth/cookies'
+import { findMembership } from './membership.js'
 import type { ServerGrant } from './permissions.js'
 import { can, hasRole, SERVER_ROLES } from './permissions.js'
+import { findSecondFactors, secondFactorRequired } from './second-factor.js'
 
 type HookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0]
 
@@ -324,6 +327,44 @@ const clearMustChangePassword = async (ctx: HookContext): Promise<void> => {
   })
 }
 
+// the two-factor plugin looks this record up, and asks for a code without it
+const forgetTrustedDevice = async (ctx: HookContext): Promise<void> => {
+  const cookie = ctx.context.createAuthCookie('trust_device')
+  const value = await ctx.getSignedCookie(cookie.name, ctx.context.secret)
+  const identifier = value ? value.split('!')[1] : undefined
+  if (identifier) {
+    await ctx.context.internalAdapter.deleteVerificationByIdentifier(identifier)
+  }
+}
+
+// Runs before the two-factor plugin's own sign-in hook. With a second factor
+// required, a password alone never gives a session to an account that has one.
+const requireSecondFactor = async (ctx: HookContext, db: DbClient) => {
+  const signedIn = ctx.context.newSession
+  if (!signedIn) {
+    return
+  }
+  const { id } = signedIn.user
+  const membership = await findMembership(db, id)
+  if (
+    !membership ||
+    !(await secondFactorRequired(db, membership.organizationId))
+  ) {
+    return
+  }
+  const factors = await findSecondFactors(db, id)
+  if (factors.twoFactor) {
+    return forgetTrustedDevice(ctx)
+  }
+  if (!factors.passkey) {
+    return
+  }
+  deleteSessionCookie(ctx)
+  await ctx.context.internalAdapter.deleteSession(signedIn.session.token)
+  ctx.context.setNewSession(null)
+  return ctx.json({ passkeyRequired: true })
+}
+
 export const authHooks = (db: DbClient) => {
   return {
     before: createAuthMiddleware(async (ctx) => {
@@ -361,6 +402,8 @@ export const authHooks = (db: DbClient) => {
         return
       }
       switch (ctx.path) {
+        case '/sign-in/email':
+          return requireSecondFactor(ctx, db)
         case '/sign-up/email':
           return joinInvitedCommunity(ctx, db)
         case '/organization/remove-member':

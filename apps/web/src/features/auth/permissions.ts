@@ -4,6 +4,7 @@ import { hasRole, can as roleCan, serverRoles } from '@ormod/auth/permissions'
 import type { QueryClient } from '@tanstack/react-query'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
+import { communityQueryOptions } from '@/features/community/queries'
 import { useAllServers } from '@/features/servers/order'
 import { allServersQueryOptions } from '@/features/servers/queries'
 import { authClient } from '@/lib/auth-client'
@@ -13,8 +14,22 @@ type Permissions = Parameters<
   typeof authClient.organization.checkRolePermission
 >[0]['permissions']
 
-// Hides what the role cannot do. The api still checks every request.
-export const useCan = (permissions: Permissions): boolean => {
+// a member without the second factor the community requires only reads
+const isRead = (permissions: object): boolean => {
+  return Object.values(permissions)
+    .flat()
+    .every((action) => {
+      return action === 'read'
+    })
+}
+
+export const useViewOnly = (): boolean => {
+  return useQuery(communityQueryOptions).data?.viewOnly ?? false
+}
+
+// The role alone. For a page a view-only member may still open, though the
+// permission it asks for is a write.
+export const useRoleCan = (permissions: Permissions): boolean => {
   const { data } = useQuery(activeRoleQueryOptions)
   if (!data) return false
   return authClient.organization.checkRolePermission({
@@ -23,7 +38,14 @@ export const useCan = (permissions: Permissions): boolean => {
   })
 }
 
-export const canInRoute = async (
+// Hides what the caller cannot do. The api still checks every request.
+export const useCan = (permissions: Permissions): boolean => {
+  const viewOnly = useViewOnly()
+  return useRoleCan(permissions) && (!viewOnly || isRead(permissions))
+}
+
+// the role alone, like useRoleCan
+export const roleCanInRoute = async (
   queryClient: QueryClient,
   permissions: Permissions
 ): Promise<boolean> => {
@@ -33,6 +55,16 @@ export const canInRoute = async (
     role: active.role,
     permissions,
   })
+}
+
+export const canInRoute = async (
+  queryClient: QueryClient,
+  permissions: Permissions
+): Promise<boolean> => {
+  if (!(await roleCanInRoute(queryClient, permissions))) return false
+  if (isRead(permissions)) return true
+  const { viewOnly } = await queryClient.ensureQueryData(communityQueryOptions)
+  return !viewOnly
 }
 
 interface ServerRow {
@@ -60,15 +92,22 @@ export interface Access<T extends ServerRow> {
 // Owners and admins come back as manager on every server row.
 export const accessFor = <T extends ServerRow>(
   role: string | undefined,
-  servers: readonly T[] | undefined
+  servers: readonly T[] | undefined,
+  viewOnly = false
 ): Access<T> => {
   const rows = servers ?? []
   const canAll = (permissions: AuthPermissions): boolean => {
-    return role !== undefined && roleCan(role, permissions)
+    return (
+      role !== undefined &&
+      (!viewOnly || isRead(permissions)) &&
+      roleCan(role, permissions)
+    )
   }
   const onRow = (row: T | undefined, permissions: AuthPermissions): boolean => {
     return (
-      row !== undefined && serverRoles[row.role].authorize(permissions).success
+      row !== undefined &&
+      (!viewOnly || isRead(permissions)) &&
+      serverRoles[row.role].authorize(permissions).success
     )
   }
   const can = (
@@ -111,7 +150,8 @@ export const accessFor = <T extends ServerRow>(
   }
 }
 
-// a member with no server role would only meet 403s on these pages
+// A member with no server role would only meet 403s on these pages. They all
+// ask for a read, which view-only leaves alone.
 export const canAnyInRoute = async (
   queryClient: QueryClient,
   permissions: AuthPermissions
@@ -126,16 +166,18 @@ export const canAnyInRoute = async (
 export const useAccess = (): Access<Server> => {
   const { data: active } = useQuery(activeRoleQueryOptions)
   const servers = useAllServers()
+  const viewOnly = useViewOnly()
   const role = active?.role
   return useMemo(() => {
-    return accessFor(role, servers)
-  }, [role, servers])
+    return accessFor(role, servers, viewOnly)
+  }, [role, servers, viewOnly])
 }
 
-// a few rules name the owner rather than a permission
+// A few actions name the owner rather than a permission. All of them write.
 export const useIsOwner = (): boolean => {
   const { data } = useQuery(activeRoleQueryOptions)
-  return data ? hasRole(data.role, 'owner') : false
+  const viewOnly = useViewOnly()
+  return data ? !viewOnly && hasRole(data.role, 'owner') : false
 }
 
 export const useServerCan = (

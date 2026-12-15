@@ -15,6 +15,13 @@
       "when": 1797356103901,
       "tag": "0001_absent_rafael_vega",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797359400956,
+      "tag": "0002_flawless_cerise",
+      "breakpoints": true
     }
   ]
 }

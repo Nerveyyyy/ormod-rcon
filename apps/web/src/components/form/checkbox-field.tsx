@@ -14,7 +14,8 @@ interface Props
   variant?: 'dashboard' | 'auth'
   // a switch in a settings row
   row?: boolean
-  hint?: string
+  hint?: ReactNode
+  changed?: boolean
 }
 
 export const CheckboxField = ({
@@ -23,6 +24,7 @@ export const CheckboxField = ({
   variant = 'dashboard',
   row = false,
   hint,
+  changed,
   className,
   ...inputProps
 }: Props): JSX.Element => {
@@ -30,7 +32,7 @@ export const CheckboxField = ({
 
   if (row) {
     return (
-      <SettingRow label={label} htmlFor={id} hint={hint}>
+      <SettingRow label={label} htmlFor={id} hint={hint} changed={changed}>
         <Toggle
           id={id}
           checked={field.state.value}

@@ -9,7 +9,13 @@ import {
   UnauthorizedError,
 } from '@modelcontextprotocol/client'
 import { resetOwnerPassword } from '@ormod/auth'
-import { auditLog, eq, organization, server } from '@ormod/database'
+import {
+  auditLog,
+  eq,
+  organization,
+  organizationSettings,
+  server,
+} from '@ormod/database'
 import { symmetricEncrypt } from 'better-auth/crypto'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -24,6 +30,7 @@ import {
   startContainers,
   TEST_PASSWORD,
 } from '../helpers/integration.js'
+import { addPasskey, signInWithPasskey } from '../helpers/passkey.js'
 import { stubFactory } from '../helpers/stub-rcon.js'
 
 const REDIRECT = 'http://127.0.0.1:8976/callback'
@@ -545,6 +552,85 @@ describe('mcp', () => {
     })
     expect(verified.statusCode).toBe(200)
     expect(verified.json().url).toMatch(/^\/oauth\/consent\?/)
+  })
+
+  describe('with a second factor required', () => {
+    const email = 'mcp.admin@example.com'
+    const password = 'mcp-admin-pass-123'
+    let adminId = ''
+
+    const requireSecondFactor = async (on: boolean) => {
+      const [own] = await app.db
+        .select({ id: organization.id })
+        .from(organization)
+        .where(eq(organization.slug, 'ormod'))
+      const values = {
+        organizationId: own?.id ?? '',
+        newAccountDays: 30,
+        alertCount: 3,
+        alertWindowDays: 7,
+        requireSecondFactor: on,
+      }
+      await app.db
+        .insert(organizationSettings)
+        .values(values)
+        .onConflictDoUpdate({
+          target: organizationSettings.organizationId,
+          set: values,
+        })
+    }
+
+    beforeAll(async () => {
+      adminId = await createAccount(app, { email, password, role: 'admin' })
+    })
+
+    afterAll(async () => {
+      await requireSecondFactor(false)
+    })
+
+    it('lets a client of a view-only member read and not write', async () => {
+      const { client } = await connect(await cookieFor(email, password))
+      await requireSecondFactor(true)
+      const read = await client.callTool({ name: 'listServers', arguments: {} })
+      expect(read.isError).toBeFalsy()
+      const write = await client.callTool({
+        name: 'createPlayerNote',
+        arguments: {
+          params: { steamId: '76561198000000001' },
+          body: { body: 'hello' },
+        },
+      })
+      await client.close()
+      expect(write.isError).toBe(true)
+      const [part] = write.content as { text: string }[]
+      expect(JSON.parse(part?.text ?? '{}').code).toBe('SECOND_FACTOR_REQUIRED')
+    })
+
+    it('resumes the authorization after the passkey step', async () => {
+      await requireSecondFactor(true)
+      const key = await addPasskey(app, adminId)
+      const authorizationUrl = await startAuthorization()
+      const authorize = await app.inject(
+        authorizationUrl.pathname + authorizationUrl.search
+      )
+      const login = new URL(authorize.headers.location as string, url)
+      expect(login.pathname).toBe('/login')
+      const oauthQuery = login.search.slice(1)
+
+      const signedIn = await app.inject({
+        method: 'POST',
+        url: '/api/auth/sign-in/email',
+        payload: { email, password, oauth_query: oauthQuery },
+      })
+      // no redirect into the OAuth flow without the passkey
+      expect(signedIn.json()).toEqual({ passkeyRequired: true })
+
+      const { res } = await signInWithPasskey(app, key, {
+        oauth_query: oauthQuery,
+      })
+      expect(res.statusCode).toBe(200)
+      expect(res.json().url).toMatch(/^\/oauth\/consent\?/)
+    })
   })
 
   it('refuses to start on plain http away from localhost', async () => {

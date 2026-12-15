@@ -1,4 +1,4 @@
-import { integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import { boolean, integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 import { organization } from './auth.js'
 
 export const organizationSettings = pgTable('organization_settings', {
@@ -14,6 +14,9 @@ export const organizationSettings = pgTable('organization_settings', {
   alertCount: integer('alert_count').notNull(),
   alertWindowDays: integer('alert_window_days').notNull(),
   watchIntervalMinutes: integer('watch_interval_minutes').default(15).notNull(),
+  requireSecondFactor: boolean('require_second_factor')
+    .default(false)
+    .notNull(),
   updatedAt: timestamp('updated_at', { precision: 3 })
     .defaultNow()
     .$onUpdate(() => {

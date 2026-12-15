@@ -4,7 +4,7 @@ import type { JSX } from 'react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { TitleStrip } from '@/components/ui/title-strip'
-import { canInRoute } from '@/features/auth/permissions'
+import { roleCanInRoute, useCan } from '@/features/auth/permissions'
 import { InviteDialog } from '@/features/members/invite-form'
 import { MembersTable } from '@/features/members/members-table'
 import { PendingInvitations } from '@/features/members/pending-invitations'
@@ -14,21 +14,24 @@ import { m } from '@/paraglide/messages.js'
 
 const MembersPage = (): JSX.Element => {
   const [inviting, setInviting] = useState(false)
+  const canInvite = useCan({ invitation: ['create'] })
   return (
     <>
       <TitleStrip
         title={m.members_title()}
         crumbs={[<CommunityCrumb key="community" />, m.members_title()]}
         actions={
-          <Button
-            variant="light"
-            onClick={() => {
-              setInviting(true)
-            }}
-          >
-            <IconUserPlus aria-hidden="true" />
-            {m.members_invite()}
-          </Button>
+          canInvite && (
+            <Button
+              variant="light"
+              onClick={() => {
+                setInviting(true)
+              }}
+            >
+              <IconUserPlus aria-hidden="true" />
+              {m.members_invite()}
+            </Button>
+          )
         }
       />
       <div className="space-y-10 px-5 pt-6 pb-12 nav:px-10">
@@ -47,7 +50,9 @@ const MembersPage = (): JSX.Element => {
 
 export const Route = createFileRoute('/_app/members')({
   beforeLoad: async ({ context }) => {
-    if (!(await canInRoute(context.queryClient, { invitation: ['create'] }))) {
+    if (
+      !(await roleCanInRoute(context.queryClient, { invitation: ['create'] }))
+    ) {
       throw redirect({ to: '/' })
     }
   },

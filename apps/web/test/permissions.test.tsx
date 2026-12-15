@@ -19,8 +19,15 @@ vi.mock('@/lib/auth-client', async () => {
   })
 })
 
-import { useCan, useServerCan } from '@/features/auth/permissions'
+import {
+  canInRoute,
+  roleCanInRoute,
+  useCan,
+  useIsOwner,
+  useServerCan,
+} from '@/features/auth/permissions'
 import { activeRoleQueryOptions } from '@/features/auth/queries'
+import { communityQueryOptions } from '@/features/community/queries'
 import { allServersQueryOptions } from '@/features/servers/queries'
 
 const makeWrapper = (): ((props: { children: ReactNode }) => JSX.Element) => {
@@ -140,5 +147,72 @@ describe('useServerCan', () => {
   ] as const)('%s with %s on the server', (role, serverRole, expected) => {
     const { read, operate, manage } = check(role, serverRole)
     expect([read, operate, manage]).toEqual(expected)
+  })
+})
+
+describe('view-only', () => {
+  const setup = (role: string, viewOnly: boolean) => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    })
+    client.setQueryData(activeRoleQueryOptions.queryKey, { role } as never)
+    client.setQueryData(allServersQueryOptions.queryKey, [
+      { id: 's1', role: 'manager' },
+    ] as never)
+    client.setQueryData(communityQueryOptions.queryKey, { viewOnly } as never)
+    const { result } = renderHook(
+      () => {
+        return {
+          read: useCan({ ban: ['read'] }),
+          invite: useCan({ invitation: ['create'] }),
+          owner: useIsOwner(),
+          serverRead: useServerCan('s1', { server: ['read'] }),
+          serverManage: useServerCan('s1', { server: ['manage'] }),
+        }
+      },
+      {
+        wrapper: ({ children }): JSX.Element => {
+          return (
+            <QueryClientProvider client={client}>
+              {children}
+            </QueryClientProvider>
+          )
+        },
+      }
+    )
+    return { client, can: result.current }
+  }
+
+  it('keeps every read and drops every change, the owner included', () => {
+    expect(setup('owner', false).can).toEqual({
+      read: true,
+      invite: true,
+      owner: true,
+      serverRead: true,
+      serverManage: true,
+    })
+    expect(setup('owner', true).can).toEqual({
+      read: true,
+      invite: false,
+      owner: false,
+      serverRead: true,
+      serverManage: false,
+    })
+  })
+
+  it('drops a server role to reading', () => {
+    expect(setup('member', true).can).toMatchObject({
+      serverRead: true,
+      serverManage: false,
+    })
+  })
+
+  it('opens a page by role and refuses a page that only writes', async () => {
+    const { client } = setup('owner', true)
+    expect(await roleCanInRoute(client, { invitation: ['create'] })).toBe(true)
+    expect(await canInRoute(client, { server: ['create'] })).toBe(false)
+    expect(await canInRoute(client, { ban: ['read'] })).toBe(true)
+    const { client: full } = setup('owner', false)
+    expect(await canInRoute(full, { server: ['create'] })).toBe(true)
   })
 })

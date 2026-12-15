@@ -15,7 +15,7 @@ import { Menu } from '@/components/ui/menu'
 import { SectionHeading } from '@/components/ui/section-heading'
 import { DROP, KEBAB, TABLE, TD, TH, TR } from '@/components/ui/table'
 import { When } from '@/components/ui/when'
-import { useIsOwner } from '@/features/auth/permissions'
+import { useCan, useIsOwner } from '@/features/auth/permissions'
 import { sessionQueryOptions } from '@/features/auth/queries'
 import { allServersQueryOptions } from '@/features/servers/queries'
 import { errorMessage } from '@/lib/errors'
@@ -104,6 +104,7 @@ export const MembersTable = (): JSX.Element => {
   const members = useQuery(membersQueryOptions)
   const { data: session } = useQuery(sessionQueryOptions)
   const callerOwner = useIsOwner()
+  const canManage = useCan({ member: ['update'] })
   const [open, setOpen] = useState<{
     action: MemberAction
     target: Target
@@ -162,11 +163,9 @@ export const MembersTable = (): JSX.Element => {
         <tbody>
           {rows.map((member) => {
             const self = member.userId === session?.user.id
-            const actions = memberActions({
-              callerOwner,
-              self,
-              role: member.role,
-            })
+            const actions = canManage
+              ? memberActions({ callerOwner, self, role: member.role })
+              : []
             const target: Target = {
               memberId: member.id,
               name: member.user.name,

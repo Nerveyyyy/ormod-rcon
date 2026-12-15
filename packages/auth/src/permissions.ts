@@ -134,6 +134,19 @@ export const serversWhere = (
   return ids
 }
 
+export interface SecondFactors {
+  twoFactor: boolean
+  passkey: boolean
+}
+
+// the one rule for what counts, here because the web reads this file too
+export const hasSecondFactor = ({
+  twoFactor,
+  passkey,
+}: SecondFactors): boolean => {
+  return twoFactor || passkey
+}
+
 // the highest role that reaches the server
 export const roleOn = (
   grants: ServerGrant[],

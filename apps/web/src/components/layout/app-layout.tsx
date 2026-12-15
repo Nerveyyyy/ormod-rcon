@@ -9,6 +9,7 @@ import { StateDot } from '@/components/ui/state-dot'
 import { useCan } from '@/features/auth/permissions'
 import { useSignOut } from '@/features/auth/queries'
 import { endSession } from '@/features/auth/session'
+import { ViewOnlyBanner } from '@/features/auth/view-only-banner'
 import { communityQueryOptions } from '@/features/community/queries'
 import { STATE_LABEL, STATE_TONE } from '@/features/servers/connection-state'
 import {
@@ -136,6 +137,7 @@ export const AppLayout = ({ children }: Props): JSX.Element => {
         />
       }
     >
+      <ViewOnlyBanner />
       {children}
     </DashboardShell>
   )

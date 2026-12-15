@@ -63,6 +63,19 @@ describe('TwoFactorForm', () => {
     )
   })
 
+  it('hides the trusted device choice when the challenge rules it out', () => {
+    render(
+      wrap(
+        <TwoFactorForm
+          trustDevice={false}
+          onComplete={vi.fn()}
+          onBack={vi.fn()}
+        />
+      )
+    )
+    expect(screen.queryByLabelText(/trust this device/i)).toBeNull()
+  })
+
   it('goes back without submitting', () => {
     const onBack = vi.fn()
     render(wrap(<TwoFactorForm onComplete={vi.fn()} onBack={onBack} />))

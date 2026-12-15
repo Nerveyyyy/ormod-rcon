@@ -10,6 +10,8 @@ import { createRoot } from 'react-dom/client'
 import { Toaster } from 'sonner'
 import { Pending } from '@/components/layout/pending'
 import { createSessionLostHandler } from '@/features/auth/session'
+import { communityQueryOptions } from '@/features/community/queries'
+import { ApiError } from '@/lib/api'
 import { shouldRetry } from '@/lib/query-retry'
 import { routeTree } from './routeTree.gen'
 import '@fontsource/fira-sans/400.css'
@@ -27,6 +29,15 @@ const queryClient: QueryClient = new QueryClient({
   mutationCache: new MutationCache({
     onError: (error, _variables, _result, mutation) => {
       void onSessionLost(error, mutation)
+      // the owner turned the rule on while this page was open
+      if (
+        error instanceof ApiError &&
+        error.code === 'SECOND_FACTOR_REQUIRED'
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: communityQueryOptions.queryKey,
+        })
+      }
     },
   }),
   defaultOptions: {

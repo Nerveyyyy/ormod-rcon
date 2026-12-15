@@ -1,9 +1,11 @@
+import type { QueryClient } from '@tanstack/react-query'
 import {
   queryOptions,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query'
 import { refetchUser } from '@/features/auth/queries'
+import { communityQueryOptions } from '@/features/community/queries'
 import { authClient, unwrap } from '@/lib/auth-client'
 
 const ACCOUNT_KEY = ['account'] as const
@@ -15,6 +17,13 @@ export const passkeysQueryOptions = queryOptions({
   },
 })
 
+// the community says whether the caller is view-only
+const refetchViewOnly = (queryClient: QueryClient): Promise<void> => {
+  return queryClient.invalidateQueries({
+    queryKey: communityQueryOptions.queryKey,
+  })
+}
+
 export const useAddPasskey = () => {
   const queryClient = useQueryClient()
   return useMutation({
@@ -23,8 +32,11 @@ export const useAddPasskey = () => {
         await authClient.passkey.addPasskey({ name: name || undefined })
       )
     },
-    onSuccess: (): Promise<void> => {
-      return queryClient.invalidateQueries({ queryKey: ACCOUNT_KEY })
+    onSuccess: async (): Promise<void> => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ACCOUNT_KEY }),
+        refetchViewOnly(queryClient),
+      ])
     },
   })
 }
@@ -35,8 +47,11 @@ export const useDeletePasskey = () => {
     mutationFn: async ({ id }: { id: string }) => {
       return unwrap(await authClient.passkey.deletePasskey({ id }))
     },
-    onSuccess: (): Promise<void> => {
-      return queryClient.invalidateQueries({ queryKey: ACCOUNT_KEY })
+    onSuccess: async (): Promise<void> => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ACCOUNT_KEY }),
+        refetchViewOnly(queryClient),
+      ])
     },
   })
 }
@@ -75,8 +90,11 @@ export const useVerifyTotpSetup = () => {
     mutationFn: async ({ code }: { code: string }) => {
       return unwrap(await authClient.twoFactor.verifyTotp({ code }))
     },
-    onSuccess: (): Promise<void> => {
-      return refetchUser(queryClient)
+    onSuccess: async (): Promise<void> => {
+      await Promise.all([
+        refetchUser(queryClient),
+        refetchViewOnly(queryClient),
+      ])
     },
   })
 }
@@ -87,8 +105,11 @@ export const useDisableTwoFactor = () => {
     mutationFn: async ({ password }: { password: string }) => {
       return unwrap(await authClient.twoFactor.disable({ password }))
     },
-    onSuccess: (): Promise<void> => {
-      return refetchUser(queryClient)
+    onSuccess: async (): Promise<void> => {
+      await Promise.all([
+        refetchUser(queryClient),
+        refetchViewOnly(queryClient),
+      ])
     },
   })
 }

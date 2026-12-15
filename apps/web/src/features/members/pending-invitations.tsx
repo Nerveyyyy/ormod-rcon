@@ -6,9 +6,11 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/dialog'
+import type { MenuItem } from '@/components/ui/menu'
 import { Menu } from '@/components/ui/menu'
 import { SectionHeading } from '@/components/ui/section-heading'
 import { DROP, KEBAB, TABLE, TD, TH, TR } from '@/components/ui/table'
+import { useCan } from '@/features/auth/permissions'
 import { allServersQueryOptions } from '@/features/servers/queries'
 import { errorMessage } from '@/lib/errors'
 import { dateTime } from '@/lib/time'
@@ -28,7 +30,31 @@ export const PendingInvitations = (): JSX.Element => {
   const { data: servers = [] } = useQuery(allServersQueryOptions)
   const cancel = useCancelInvitation()
   const [revoking, setRevoking] = useState<Revoking | null>(null)
+  const canCancel = useCan({ invitation: ['cancel'] })
   const rows = invitations.data ?? []
+
+  const items = ({ id, email }: Revoking): MenuItem[] => {
+    const copy = {
+      label: m.members_copy(),
+      icon: IconCopy,
+      onSelect: () => {
+        void copyInviteUrl(id)
+      },
+    }
+    if (!canCancel) return [copy]
+    return [
+      copy,
+      {
+        label: m.members_revoke(),
+        icon: IconX,
+        danger: true,
+        onSelect: () => {
+          cancel.reset()
+          setRevoking({ id, email })
+        },
+      },
+    ]
+  }
 
   let body: JSX.Element
   if (invitations.isPending) {
@@ -102,27 +128,7 @@ export const PendingInvitations = (): JSX.Element => {
                   <Menu
                     label={m.members_row_actions({ name: invitation.email })}
                     title={invitation.email}
-                    items={[
-                      {
-                        label: m.members_copy(),
-                        icon: IconCopy,
-                        onSelect: () => {
-                          void copyInviteUrl(invitation.id)
-                        },
-                      },
-                      {
-                        label: m.members_revoke(),
-                        icon: IconX,
-                        danger: true,
-                        onSelect: () => {
-                          cancel.reset()
-                          setRevoking({
-                            id: invitation.id,
-                            email: invitation.email,
-                          })
-                        },
-                      },
-                    ]}
+                    items={items(invitation)}
                   />
                 </td>
               </tr>

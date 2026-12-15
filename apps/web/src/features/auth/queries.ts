@@ -51,6 +51,24 @@ export const refetchSession = async (
   }
 }
 
+// whether the code step may trust the device, from the answer to a correct password
+export interface Challenge {
+  trustDevice?: boolean
+}
+
+export type SignInStep =
+  | { step: 'done' | 'passkey' }
+  | { step: 'twoFactor'; challenge: Challenge }
+
+export const signInStep = (data: object | null): SignInStep => {
+  if (data && 'twoFactorRedirect' in data && data.twoFactorRedirect) {
+    const { trustDevice } = data as Challenge
+    return { step: 'twoFactor', challenge: { trustDevice } }
+  }
+  if (data && 'passkeyRequired' in data) return { step: 'passkey' }
+  return { step: 'done' }
+}
+
 export const useSignIn = () => {
   const queryClient = useQueryClient()
   return useMutation({
@@ -75,10 +93,8 @@ export const useSignIn = () => {
       )
     },
     onSuccess: async (data): Promise<void> => {
-      // a 2FA challenge has no session yet, so there is nothing to refresh
-      if (data && 'twoFactorRedirect' in data && data.twoFactorRedirect) {
-        return
-      }
+      // no session until the second step, so there is nothing to refresh
+      if (signInStep(data).step !== 'done') return
       await refetchSession(queryClient)
     },
   })

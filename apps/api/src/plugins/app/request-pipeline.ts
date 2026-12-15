@@ -5,6 +5,7 @@ import {
   findGrants,
   findMembership,
   fromNodeHeaders,
+  isViewOnly,
 } from '@ormod/auth'
 import type { FastifyRequest } from 'fastify'
 import fp from 'fastify-plugin'
@@ -13,6 +14,7 @@ import {
   OriginNotAllowed,
   PasswordChangeRequired,
   PermissionDenied,
+  SecondFactorRequired,
 } from '#lib/errors.js'
 import { mcpCaller } from '#lib/mcp-caller.js'
 
@@ -128,6 +130,14 @@ export default fp(
         if (!allowed) {
           throw new PermissionDenied()
         }
+      }
+
+      if (
+        membership &&
+        !SAFE_METHODS.has(request.method) &&
+        (await isViewOnly(fastify.db, user.id, membership.organizationId))
+      ) {
+        throw new SecondFactorRequired()
       }
 
       const organizationId = membership?.organizationId ?? null

@@ -1,10 +1,12 @@
 import { useStore } from '@tanstack/react-form'
+import { Link } from '@tanstack/react-router'
 import type { JSX } from 'react'
 import { toast } from 'sonner'
 import { useAppForm } from '@/components/form/use-app-form'
 import { FormError } from '@/components/ui/form-error'
 import { SaveBar } from '@/components/ui/save-bar'
 import { SettingsSection } from '@/components/ui/setting-row'
+import { ApiError } from '@/lib/api'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
 import type { Community } from './queries'
@@ -25,6 +27,7 @@ const toValues = (community: Community) => {
     alertCount: String(community.alertCount),
     alertWindowDays: String(community.alertWindowDays),
     watchIntervalMinutes: String(community.watchIntervalMinutes),
+    requireSecondFactor: community.requireSecondFactor,
   }
 }
 
@@ -79,6 +82,9 @@ export const CommunityForm = ({
       ] as const) {
         if (value[key] !== original[key]) body[key] = Number(value[key])
       }
+      if (value.requireSecondFactor !== original.requireSecondFactor) {
+        body.requireSecondFactor = value.requireSecondFactor
+      }
       update.mutate(body, {
         onSuccess: (saved): void => {
           formApi.reset(toValues(saved))
@@ -93,14 +99,18 @@ export const CommunityForm = ({
       return state.values[key] !== original[key]
     }).length
   })
-  const changed = (key: keyof Values, value: string): boolean => {
+  const changed = (key: keyof Values, value: string | boolean): boolean => {
     return value !== original[key]
   }
+  // shown at the switch it is about, with the way to fix it
+  const ownFactorMissing =
+    update.error instanceof ApiError &&
+    update.error.code === 'OWN_SECOND_FACTOR_MISSING'
 
   return (
     <form.AppForm>
       <form.Form noValidate>
-        {update.error && (
+        {update.error && !ownFactorMissing && (
           <FormError className="mb-4 max-w-3xl">
             {errorMessage(update.error)}
           </FormError>
@@ -228,6 +238,34 @@ export const CommunityForm = ({
                   inputMode="numeric"
                   disabled={!canEdit}
                   changed={changed('watchIntervalMinutes', field.state.value)}
+                />
+              )
+            }}
+          </form.AppField>
+        </SettingsSection>
+
+        <SettingsSection
+          title={m.communitysettings_section_sign_in()}
+          description={m.communitysettings_section_sign_in_description()}
+        >
+          {ownFactorMissing && (
+            <FormError className="my-3">
+              {errorMessage(update.error)}{' '}
+              <Link to="/account" className="font-medium underline">
+                {m.auth_viewonly_link()}
+              </Link>
+            </FormError>
+          )}
+          <form.AppField name="requireSecondFactor">
+            {(field) => {
+              return (
+                <field.CheckboxField
+                  id="community-require-second-factor"
+                  row
+                  label={m.communitysettings_second_factor()}
+                  hint={m.communitysettings_second_factor_hint()}
+                  disabled={!canEdit}
+                  changed={changed('requireSecondFactor', field.state.value)}
                 />
               )
             }}

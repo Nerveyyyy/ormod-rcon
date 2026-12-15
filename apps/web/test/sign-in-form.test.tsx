@@ -32,7 +32,7 @@ describe('SignInForm', () => {
 
   it('calls onTwoFactorRequired when sign-in returns a 2FA challenge', async () => {
     signInEmail.mockResolvedValue({
-      data: { twoFactorRedirect: true },
+      data: { twoFactorRedirect: true, trustDevice: false },
       error: null,
     })
     const onTwoFactorRequired = vi.fn()
@@ -41,6 +41,7 @@ describe('SignInForm', () => {
       wrap(
         <SignInForm
           onTwoFactorRequired={onTwoFactorRequired}
+          onPasskeyRequired={vi.fn()}
           onComplete={onComplete}
         />
       )
@@ -49,7 +50,7 @@ describe('SignInForm', () => {
     fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }))
 
     await waitFor(() => {
-      expect(onTwoFactorRequired).toHaveBeenCalledOnce()
+      expect(onTwoFactorRequired).toHaveBeenCalledWith({ trustDevice: false })
     })
     expect(onComplete).not.toHaveBeenCalled()
   })
@@ -58,7 +59,13 @@ describe('SignInForm', () => {
     signInEmail.mockResolvedValue({ data: {}, error: null })
     const onComplete = vi.fn()
     render(
-      wrap(<SignInForm onTwoFactorRequired={vi.fn()} onComplete={onComplete} />)
+      wrap(
+        <SignInForm
+          onTwoFactorRequired={vi.fn()}
+          onPasskeyRequired={vi.fn()}
+          onComplete={onComplete}
+        />
+      )
     )
     fill()
     fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }))
@@ -78,7 +85,13 @@ describe('SignInForm', () => {
       },
     })
     render(
-      wrap(<SignInForm onTwoFactorRequired={vi.fn()} onComplete={vi.fn()} />)
+      wrap(
+        <SignInForm
+          onTwoFactorRequired={vi.fn()}
+          onPasskeyRequired={vi.fn()}
+          onComplete={vi.fn()}
+        />
+      )
     )
     fill()
     fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }))
@@ -90,7 +103,13 @@ describe('SignInForm', () => {
     signInPasskey.mockResolvedValue({ data: {}, error: null })
     const onComplete = vi.fn()
     render(
-      wrap(<SignInForm onTwoFactorRequired={vi.fn()} onComplete={onComplete} />)
+      wrap(
+        <SignInForm
+          onTwoFactorRequired={vi.fn()}
+          onPasskeyRequired={vi.fn()}
+          onComplete={onComplete}
+        />
+      )
     )
     fireEvent.click(screen.getByRole('button', { name: /passkey/i }))
 
@@ -114,7 +133,13 @@ describe('SignInForm', () => {
 
     it('renders the widget and holds the submit button back', () => {
       render(
-        wrap(<SignInForm onTwoFactorRequired={vi.fn()} onComplete={vi.fn()} />)
+        wrap(
+          <SignInForm
+            onTwoFactorRequired={vi.fn()}
+            onPasskeyRequired={vi.fn()}
+            onComplete={vi.fn()}
+          />
+        )
       )
       expect(screen.getByTestId('turnstile')).toBeDefined()
       const submit = screen.getByRole('button', { name: /^sign in$/i })
@@ -124,7 +149,13 @@ describe('SignInForm', () => {
 
   it('renders no widget without the meta tag', () => {
     render(
-      wrap(<SignInForm onTwoFactorRequired={vi.fn()} onComplete={vi.fn()} />)
+      wrap(
+        <SignInForm
+          onTwoFactorRequired={vi.fn()}
+          onPasskeyRequired={vi.fn()}
+          onComplete={vi.fn()}
+        />
+      )
     )
     expect(screen.queryByTestId('turnstile')).toBeNull()
   })

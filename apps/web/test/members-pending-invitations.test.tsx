@@ -1,14 +1,28 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { listInvitations, cancelInvitation } = vi.hoisted(() => {
-  return { listInvitations: vi.fn(), cancelInvitation: vi.fn() }
+const { listInvitations, cancelInvitation, viewOnly } = vi.hoisted(() => {
+  return {
+    listInvitations: vi.fn(),
+    cancelInvitation: vi.fn(),
+    viewOnly: { value: false },
+  }
 })
 
 vi.mock('@/lib/auth-client', async () => {
   const { mockAuthClient } = await import('./helpers/auth-client')
-  return mockAuthClient({
-    organization: { listInvitations, cancelInvitation },
+  return mockAuthClient((original) => {
+    return {
+      organization: {
+        checkRolePermission: original.organization.checkRolePermission,
+        getActiveMemberRole: async () => {
+          return { data: { role: 'admin' }, error: null }
+        },
+        listInvitations,
+        cancelInvitation,
+      },
+    }
   })
 })
 
@@ -16,7 +30,8 @@ vi.mock('@/lib/api', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/lib/api')>()
   return {
     ...original,
-    api: vi.fn(async () => {
+    api: vi.fn(async (path: string) => {
+      if (path === '/api/community') return { viewOnly: viewOnly.value }
       return { items: [{ id: 's1', name: 'Alpha' }], nextCursor: null }
     }),
   }
@@ -46,6 +61,7 @@ const past = new Date(Date.now() - 86_400_000).toISOString()
 describe('PendingInvitations', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    viewOnly.value = false
     listInvitations.mockResolvedValue({
       data: [
         {
@@ -95,7 +111,10 @@ describe('PendingInvitations', () => {
     await screen.findByRole('cell', { name: 'a@b.co' })
 
     fireEvent.click(
-      screen.getByRole('menuitem', { name: /revoke invite/i, hidden: true })
+      await screen.findByRole('menuitem', {
+        name: /revoke invite/i,
+        hidden: true,
+      })
     )
     expect(cancelInvitation).not.toHaveBeenCalled()
 
@@ -103,5 +122,18 @@ describe('PendingInvitations', () => {
     await waitFor(() => {
       expect(cancelInvitation).toHaveBeenCalledWith({ invitationId: 'i1' })
     })
+  })
+
+  it('keeps the list and drops revoke while view-only', async () => {
+    viewOnly.value = true
+    render(wrap(<PendingInvitations />))
+    await screen.findByRole('cell', { name: 'a@b.co' })
+    await sleep(50)
+    expect(
+      screen.queryByRole('menuitem', { name: /revoke invite/i, hidden: true })
+    ).toBeNull()
+    expect(
+      screen.getByRole('menuitem', { name: /copy link/i, hidden: true })
+    ).toBeTruthy()
   })
 })

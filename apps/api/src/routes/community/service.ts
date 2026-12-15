@@ -1,11 +1,21 @@
-import { fromNodeHeaders } from '@ormod/auth'
+import {
+  findSecondFactors,
+  fromNodeHeaders,
+  hasSecondFactor,
+  isViewOnly,
+  secondFactorRequired,
+} from '@ormod/auth'
 import type { DbClient } from '@ormod/database'
 import { eq, organization, organizationSettings } from '@ormod/database'
+import { OwnSecondFactorMissing } from '#lib/errors.js'
 import { loadFlagSettings } from '#lib/player-flags.js'
 import type { Handler } from '#lib/server.js'
 import type { getCommunitySchema, updateCommunitySchema } from './schemas.js'
 
-const loadCommunity = async (db: DbClient, organizationId: string) => {
+const loadCommunity = async (
+  db: DbClient,
+  { organizationId, userId }: { organizationId: string; userId: string }
+) => {
   const [row] = await db
     .select({
       name: organization.name,
@@ -14,31 +24,43 @@ const loadCommunity = async (db: DbClient, organizationId: string) => {
     })
     .from(organization)
     .where(eq(organization.id, organizationId))
-  return { ...row!, ...(await loadFlagSettings(db, organizationId)) }
+  return {
+    ...row!,
+    ...(await loadFlagSettings(db, organizationId)),
+    requireSecondFactor: await secondFactorRequired(db, organizationId),
+    viewOnly: await isViewOnly(db, userId, organizationId),
+  }
 }
 
 export const getCommunity: Handler<typeof getCommunitySchema> = async (
   request
 ) => {
-  return loadCommunity(request.server.db, request.member.organizationId)
+  return loadCommunity(request.server.db, request.member)
 }
 
 export const updateCommunity: Handler<typeof updateCommunitySchema> = async (
   request
 ) => {
   const { db, auth } = request.server
-  const { organizationId } = request.member
-  const { name, logo, ...thresholds } = request.body
+  const { organizationId, userId } = request.member
+  const { name, logo, ...settings } = request.body
+  // an owner without one would lose the right to turn it off again
+  if (
+    settings.requireSecondFactor &&
+    !hasSecondFactor(await findSecondFactors(db, userId))
+  ) {
+    throw new OwnSecondFactorMissing()
+  }
   if (name !== undefined || logo !== undefined) {
     await auth.api.updateOrganization({
       headers: fromNodeHeaders(request.headers),
       body: { organizationId, data: { name, logo } },
     })
   }
-  if (Object.keys(thresholds).length > 0) {
+  if (Object.keys(settings).length > 0) {
     const values = {
       ...(await loadFlagSettings(db, organizationId)),
-      ...thresholds,
+      ...settings,
     }
     await db
       .insert(organizationSettings)
@@ -48,5 +70,5 @@ export const updateCommunity: Handler<typeof updateCommunitySchema> = async (
         set: values,
       })
   }
-  return loadCommunity(db, organizationId)
+  return loadCommunity(db, request.member)
 }
