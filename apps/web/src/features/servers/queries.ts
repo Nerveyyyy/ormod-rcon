@@ -241,3 +241,17 @@ export const useTeleportPlayer = (id: string) => {
     },
   })
 }
+
+export const useUnstickPlayer = (id: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (steamId: string) => {
+      return api<undefined>(`${playerPath(id, steamId)}/unstick`, {
+        method: 'POST',
+      })
+    },
+    onSuccess: (_result, steamId): void => {
+      void refreshShownPosition(queryClient, id, steamId)
+    },
+  })
+}

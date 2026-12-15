@@ -1,4 +1,5 @@
 import {
+  IconArrowBarUp,
   IconArrowsExchange,
   IconBan,
   IconDoorExit,
@@ -33,6 +34,7 @@ export type ProfileAction =
   | 'message'
   | 'kick'
   | 'teleport'
+  | 'unstick'
   | 'watch'
   | 'unwatch'
   | 'ban'
@@ -41,7 +43,7 @@ interface MenuOptions {
   // on a server right now, so the game commands apply
   online: boolean
   watched: boolean
-  // message, kick and teleport
+  // message, kick, teleport and unstick
   canOperate: boolean
   canWatch: boolean
   canBan: boolean
@@ -83,7 +85,8 @@ export const playerMenuItems = (
     items.push(
       item('message', m.overview_action_message(), IconMessage),
       item('kick', m.overview_action_kick(), IconDoorExit),
-      item('teleport', m.players_action_teleport(), IconArrowsExchange)
+      item('teleport', m.players_action_teleport(), IconArrowsExchange),
+      item('unstick', m.players_action_unstick(), IconArrowBarUp)
     )
   }
   if (canWatch) {
@@ -274,7 +277,7 @@ const WatchDialogBody = ({
 interface Props {
   action: ProfileAction | null
   player: Target
-  // the server the player is on, for message, kick and teleport
+  // the server the player is on, for message, kick, teleport and unstick
   serverId?: string
   watched: boolean
   onClose: () => void
@@ -289,7 +292,10 @@ export const PlayerDialogs = ({
 }: Props): JSX.Element => {
   const unwatch = useUnwatchPlayer()
   const game =
-    action === 'message' || action === 'kick' || action === 'teleport'
+    action === 'message' ||
+    action === 'kick' ||
+    action === 'teleport' ||
+    action === 'unstick'
   const { data: online = [] } = useQuery({
     ...onlinePlayersQueryOptions(serverId ?? ''),
     enabled: action === 'teleport' && serverId !== undefined,

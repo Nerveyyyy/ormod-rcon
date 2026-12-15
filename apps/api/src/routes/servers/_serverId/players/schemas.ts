@@ -169,6 +169,11 @@ export const getPlayerPartySchema = {
   response: { 200: PartySnapshot },
 }
 
+export const unstickPlayerSchema = {
+  params: PlayerParams,
+  response: { 204: NoContent },
+}
+
 export const listPlayerSnapshotsSchema = {
   params: PlayerParams,
   querystring: ListPlayerSnapshotsQuery,

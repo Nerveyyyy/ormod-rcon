@@ -1,5 +1,5 @@
 import { randomUUIDv7 } from 'node:crypto'
-import { eq, organization, playerSnapshot } from '@ormod/database'
+import { auditLog, eq, organization, playerSnapshot } from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
@@ -49,6 +49,7 @@ interface Listed {
 describe('player snapshots', () => {
   let app: FastifyInstance
   let owner = ''
+  let admin = ''
   let viewer = ''
   let organizationId = ''
   let counter = 0
@@ -87,6 +88,7 @@ describe('player snapshots', () => {
   beforeAll(async () => {
     app = (await startApp({}, { createRcon: stubs.createRcon })).app
     owner = await asUser(app, 'owner')
+    admin = await asUser(app, 'admin')
     viewer = await asMember(app, 'viewer', [{ serverId: null, role: 'viewer' }])
     const [org] = await app.db.select().from(organization)
     organizationId = org!.id
@@ -253,6 +255,58 @@ describe('player snapshots', () => {
       lines = ['3s\tPlayer hit by Bear', '70s\tPlayer hit by Wolf']
       await read(id, '/combat-log', '?refresh=true')
       expect(await rows(id, 'combatlog')).toHaveLength(2)
+    })
+  })
+
+  describe('POST /players/:steamId/unstick', () => {
+    it('reads the live position and teleports 2.5 above it', async () => {
+      const { id, stub } = await online()
+      stub.handlers.set('playerdata', () => {
+        return PLAYER_DATA
+      })
+      const res = await call(
+        app,
+        admin,
+        'POST',
+        `/api/servers/${id}/players/${STEAM}/unstick`
+      )
+      expect(res.statusCode).toBe(204)
+      expect(
+        stub.sent.filter((c) => {
+          return c.cmd === 'playerdata' || c.cmd === 'teleport'
+        })
+      ).toEqual([
+        { cmd: 'playerdata', data: { steamId: STEAM } },
+        { cmd: 'teleport', data: { steamId: STEAM, x: 10, y: 6.5, z: -3 } },
+      ])
+      await vi.waitFor(async () => {
+        const audited = await app.db
+          .select()
+          .from(auditLog)
+          .where(eq(auditLog.serverId, id))
+        expect(audited).toEqual([
+          expect.objectContaining({
+            action: 'player.unstick',
+            target: STEAM,
+          }),
+        ])
+      })
+    })
+
+    it('refuses a viewer', async () => {
+      const { id, stub } = await online()
+      const res = await call(
+        app,
+        viewer,
+        'POST',
+        `/api/servers/${id}/players/${STEAM}/unstick`
+      )
+      expect(res.statusCode).toBe(403)
+      expect(
+        stub.sent.some((c) => {
+          return c.cmd === 'teleport'
+        })
+      ).toBe(false)
     })
   })
 })

@@ -9,6 +9,7 @@ import {
   listPlayerSnapshotsSchema,
   messagePlayerSchema,
   teleportPlayerSchema,
+  unstickPlayerSchema,
 } from './schemas.js'
 import {
   getPlayerCombatLog,
@@ -20,6 +21,7 @@ import {
   listPlayerSnapshots,
   messagePlayer,
   teleportPlayer,
+  unstickPlayer,
 } from './service.js'
 
 const players: FastifyPluginAsyncZod = async (fastify) => {
@@ -86,6 +88,23 @@ const players: FastifyPluginAsyncZod = async (fastify) => {
       },
     },
     teleportPlayer
+  )
+
+  fastify.post(
+    '/:steamId/unstick',
+    {
+      config: {
+        permissions: { server: ['operate'] },
+        audit: { action: 'player.unstick', target: 'steamId' },
+      },
+      schema: {
+        operationId: 'unstickPlayer',
+        tags: ['players'],
+        summary: 'Lift a stuck player above their current position',
+        ...unstickPlayerSchema,
+      },
+    },
+    unstickPlayer
   )
 
   fastify.get(

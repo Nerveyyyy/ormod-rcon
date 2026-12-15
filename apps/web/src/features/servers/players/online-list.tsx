@@ -1,4 +1,5 @@
 import {
+  IconArrowBarUp,
   IconArrowsExchange,
   IconDoorExit,
   IconMessage,
@@ -106,6 +107,13 @@ export const OnlineList = ({ serverId, connected, q }: Props): JSX.Element => {
           },
         })
       }
+      items.push({
+        label: m.players_action_unstick(),
+        icon: IconArrowBarUp,
+        onSelect: () => {
+          setTarget({ action: 'unstick', players: [ref] })
+        },
+      })
     }
     items.push({
       label: m.players_action_profile(),

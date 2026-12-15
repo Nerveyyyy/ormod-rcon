@@ -11,7 +11,12 @@ import { useFanOut } from './bulk'
 import { parseCoordinate, splitPastedCoordinates } from './coordinates'
 import { DialogBody, requiredText } from './overview/dialog-body'
 import type { OnlinePlayer } from './queries'
-import { useKickPlayer, useMessagePlayer, useTeleportPlayer } from './queries'
+import {
+  useKickPlayer,
+  useMessagePlayer,
+  useTeleportPlayer,
+  useUnstickPlayer,
+} from './queries'
 
 interface PlayerRef {
   steamId: string
@@ -19,7 +24,7 @@ interface PlayerRef {
 }
 
 export interface PlayerAction {
-  action: 'message' | 'kick' | 'teleport'
+  action: 'message' | 'kick' | 'teleport' | 'unstick'
   players: PlayerRef[]
 }
 
@@ -368,6 +373,45 @@ const TeleportForm = ({
   )
 }
 
+interface UnstickFormProps {
+  serverId: string
+  player: PlayerRef
+  onClose: () => void
+}
+
+const UnstickForm = ({
+  serverId,
+  player,
+  onClose,
+}: UnstickFormProps): JSX.Element => {
+  const unstick = useUnstickPlayer(serverId)
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault()
+        unstick.mutate(player.steamId, {
+          onSuccess: (): void => {
+            toast.success(m.players_unstuck({ name: player.name }))
+            onClose()
+          },
+        })
+      }}
+    >
+      <DialogBody
+        error={null}
+        pending={unstick.isPending}
+        submitLabel={m.players_action_unstick()}
+        onCancel={onClose}
+      >
+        {unstick.error && (
+          <FormError>{teleportErrorMessage(unstick.error)}</FormError>
+        )}
+      </DialogBody>
+    </form>
+  )
+}
+
 interface Props {
   serverId: string
   target: PlayerAction | null
@@ -376,7 +420,7 @@ interface Props {
   onClose: () => void
 }
 
-// the message, kick and teleport dialogs, for one player or several
+// the message, kick, teleport and unstick dialogs, for one player or several
 export const PlayerActionDialogs = ({
   serverId,
   target,
@@ -432,6 +476,16 @@ export const PlayerActionDialogs = ({
             destinations={online}
             onClose={onClose}
           />
+        )}
+      </Dialog>
+      <Dialog
+        open={target?.action === 'unstick'}
+        onClose={onClose}
+        title={m.players_unstick_title({ name: label })}
+        description={m.players_unstick_description()}
+      >
+        {target && first && (
+          <UnstickForm serverId={serverId} player={first} onClose={onClose} />
         )}
       </Dialog>
     </>

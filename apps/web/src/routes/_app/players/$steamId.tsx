@@ -142,6 +142,13 @@ const PlayerPage = (): JSX.Element => {
                         }
                       : undefined
                   }
+                  onUnstick={
+                    operable
+                      ? () => {
+                          setAction('unstick')
+                        }
+                      : undefined
+                  }
                 />
               )}
               <Notes steamId={steamId} />

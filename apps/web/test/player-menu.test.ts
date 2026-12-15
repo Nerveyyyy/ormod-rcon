@@ -31,7 +31,7 @@ describe('playerMenuItems', () => {
       canOperate: true,
       canWatch: true,
     })
-    expect(online).toEqual(['Message', 'Kick', 'Teleport', 'Watch'])
+    expect(online).toEqual(['Message', 'Kick', 'Teleport', 'Unstuck', 'Watch'])
   })
 
   it('keeps watching apart from the game commands', () => {
@@ -40,6 +40,7 @@ describe('playerMenuItems', () => {
       'Message',
       'Kick',
       'Teleport',
+      'Unstuck',
     ])
   })
 

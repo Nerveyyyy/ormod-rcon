@@ -1,4 +1,8 @@
-import { IconArrowsExchange, IconCopy } from '@tabler/icons-react'
+import {
+  IconArrowBarUp,
+  IconArrowsExchange,
+  IconCopy,
+} from '@tabler/icons-react'
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -59,9 +63,14 @@ interface Props {
   scope: SnapshotScope
   // on the server of the open session, when the caller may operate it
   onTeleport?: () => void
+  onUnstick?: () => void
 }
 
-export const RightNow = ({ scope, onTeleport }: Props): JSX.Element => {
+export const RightNow = ({
+  scope,
+  onTeleport,
+  onUnstick,
+}: Props): JSX.Element => {
   const history = useSnapshots(scope, 'data')
   const { entries } = history
   const [picked, setPicked] = useState<string | null>(null)
@@ -140,6 +149,12 @@ export const RightNow = ({ scope, onTeleport }: Props): JSX.Element => {
                 <Button size="sm" onClick={onTeleport}>
                   <IconArrowsExchange aria-hidden="true" />
                   {m.players_teleport_submit()}
+                </Button>
+              )}
+              {onUnstick && (
+                <Button size="sm" onClick={onUnstick}>
+                  <IconArrowBarUp aria-hidden="true" />
+                  {m.players_action_unstick()}
                 </Button>
               )}
             </span>

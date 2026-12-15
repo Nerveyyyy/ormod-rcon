@@ -20,6 +20,7 @@ import type {
   messagePlayerSchema,
   PlayerSnapshot,
   teleportPlayerSchema,
+  unstickPlayerSchema,
 } from './schemas.js'
 
 export const listOnlinePlayers: Handler<
@@ -79,6 +80,21 @@ export const teleportPlayer: Handler<typeof teleportPlayerSchema> = async (
   const { players } = request.rcon
   const { steamId } = request.params
   await players.teleport(steamId, 'steamId' in to ? to.steamId : to)
+  return reply.code(204).send()
+}
+
+// the game snaps a player at y 0 to the ground, so lift from where they stand
+const UNSTICK_LIFT = 2.5
+
+export const unstickPlayer: Handler<typeof unstickPlayerSchema> = async (
+  request,
+  reply
+) => {
+  const { players } = request.rcon
+  const { steamId } = request.params
+  // live, because a cached position is stale
+  const { x, y, z } = (await players.get(steamId)).location
+  await players.teleport(steamId, { x, y: y + UNSTICK_LIFT, z })
   return reply.code(204).send()
 }
 

@@ -24,6 +24,7 @@ export const ProfileActions = ({
   onAction,
 }: Props): JSX.Element | null => {
   const access = useAccess()
+  const player = { steamId: profile.steamId, name: profile.name }
   const watched = profile.flags.includes('watched')
   const operate = { server: ['operate'] } as const
   const canWatch = watched
@@ -50,7 +51,7 @@ export const ProfileActions = ({
       )}
       <PlayerDialogs
         action={action}
-        player={{ steamId: profile.steamId, name: profile.name }}
+        player={player}
         serverId={serverId}
         watched={watched}
         onClose={() => {
