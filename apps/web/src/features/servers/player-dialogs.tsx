@@ -1,9 +1,14 @@
 import type { JSX } from 'react'
 import { toast } from 'sonner'
 import { useAppForm } from '@/components/form/use-app-form'
+import { FilterChip } from '@/components/ui/chip'
 import { Dialog } from '@/components/ui/dialog'
+import { FormError } from '@/components/ui/form-error'
+import { ApiError } from '@/lib/api'
+import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
 import { useFanOut } from './bulk'
+import { parseCoordinate, splitPastedCoordinates } from './coordinates'
 import { DialogBody, requiredText } from './overview/dialog-body'
 import type { OnlinePlayer } from './queries'
 import { useKickPlayer, useMessagePlayer, useTeleportPlayer } from './queries'
@@ -138,6 +143,21 @@ interface TeleportFormProps {
   onClose: () => void
 }
 
+// the game refuses a teleport only for a player in a vehicle
+const teleportErrorMessage = (error: unknown): string => {
+  return error instanceof ApiError && error.code === 'GAME_COMMAND_FAILED'
+    ? m.players_teleport_refused()
+    : errorMessage(error)
+}
+
+type TeleportMode = 'player' | 'coordinates'
+
+const coordinateError = (value: string): string | undefined => {
+  return parseCoordinate(value) === null
+    ? m.players_teleport_error_coordinate()
+    : undefined
+}
+
 const TeleportForm = ({
   serverId,
   player,
@@ -149,17 +169,44 @@ const TeleportForm = ({
     return other.steamId !== player.steamId
   })
   const form = useAppForm({
-    defaultValues: { to: others[0]?.steamId ?? '' },
+    defaultValues: {
+      mode: (others.length > 0 ? 'player' : 'coordinates') as TeleportMode,
+      to: others[0]?.steamId ?? '',
+      x: '',
+      y: '',
+      z: '',
+    },
     onSubmit: ({ value }): void => {
-      const to = others.find((other) => {
+      const x = parseCoordinate(value.x)
+      const y = value.y.trim() === '' ? 0 : parseCoordinate(value.y)
+      const z = parseCoordinate(value.z)
+      const coordinates = value.mode === 'coordinates'
+      if (coordinates && (x === null || y === null || z === null)) return
+      const destination = others.find((other) => {
         return other.steamId === value.to
       })
       teleport.mutate(
-        { steamId: player.steamId, to: value.to },
+        {
+          steamId: player.steamId,
+          to:
+            coordinates && x !== null && y !== null && z !== null
+              ? { x, y, z }
+              : { steamId: value.to },
+        },
         {
           onSuccess: (): void => {
             toast.success(
-              m.players_teleported({ name: player.name, to: to?.name ?? '' })
+              coordinates
+                ? m.players_teleported_coordinates({
+                    name: player.name,
+                    x: value.x.trim(),
+                    y: value.y.trim() || '0',
+                    z: value.z.trim(),
+                  })
+                : m.players_teleported({
+                    name: player.name,
+                    to: destination?.name ?? '',
+                  })
             )
             onClose()
           },
@@ -172,26 +219,149 @@ const TeleportForm = ({
     <form.AppForm>
       <form.Form className="space-y-4" noValidate>
         <DialogBody
-          error={teleport.error}
+          error={null}
           pending={teleport.isPending}
           submitLabel={m.players_teleport_submit()}
           onCancel={onClose}
         >
-          <form.AppField name="to">
+          {teleport.error && (
+            <FormError>{teleportErrorMessage(teleport.error)}</FormError>
+          )}
+          <form.Field name="mode">
             {(field) => {
               return (
-                <field.SelectField
-                  id="teleport-to"
-                  label={m.players_field_teleport_to()}
-                  className="bg-ground"
-                  autoFocus
-                  options={others.map((other) => {
-                    return { value: other.steamId, label: other.name }
-                  })}
-                />
+                <fieldset className="flex gap-1.5">
+                  <legend className="sr-only">
+                    {m.players_field_teleport_to()}
+                  </legend>
+                  <FilterChip
+                    active={field.state.value === 'player'}
+                    disabled={others.length === 0}
+                    className="disabled:pointer-events-none disabled:opacity-50"
+                    onClick={() => {
+                      field.handleChange('player')
+                    }}
+                  >
+                    {m.players_teleport_mode_player()}
+                  </FilterChip>
+                  <FilterChip
+                    active={field.state.value === 'coordinates'}
+                    onClick={() => {
+                      field.handleChange('coordinates')
+                    }}
+                  >
+                    {m.players_teleport_mode_coordinates()}
+                  </FilterChip>
+                </fieldset>
               )
             }}
-          </form.AppField>
+          </form.Field>
+          <form.Subscribe
+            selector={(state) => {
+              return state.values.mode
+            }}
+          >
+            {(mode) => {
+              return mode === 'player' ? (
+                <form.AppField name="to">
+                  {(field) => {
+                    return (
+                      <field.SelectField
+                        id="teleport-to"
+                        label={m.players_field_teleport_to()}
+                        className="bg-ground"
+                        autoFocus
+                        options={others.map((other) => {
+                          return { value: other.steamId, label: other.name }
+                        })}
+                      />
+                    )
+                  }}
+                </form.AppField>
+              ) : (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-3 gap-2">
+                    <form.AppField
+                      name="x"
+                      validators={{
+                        onChange: ({ value }) => {
+                          return coordinateError(value)
+                        },
+                      }}
+                    >
+                      {(field) => {
+                        return (
+                          <field.TextField
+                            id="teleport-x"
+                            label={m.players_field_coordinate_x()}
+                            inputClassName="bg-ground"
+                            inputMode="decimal"
+                            autoFocus
+                            autoComplete="off"
+                            onPaste={(event) => {
+                              const pasted = splitPastedCoordinates(
+                                event.clipboardData.getData('text')
+                              )
+                              if (!pasted) return
+                              event.preventDefault()
+                              form.setFieldValue('x', pasted.x)
+                              form.setFieldValue('y', pasted.y)
+                              form.setFieldValue('z', pasted.z)
+                            }}
+                          />
+                        )
+                      }}
+                    </form.AppField>
+                    <form.AppField
+                      name="y"
+                      validators={{
+                        onChange: ({ value }) => {
+                          return value.trim() === ''
+                            ? undefined
+                            : coordinateError(value)
+                        },
+                      }}
+                    >
+                      {(field) => {
+                        return (
+                          <field.TextField
+                            id="teleport-y"
+                            label={m.players_field_coordinate_y()}
+                            inputClassName="bg-ground"
+                            inputMode="decimal"
+                            autoComplete="off"
+                          />
+                        )
+                      }}
+                    </form.AppField>
+                    <form.AppField
+                      name="z"
+                      validators={{
+                        onChange: ({ value }) => {
+                          return coordinateError(value)
+                        },
+                      }}
+                    >
+                      {(field) => {
+                        return (
+                          <field.TextField
+                            id="teleport-z"
+                            label={m.players_field_coordinate_z()}
+                            inputClassName="bg-ground"
+                            inputMode="decimal"
+                            autoComplete="off"
+                          />
+                        )
+                      }}
+                    </form.AppField>
+                  </div>
+                  <p className="text-xs text-muted">
+                    {m.players_teleport_coordinates_hint()}
+                  </p>
+                </div>
+              )
+            }}
+          </form.Subscribe>
         </DialogBody>
       </form.Form>
     </form.AppForm>

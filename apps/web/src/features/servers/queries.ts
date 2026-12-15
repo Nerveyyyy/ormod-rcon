@@ -21,6 +21,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import type { z } from 'zod'
+import { refreshShownPosition } from '@/features/players/queries'
 import { api } from '@/lib/api'
 
 const SERVERS_KEY = ['servers'] as const
@@ -222,13 +223,21 @@ export const useMessagePlayer = (id: string) => {
   })
 }
 
+export type TeleportTarget =
+  | { steamId: string }
+  | { x: number; y: number; z: number }
+
 export const useTeleportPlayer = (id: string) => {
+  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ steamId, to }: { steamId: string; to: string }) => {
+    mutationFn: ({ steamId, to }: { steamId: string; to: TeleportTarget }) => {
       return api<undefined>(`${playerPath(id, steamId)}/teleport`, {
         method: 'POST',
-        body: { to: { steamId: to } },
+        body: { to },
       })
+    },
+    onSuccess: (_result, { steamId }): void => {
+      void refreshShownPosition(queryClient, id, steamId)
     },
   })
 }

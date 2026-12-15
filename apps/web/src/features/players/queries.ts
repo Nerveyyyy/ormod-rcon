@@ -307,6 +307,21 @@ const refreshSnapshot = async <K extends SnapshotKind>(
   })
 }
 
+// After a command moved the player. Only a page that shows them reads again.
+export const refreshShownPosition = async (
+  queryClient: QueryClient,
+  serverId: string,
+  steamId: string
+): Promise<void> => {
+  const { queryKey } = snapshotQueryOptions(serverId, steamId, 'data')
+  if (!queryClient.getQueryCache().find({ queryKey, type: 'active' })) return
+  try {
+    await refreshSnapshot(queryClient, serverId, steamId, 'data')
+  } catch {
+    // the move worked, the page keeps the last position it read
+  }
+}
+
 export const useRefreshSnapshot = <K extends SnapshotKind>(
   serverId: string,
   steamId: string,
