@@ -8,9 +8,9 @@ import { SectionHeading } from '@/components/ui/section-heading'
 import { StateDot } from '@/components/ui/state-dot'
 import { m } from '@/paraglide/messages.js'
 import { frameHealth } from '../frame-health'
-import type { Metric } from '../queries'
 import { metricsQueryOptions } from '../queries'
 import type { ServerInfo } from '../use-server-stream'
+import { worstOf, worstPer } from '../worst-frame'
 
 export const RANGES = {
   '1h': 3_600_000,
@@ -29,10 +29,21 @@ const ms = (value: number): string => {
   return m.overview_ms({ value: value.toFixed(1) })
 }
 
-const FrameTime = ({ info }: { info: ServerInfo }): JSX.Element => {
+const MINUTE_MS = 60_000
+
+interface FrameTimeProps {
+  serverId: string
+  info: ServerInfo
+}
+
+const FrameTime = ({ serverId, info }: FrameTimeProps): JSX.Element => {
+  const { data } = useQuery({
+    ...metricsQueryOptions(serverId, 'frames', MINUTE_MS),
+    refetchInterval: 10_000,
+  })
+  const worst = worstOf(data?.max ?? [])
   const budget = 1000 / info.targetFps
   const tone = frameHealth(info.frameMs, info.targetFps)
-  const peakTone = frameHealth(info.frameMaxMs, info.targetFps)
 
   return (
     <div className="mt-2 space-y-5">
@@ -63,62 +74,108 @@ const FrameTime = ({ info }: { info: ServerInfo }): JSX.Element => {
           tone={tone}
         />
       </div>
-      <div className="space-y-2">
+      {worst !== undefined && (
         <div className="flex items-baseline justify-between text-[14.5px]">
           <span className="text-muted">{m.overview_frame_peak()}</span>
-          <span>{ms(info.frameMaxMs)}</span>
+          <span>{ms(worst)}</span>
         </div>
-        <Meter
-          label={m.overview_frame_peak()}
-          value={info.frameMaxMs}
-          max={budget * 2}
-          budget={budget}
-          tone={peakTone}
-          mini
-        />
-      </div>
+      )}
     </div>
   )
 }
 
 interface HistoryProps {
   serverId: string
-  metric: Metric
   range: Range
-  label: string
-  reference?: number
-  format: (value: number) => string
 }
 
-const History = ({
-  serverId,
-  metric,
-  range,
-  label,
-  reference,
-  format,
-}: HistoryProps): JSX.Element => {
+const PlayersHistory = ({ serverId, range }: HistoryProps): JSX.Element => {
   const { data, isPending } = useQuery(
-    metricsQueryOptions(serverId, metric, RANGES[range])
+    metricsQueryOptions(serverId, 'players', RANGES[range])
   )
   const points = data?.avg ?? []
   const latest = points.at(-1)?.[1]
+  const format = (value: number): string => {
+    return String(Math.round(value))
+  }
 
   return (
     <div>
       <div className="flex items-baseline justify-between text-[14.5px]">
-        <span className="text-muted">{label}</span>
+        <span className="text-muted">{m.overview_chart_players()}</span>
         {latest !== undefined && <span>{format(latest)}</span>}
       </div>
       {isPending ? (
         <EmptyState>{m.common_loading()}</EmptyState>
       ) : (
         <LineChart
-          label={label}
+          label={m.overview_chart_players()}
           points={points}
           format={format}
-          reference={reference}
           className="mt-2"
+        />
+      )}
+    </div>
+  )
+}
+
+// saves come every couple of minutes, so finer points over 6 h fill the chart
+const LONG_BUCKET_MS = 5 * MINUTE_MS
+const FRAME_TICKS = [16.7, 50, 100, 1_000]
+
+const WorstFrameHistory = ({
+  serverId,
+  range,
+  targetFps,
+}: HistoryProps & { targetFps: number }): JSX.Element => {
+  const long = range === '6h'
+  const { data, isPending } = useQuery(
+    metricsQueryOptions(serverId, 'frames', RANGES[range])
+  )
+  const saves = useQuery({
+    ...metricsQueryOptions(serverId, 'save', RANGES[range]),
+    enabled: !long,
+  })
+  const points = long
+    ? worstPer(data?.max ?? [], LONG_BUCKET_MS)
+    : (data?.max ?? [])
+  const worst = worstOf(points)
+  const budget = 1000 / targetFps
+
+  return (
+    <div>
+      <div className="flex items-baseline justify-between text-[14.5px]">
+        <span className="text-muted">{m.overview_chart_worst_frame()}</span>
+        {worst !== undefined && <span>{ms(worst)}</span>}
+      </div>
+      {isPending ? (
+        <EmptyState>{m.common_loading()}</EmptyState>
+      ) : (
+        <LineChart
+          label={m.overview_chart_worst_frame()}
+          points={points}
+          format={ms}
+          reference={budget}
+          log={{
+            floor: budget * 0.8,
+            ceiling: 120,
+            // a tick right above the target would overlap its label
+            ticks: FRAME_TICKS.filter((tick) => {
+              return tick > budget * 1.5
+            }),
+          }}
+          marks={
+            long
+              ? undefined
+              : {
+                  label: m.overview_chart_saves(),
+                  times: (saves.data?.avg ?? []).map(([time]) => {
+                    return time
+                  }),
+                  bucketMs: data?.bucketMs ?? 0,
+                }
+          }
+          className="mt-3"
         />
       )}
     </div>
@@ -141,7 +198,7 @@ export const Performance = ({
   onRangeChange,
 }: Props): JSX.Element => {
   let now: JSX.Element
-  if (info) now = <FrameTime info={info} />
+  if (info) now = <FrameTime serverId={serverId} info={info} />
   else {
     now = (
       <EmptyState>
@@ -181,24 +238,11 @@ export const Performance = ({
             })}
           </div>
         </SectionHeading>
-        <History
+        <PlayersHistory serverId={serverId} range={range} />
+        <WorstFrameHistory
           serverId={serverId}
-          metric="players"
           range={range}
-          label={m.overview_chart_players()}
-          format={(value) => {
-            return String(Math.round(value))
-          }}
-        />
-        <History
-          serverId={serverId}
-          metric="fps"
-          range={range}
-          label={m.overview_chart_fps()}
-          reference={info?.targetFps}
-          format={(value) => {
-            return m.overview_fps({ value: Math.round(value) })
-          }}
+          targetFps={info?.targetFps ?? 120}
         />
       </section>
     </div>

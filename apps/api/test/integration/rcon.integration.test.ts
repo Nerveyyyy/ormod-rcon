@@ -333,7 +333,7 @@ describe('RconManager', () => {
       return r[0]
     })
     expect([...rules].sort()).toEqual(
-      ['100ms', '500ms', '1s', '1m', '1h']
+      ['100ms', '500ms', '1s', '5s', '1m', '1h']
         .flatMap((tier) => {
           return [`max:${tier}`, `avg:${tier}`]
         })
@@ -498,6 +498,6 @@ describe('RconManager', () => {
     const info = (await ts('TS.INFO', key)) as unknown[]
     expect(info[info.indexOf('retentionTime') + 1]).toBe(2 * 3_600_000)
     const rules = (info[info.indexOf('rules') + 1] as unknown[]).length
-    expect(rules).toBe(10)
+    expect(rules).toBe(12)
   })
 })

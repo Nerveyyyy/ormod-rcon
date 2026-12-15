@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { plot } from '@/components/ui/line-chart'
 import { shortSteamId } from '@/components/ui/steam-id'
 import { frameHealth } from '@/features/servers/frame-health'
+import { worstPer } from '@/features/servers/worst-frame'
 
 describe('shortSteamId', () => {
   it('keeps the first four and last five digits', () => {
@@ -36,6 +37,43 @@ describe('plot', () => {
       { x: 0, y: 100 },
       { x: 50, y: 50 },
       { x: 100, y: 0 },
+    ])
+  })
+
+  it('places values by ratio on a log scale and keeps low ones on the floor', () => {
+    const coords = plot(
+      [
+        [0, 1],
+        [1, 10],
+        [2, 100],
+        [3, 1000],
+      ],
+      1000,
+      10
+    )
+    expect(
+      coords.map(({ y }) => {
+        return Math.round(y)
+      })
+    ).toEqual([100, 100, 50, 0])
+  })
+})
+
+describe('worstPer', () => {
+  it('keeps the highest value of each bucket', () => {
+    expect(
+      worstPer(
+        [
+          [0, 8],
+          [60, 90],
+          [100, 9],
+          [160, 8],
+        ],
+        100
+      )
+    ).toEqual([
+      [0, 90],
+      [100, 9],
     ])
   })
 })

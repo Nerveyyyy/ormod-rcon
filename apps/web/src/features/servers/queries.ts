@@ -139,7 +139,7 @@ export const onlinePlayersQueryOptions = (id: string) => {
   })
 }
 
-export type Metric = 'players' | 'fps'
+export type Metric = 'players' | 'frames' | 'save'
 
 export const metricsQueryOptions = (
   id: string,

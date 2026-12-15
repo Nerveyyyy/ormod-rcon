@@ -51,6 +51,7 @@ export const layout = (retention: Retention): Series[] => {
     },
     { name: '500ms', bucketMs: 500, retentionMs: DAY_MS },
     { name: '1s', bucketMs: 1_000, retentionMs: DAY_MS },
+    { name: '5s', bucketMs: 5_000, retentionMs: DAY_MS },
     { name: '1m', bucketMs: 60_000, retentionMs: 30 * DAY_MS },
     { name: '1h', bucketMs: HOUR_MS, retentionMs: 0 },
   ]
