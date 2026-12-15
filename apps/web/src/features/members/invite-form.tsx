@@ -1,13 +1,12 @@
 import { IconCopy } from '@tabler/icons-react'
-import { useQuery } from '@tanstack/react-query'
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { useAppForm } from '@/components/form/use-app-form'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogActions } from '@/components/ui/dialog'
 import { useIsOwner } from '@/features/auth/permissions'
+import { useAllServers } from '@/features/servers/order'
 import { DialogBody } from '@/features/servers/overview/dialog-body'
-import { allServersQueryOptions } from '@/features/servers/queries'
 import { dateTime } from '@/lib/time'
 import { m } from '@/paraglide/messages.js'
 import { copyInviteUrl, inviteUrl } from './invite-link'
@@ -68,7 +67,7 @@ const InviteForm = ({ onCreated, onClose }: FormProps): JSX.Element => {
   const invite = useInviteMember()
   // only the owner makes admins
   const isOwner = useIsOwner()
-  const { data: servers = [] } = useQuery(allServersQueryOptions)
+  const servers = useAllServers()
 
   const form = useAppForm({
     defaultValues: { email: '', role: 'member', access: NO_ACCESS },

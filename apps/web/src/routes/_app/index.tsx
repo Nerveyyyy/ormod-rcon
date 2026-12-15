@@ -102,7 +102,9 @@ const HomePage = (): JSX.Element => {
               <MetaItem icon={IconServer}>
                 {m.home_meta_servers({
                   live: connected,
-                  count: rows.length,
+                  count: rows.filter((row) => {
+                    return row.state !== 'disabled'
+                  }).length,
                 })}
               </MetaItem>
               {reporting && (

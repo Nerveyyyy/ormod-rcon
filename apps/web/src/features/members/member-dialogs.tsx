@@ -4,8 +4,8 @@ import { toast } from 'sonner'
 import { useAppForm } from '@/components/form/use-app-form'
 import { ConfirmDialog, Dialog } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/empty-state'
+import { useAllServers } from '@/features/servers/order'
 import { DialogBody } from '@/features/servers/overview/dialog-body'
-import { allServersQueryOptions } from '@/features/servers/queries'
 import { m } from '@/paraglide/messages.js'
 import {
   serverRolesQueryOptions,
@@ -44,7 +44,7 @@ const AccessForm = ({
   hidden,
   onClose,
 }: AccessFormProps): JSX.Element => {
-  const { data: servers = [] } = useQuery(allServersQueryOptions)
+  const servers = useAllServers()
   const save = useSetServerRoles()
   const form = useAppForm({
     defaultValues: { access: initial },

@@ -1,6 +1,7 @@
 import {
   IconAdjustmentsHorizontal,
   IconBan,
+  IconChevronRight,
   IconHistory,
   IconHome,
   IconLayoutDashboard,
@@ -100,6 +101,7 @@ export interface SidebarServer {
   name: string
   tone: Tone
   stateLabel: string
+  disabled?: boolean
   // online players, left out while the server is not connected
   online?: number
 }
@@ -232,6 +234,19 @@ export const Sidebar = ({
   const current = servers.find((server) => {
     return server.id === currentServerId
   })
+  const active = shown.filter((server) => {
+    return !server.disabled
+  })
+  const folded = shown.filter((server) => {
+    return server.disabled
+  })
+  const [expanded, setExpanded] = useState(false)
+  const foldOpen =
+    expanded ||
+    needle !== '' ||
+    folded.some((server) => {
+      return server.id === currentServerId
+    })
   const online = servers.reduce((sum, server) => {
     return sum + (server.online ?? 0)
   }, 0)
@@ -251,6 +266,58 @@ export const Sidebar = ({
       box.scrollTop = row.offsetTop - (box.clientHeight - row.offsetHeight) / 2
     }
   }, [dense, currentServerId])
+
+  const renderServer = (server: SidebarServer): JSX.Element => {
+    const open = server.id === currentServerId
+    return (
+      <li
+        key={server.id}
+        data-current={open || undefined}
+        className={cn(open && !dense && 'rounded-[10px] bg-raised pb-1.5')}
+      >
+        <Link
+          to="/servers/$serverId"
+          params={{ serverId: server.id }}
+          className={cn(
+            'flex items-center gap-2.5 rounded-[7px] px-2.5 transition-colors duration-150',
+            dense ? 'h-[30px] text-[14px]' : 'h-9 text-[14.5px]',
+            open
+              ? 'font-medium text-fg'
+              : 'text-muted hover:bg-fg/4 hover:text-fg',
+            open && dense && 'bg-raised'
+          )}
+        >
+          <StateDot tone={server.tone} label={server.stateLabel} hideLabel />
+          <span className="min-w-0 flex-1 truncate">{server.name}</span>
+          {server.online !== undefined && (
+            <span className="text-[13px] font-normal text-dim tabular-nums">
+              {server.online}
+            </span>
+          )}
+        </Link>
+        {open && !dense && (
+          <ul className="mr-1.5 ml-[17px] space-y-px border-l border-line-2 pl-2">
+            {SERVER_NAV.map((item) => {
+              return (
+                <li key={item.to}>
+                  <Link
+                    to={item.to}
+                    params={{ serverId: server.id }}
+                    activeOptions={{
+                      exact: item.to === '/servers/$serverId',
+                    }}
+                    className="relative flex h-[30px] items-center rounded-md px-2.5 text-[14px] text-muted transition-colors duration-150 before:absolute before:inset-y-1 before:-left-[9px] before:w-px hover:bg-fg/4 hover:text-fg [&.active]:font-medium [&.active]:text-fg [&.active]:before:bg-accent"
+                  >
+                    {item.label()}
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </li>
+    )
+  }
 
   return (
     <div className="flex h-full flex-col">
@@ -361,65 +428,38 @@ export const Sidebar = ({
                   : 'min-h-0 flex-1'
               )}
             >
-              {shown.map((server) => {
-                const open = server.id === currentServerId
-                return (
-                  <li
-                    key={server.id}
-                    data-current={open || undefined}
-                    className={cn(
-                      open && !dense && 'rounded-[10px] bg-raised pb-1.5'
-                    )}
+              {active.map(renderServer)}
+              {folded.length > 0 && (
+                <li>
+                  <button
+                    type="button"
+                    aria-expanded={foldOpen}
+                    aria-controls="nav-servers-disabled"
+                    onClick={() => {
+                      setExpanded(!expanded)
+                    }}
+                    className="flex h-[30px] w-full items-center gap-2 rounded-[7px] px-2.5 text-[13px] text-dim transition-colors duration-150 hover:bg-fg/4 hover:text-fg"
                   >
-                    <Link
-                      to="/servers/$serverId"
-                      params={{ serverId: server.id }}
+                    <IconChevronRight
+                      size={14}
+                      aria-hidden="true"
                       className={cn(
-                        'flex items-center gap-2.5 rounded-[7px] px-2.5 transition-colors duration-150',
-                        dense ? 'h-[30px] text-[14px]' : 'h-9 text-[14.5px]',
-                        open
-                          ? 'font-medium text-fg'
-                          : 'text-muted hover:bg-fg/4 hover:text-fg',
-                        open && dense && 'bg-raised'
+                        'shrink-0 transition-transform duration-150',
+                        foldOpen && 'rotate-90'
                       )}
-                    >
-                      <StateDot
-                        tone={server.tone}
-                        label={server.stateLabel}
-                        hideLabel
-                      />
-                      <span className="min-w-0 flex-1 truncate">
-                        {server.name}
-                      </span>
-                      {server.online !== undefined && (
-                        <span className="text-[13px] font-normal text-dim tabular-nums">
-                          {server.online}
-                        </span>
-                      )}
-                    </Link>
-                    {open && !dense && (
-                      <ul className="mr-1.5 ml-[17px] space-y-px border-l border-line-2 pl-2">
-                        {SERVER_NAV.map((item) => {
-                          return (
-                            <li key={item.to}>
-                              <Link
-                                to={item.to}
-                                params={{ serverId: server.id }}
-                                activeOptions={{
-                                  exact: item.to === '/servers/$serverId',
-                                }}
-                                className="relative flex h-[30px] items-center rounded-md px-2.5 text-[14px] text-muted transition-colors duration-150 before:absolute before:inset-y-1 before:-left-[9px] before:w-px hover:bg-fg/4 hover:text-fg [&.active]:font-medium [&.active]:text-fg [&.active]:before:bg-accent"
-                              >
-                                {item.label()}
-                              </Link>
-                            </li>
-                          )
-                        })}
-                      </ul>
-                    )}
-                  </li>
-                )
-              })}
+                    />
+                    {m.nav_servers_disabled()}
+                    <span className="ml-auto tabular-nums">
+                      {folded.length}
+                    </span>
+                  </button>
+                  {foldOpen && (
+                    <ul id="nav-servers-disabled" className="space-y-px">
+                      {folded.map(renderServer)}
+                    </ul>
+                  )}
+                </li>
+              )}
               {needle && shown.length === 0 && (
                 <li className="px-2.5 py-2 text-sm text-dim">
                   {m.nav_servers_none()}

@@ -1,5 +1,6 @@
 import type { Server } from '@ormod/api/schemas/servers'
 import { frameHealth } from '@/features/servers/frame-health'
+import { liveStates, STATE_GROUP, serverState } from '@/features/servers/order'
 import type { Live, ServerInfo } from '@/features/servers/queries'
 
 export interface ServerRow {
@@ -13,13 +14,15 @@ export interface ServerRow {
 export type ServerSort = 'health' | 'name' | 'players'
 
 export const toRows = (servers: Server[], live: Live): ServerRow[] => {
+  const states = liveStates(live)
   return servers.map((server) => {
     const info = live[server.id]?.info ?? null
+    const state = serverState(server, states)
     return {
       id: server.id,
       name: server.name,
-      state: server.status.state,
-      info: server.status.state === 'online' ? info : null,
+      state,
+      info: state === 'online' ? info : null,
       maxPlayers: info?.maxPlayers ?? server.maxPlayers,
     }
   })
@@ -95,7 +98,11 @@ export const sortRows = (
   const players = (row: ServerRow): number => {
     return keys.players?.get(row.id) ?? row.info?.players ?? -1
   }
+  // whatever the sort, online servers come first and the rest go by name
   return [...rows].sort((a, b) => {
+    const apart = STATE_GROUP[a.state] - STATE_GROUP[b.state]
+    if (apart !== 0) return apart
+    if (a.state !== 'online') return byName(a, b)
     if (sort === 'players') return players(b) - players(a) || byName(a, b)
     if (sort === 'health') return rank(a) - rank(b) || byName(a, b)
     return byName(a, b)

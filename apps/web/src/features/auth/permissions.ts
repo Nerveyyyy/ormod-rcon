@@ -4,6 +4,7 @@ import { hasRole, can as roleCan, serverRoles } from '@ormod/auth/permissions'
 import type { QueryClient } from '@tanstack/react-query'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
+import { useAllServers } from '@/features/servers/order'
 import { allServersQueryOptions } from '@/features/servers/queries'
 import { authClient } from '@/lib/auth-client'
 import { activeRoleQueryOptions } from './queries'
@@ -124,7 +125,7 @@ export const canAnyInRoute = async (
 
 export const useAccess = (): Access<Server> => {
   const { data: active } = useQuery(activeRoleQueryOptions)
-  const { data: servers } = useQuery(allServersQueryOptions)
+  const servers = useAllServers()
   const role = active?.role
   return useMemo(() => {
     return accessFor(role, servers)

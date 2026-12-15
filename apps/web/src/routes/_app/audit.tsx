@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import type { JSX } from 'react'
 import { useCallback } from 'react'
@@ -10,7 +10,7 @@ import type { AuditFilters } from '@/features/audit/queries'
 import { auditQueryOptions } from '@/features/audit/queries'
 import { canAnyInRoute } from '@/features/auth/permissions'
 import { CommunityCrumb } from '@/features/servers/crumbs'
-import { allServersQueryOptions } from '@/features/servers/queries'
+import { useAllServers } from '@/features/servers/order'
 import { pageTitle } from '@/lib/page-title'
 import { m } from '@/paraglide/messages.js'
 
@@ -19,7 +19,7 @@ const Page = (): JSX.Element => {
   const navigate = Route.useNavigate()
   const filters: AuditFilters = { serverId, actorId, action }
   const query = useInfiniteQuery(auditQueryOptions(filters))
-  const { data: servers = [] } = useQuery(allServersQueryOptions)
+  const servers = useAllServers()
   const rows =
     query.data?.pages.flatMap((page) => {
       return page.items

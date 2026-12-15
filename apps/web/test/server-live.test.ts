@@ -74,16 +74,27 @@ describe('sortRows', () => {
     })
   }
 
-  it('puts problems first and disabled servers last', () => {
+  it('puts online first by health, then unreachable by name, then disabled', () => {
     expect(names(sortRows(rows, 'health'))).toEqual([
-      'Locked',
-      'Lost',
       'Slow',
       'Uneven',
-      'Dialing',
       'Calm',
+      'Dialing',
+      'Locked',
+      'Lost',
       'Off',
     ])
+  })
+
+  it('keeps online first under every sort', () => {
+    for (const sort of ['name', 'players'] as const) {
+      expect(names(sortRows(rows, sort)).slice(3)).toEqual([
+        'Dialing',
+        'Locked',
+        'Lost',
+        'Off',
+      ])
+    }
   })
 
   it('sorts by players, most first, then by name', () => {

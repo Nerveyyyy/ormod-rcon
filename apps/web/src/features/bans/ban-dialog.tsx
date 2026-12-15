@@ -1,14 +1,13 @@
-import { useQuery } from '@tanstack/react-query'
 import type { JSX } from 'react'
 import { toast } from 'sonner'
 import { useAppForm } from '@/components/form/use-app-form'
 import { Dialog } from '@/components/ui/dialog'
 import { useAccess } from '@/features/auth/permissions'
+import { useAllServers } from '@/features/servers/order'
 import {
   DialogBody,
   requiredText,
 } from '@/features/servers/overview/dialog-body'
-import { allServersQueryOptions } from '@/features/servers/queries'
 import { m } from '@/paraglide/messages.js'
 import { useBanPlayer, useLiftBan } from './queries'
 
@@ -23,7 +22,7 @@ interface FormProps {
 }
 
 const BanForm = ({ player, onClose }: FormProps): JSX.Element => {
-  const { data: servers = [] } = useQuery(allServersQueryOptions)
+  const servers = useAllServers()
   const ban = useBanPlayer()
   const access = useAccess()
   const permission = { ban: ['create'] } as const

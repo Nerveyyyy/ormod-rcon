@@ -17,15 +17,13 @@ import { EmptyState } from '@/components/ui/empty-state'
 import type { MenuItem } from '@/components/ui/menu'
 import { useAccess } from '@/features/auth/permissions'
 import { BanDialog } from '@/features/bans/ban-dialog'
+import { useAllServers } from '@/features/servers/order'
 import {
   DialogBody,
   requiredText,
 } from '@/features/servers/overview/dialog-body'
 import { PlayerActionDialogs as ServerPlayerDialogs } from '@/features/servers/player-dialogs'
-import {
-  allServersQueryOptions,
-  onlinePlayersQueryOptions,
-} from '@/features/servers/queries'
+import { onlinePlayersQueryOptions } from '@/features/servers/queries'
 import { m } from '@/paraglide/messages.js'
 import type { Watched } from './queries'
 import { useUnwatchPlayer, useWatchPlayer, watchQueryOptions } from './queries'
@@ -112,7 +110,7 @@ interface WatchFormProps {
 }
 
 const WatchForm = ({ player, watch, onClose }: WatchFormProps): JSX.Element => {
-  const { data: servers = [] } = useQuery(allServersQueryOptions)
+  const servers = useAllServers()
   const save = useWatchPlayer()
   const access = useAccess()
   const permission = { server: ['operate'] } as const

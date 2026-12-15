@@ -1,14 +1,13 @@
-import { useQuery } from '@tanstack/react-query'
 import type { JSX } from 'react'
 import { toast } from 'sonner'
 import { useAppForm } from '@/components/form/use-app-form'
 import { Dialog } from '@/components/ui/dialog'
 import { flagLabel } from '@/features/players/flags'
+import { useAllServers } from '@/features/servers/order'
 import {
   DialogBody,
   requiredText,
 } from '@/features/servers/overview/dialog-body'
-import { allServersQueryOptions } from '@/features/servers/queries'
 import { m } from '@/paraglide/messages.js'
 import type { Webhook, WebhookKind } from './queries'
 import { useCreateWebhook, useUpdateWebhook } from './queries'
@@ -54,7 +53,7 @@ interface FormProps {
 }
 
 const WebhookForm = ({ webhook, onClose }: FormProps): JSX.Element => {
-  const { data: servers = [] } = useQuery(allServersQueryOptions)
+  const servers = useAllServers()
   const create = useCreateWebhook()
   const update = useUpdateWebhook(webhook?.id ?? '')
   const mutation = webhook ? update : create

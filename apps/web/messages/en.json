@@ -336,6 +336,7 @@
   "servers_state_disabled": "Disabled",
   "servers_field_enabled": "Enabled",
   "servers_enabled_hint": "Turn this off for a server that isn't live yet. The panel keeps its settings and history but doesn't connect.",
+  "nav_servers_disabled": "Disabled",
   "overview_disabled": "This server is disabled.",
   "overview_enable_link": "Enable it in settings",
   "servers_tab_connection": "Connection",

@@ -1,4 +1,8 @@
-import { IconArrowDown, IconArrowUp } from '@tabler/icons-react'
+import {
+  IconArrowDown,
+  IconArrowUp,
+  IconChevronRight,
+} from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import type { JSX } from 'react'
 import { useRef, useState } from 'react'
@@ -134,6 +138,7 @@ export const ServerList = ({ rows, dense = false }: Props): JSX.Element => {
   const [sort, setSort] = useState<ServerSort>('health')
   const [query, setQuery] = useState('')
   const [all, setAll] = useState(false)
+  const [folded, setFolded] = useState(false)
   const needle = query.trim().toLowerCase()
   const matched = needle
     ? rows.filter((row) => {
@@ -166,7 +171,58 @@ export const ServerList = ({ rows, dense = false }: Props): JSX.Element => {
   }
   const { players } = frozen.current
   const sorted = sortRows(matched, sort, { rank, players })
-  const shown = dense && !all ? sorted.slice(0, SHOWN) : sorted
+  const running = sorted.filter((row) => {
+    return row.state !== 'disabled'
+  })
+  const disabled = sorted.filter((row) => {
+    return row.state === 'disabled'
+  })
+  const shown = dense && !all ? running.slice(0, SHOWN) : running
+  const foldOpen = folded || needle !== ''
+
+  const renderRow = (row: ServerRow): JSX.Element => {
+    return (
+      <tr key={row.id} className={TR}>
+        <td className={cn(TD, 'max-w-0')}>
+          <span className="flex min-w-0 items-center gap-2.5">
+            <StateDot
+              tone={STATE_TONE[row.state]}
+              label={STATE_LABEL[row.state]()}
+              hideLabel
+            />
+            <Link
+              to="/servers/$serverId"
+              params={{ serverId: row.id }}
+              className="truncate font-medium hover:underline"
+            >
+              {row.name}
+            </Link>
+          </span>
+        </td>
+        {row.info ? (
+          <>
+            <td className={cn(TD, NUM, 'overflow-visible')}>
+              <Capacity players={row.info.players} max={row.maxPlayers} />
+            </td>
+            <td className={cn(TD, NUM, 'text-[13.5px]')}>
+              <Health info={row.info} fps={dense} />
+            </td>
+          </>
+        ) : (
+          <td colSpan={2} className={cn(TD, 'text-right text-[13.5px]')}>
+            {row.state === 'online' ? (
+              <span className="text-dim">{m.home_server_waiting()}</span>
+            ) : (
+              <StateDot
+                tone={STATE_TONE[row.state]}
+                label={STATE_LABEL[row.state]()}
+              />
+            )}
+          </td>
+        )}
+      </tr>
+    )
+  }
 
   return (
     <section aria-labelledby="home-servers">
@@ -222,63 +278,39 @@ export const ServerList = ({ rows, dense = false }: Props): JSX.Element => {
               </thead>
             )}
             <tbody>
-              {shown.map((row) => {
-                return (
-                  <tr key={row.id} className={TR}>
-                    <td className={cn(TD, 'max-w-0')}>
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <StateDot
-                          tone={STATE_TONE[row.state]}
-                          label={STATE_LABEL[row.state]()}
-                          hideLabel
-                        />
-                        <Link
-                          to="/servers/$serverId"
-                          params={{ serverId: row.id }}
-                          className="truncate font-medium hover:underline"
-                        >
-                          {row.name}
-                        </Link>
-                      </span>
-                    </td>
-                    {row.info ? (
-                      <>
-                        <td className={cn(TD, NUM, 'overflow-visible')}>
-                          <Capacity
-                            players={row.info.players}
-                            max={row.maxPlayers}
-                          />
-                        </td>
-                        <td className={cn(TD, NUM, 'text-[13.5px]')}>
-                          <Health info={row.info} fps={dense} />
-                        </td>
-                      </>
-                    ) : (
-                      <td
-                        colSpan={2}
-                        className={cn(TD, 'text-right text-[13.5px]')}
-                      >
-                        {row.state === 'online' ? (
-                          <span className="text-dim">
-                            {m.home_server_waiting()}
-                          </span>
-                        ) : (
-                          <StateDot
-                            tone={STATE_TONE[row.state]}
-                            label={STATE_LABEL[row.state]()}
-                          />
+              {shown.map(renderRow)}
+              {disabled.length > 0 && (
+                <tr className={TR}>
+                  <td colSpan={3} className={TD}>
+                    <button
+                      type="button"
+                      aria-expanded={foldOpen}
+                      onClick={() => {
+                        setFolded(!folded)
+                      }}
+                      className="flex w-full items-center gap-2 text-[13.5px] text-dim hover:text-fg"
+                    >
+                      <IconChevronRight
+                        size={14}
+                        aria-hidden="true"
+                        className={cn(
+                          'shrink-0 transition-transform duration-150',
+                          foldOpen && 'rotate-90'
                         )}
-                      </td>
-                    )}
-                  </tr>
-                )
-              })}
+                      />
+                      {m.nav_servers_disabled()}
+                      <span className="tabular-nums">{disabled.length}</span>
+                    </button>
+                  </td>
+                </tr>
+              )}
+              {foldOpen && disabled.map(renderRow)}
             </tbody>
           </table>
           {needle && matched.length === 0 && (
             <EmptyState>{m.home_servers_none()}</EmptyState>
           )}
-          {dense && sorted.length > SHOWN && (
+          {dense && running.length > SHOWN && (
             <Button
               variant="plain"
               size="sm"
@@ -289,7 +321,7 @@ export const ServerList = ({ rows, dense = false }: Props): JSX.Element => {
             >
               {all
                 ? m.home_servers_fewer()
-                : m.home_servers_all({ count: sorted.length })}
+                : m.home_servers_all({ count: running.length })}
             </Button>
           )}
         </>

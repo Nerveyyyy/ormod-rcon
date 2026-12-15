@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import {
   createFileRoute,
   redirect,
@@ -13,14 +12,14 @@ import { PlayersTable } from '@/features/players/players-table'
 import type { PlayersSearch } from '@/features/players/search'
 import { playersSearch, playersSearchDefaults } from '@/features/players/search'
 import { CommunityCrumb } from '@/features/servers/crumbs'
-import { allServersQueryOptions } from '@/features/servers/queries'
+import { useAllServers } from '@/features/servers/order'
 import { pageTitle } from '@/lib/page-title'
 import { m } from '@/paraglide/messages.js'
 
 const PlayersPage = (): JSX.Element => {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const { data: servers = [] } = useQuery(allServersQueryOptions)
+  const servers = useAllServers()
   const onChange = useCallback(
     (patch: Partial<PlayersSearch>) => {
       void navigate({

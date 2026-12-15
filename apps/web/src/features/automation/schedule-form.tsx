@@ -1,16 +1,15 @@
-import { useQuery } from '@tanstack/react-query'
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { useAppForm } from '@/components/form/use-app-form'
 import { ConfirmDialog, Dialog } from '@/components/ui/dialog'
 import { useCan } from '@/features/auth/permissions'
+import { useAllServers } from '@/features/servers/order'
 import {
   DialogBody,
   requiredText,
 } from '@/features/servers/overview/dialog-body'
 import { weatherLabel } from '@/features/servers/overview/server-dialogs'
-import { allServersQueryOptions } from '@/features/servers/queries'
 import { isSteamId } from '@/lib/steam-id'
 import { m } from '@/paraglide/messages.js'
 import type {
@@ -77,7 +76,7 @@ interface FormProps {
 }
 
 const ScheduleForm = ({ schedule, onClose }: FormProps): JSX.Element => {
-  const { data: servers = [] } = useQuery(allServersQueryOptions)
+  const servers = useAllServers()
   const canOperate = useCan({ server: ['operate'] })
   const canManage = useCan({ server: ['manage'] })
   const canShutdown = useCan({ server: ['shutdown'] })

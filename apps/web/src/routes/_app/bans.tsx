@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import {
   createFileRoute,
   redirect,
@@ -15,14 +14,14 @@ import { BansTable } from '@/features/bans/bans-table'
 import type { BansSearch } from '@/features/bans/search'
 import { bansSearch, bansSearchDefaults } from '@/features/bans/search'
 import { CommunityCrumb } from '@/features/servers/crumbs'
-import { allServersQueryOptions } from '@/features/servers/queries'
+import { useAllServers } from '@/features/servers/order'
 import { pageTitle } from '@/lib/page-title'
 import { m } from '@/paraglide/messages.js'
 
 const BansPage = (): JSX.Element => {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const { data: servers = [] } = useQuery(allServersQueryOptions)
+  const servers = useAllServers()
   const canBan = useAccess().canAny({ ban: ['create'] })
   const [banning, setBanning] = useState(false)
   const onChange = useCallback(

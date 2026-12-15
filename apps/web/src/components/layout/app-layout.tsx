@@ -12,9 +12,11 @@ import { endSession } from '@/features/auth/session'
 import { communityQueryOptions } from '@/features/community/queries'
 import { STATE_LABEL, STATE_TONE } from '@/features/servers/connection-state'
 import {
-  allServersQueryOptions,
-  liveQueryOptions,
-} from '@/features/servers/queries'
+  serverState,
+  useAllServers,
+  useLiveStates,
+} from '@/features/servers/order'
+import { liveQueryOptions } from '@/features/servers/queries'
 import { useServerStatuses } from '@/features/servers/use-server-stream'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
@@ -47,7 +49,8 @@ export const AppLayout = ({ children }: Props): JSX.Element => {
   useServerStatuses()
 
   const { data: community } = useQuery(communityQueryOptions)
-  const { data: servers = [] } = useQuery(allServersQueryOptions)
+  const servers = useAllServers()
+  const states = useLiveStates()
   // a slice of the live cache, so a tick re-renders only when a count moves
   const { data: online } = useQuery({
     ...liveQueryOptions,
@@ -68,9 +71,10 @@ export const AppLayout = ({ children }: Props): JSX.Element => {
   })
 
   const sidebarServers = servers.map((server): SidebarServer => {
-    const state = server.status.state
+    const state = serverState(server, states)
     return {
       id: server.id,
+      disabled: state === 'disabled',
       name: server.name,
       tone: STATE_TONE[state],
       stateLabel: STATE_LABEL[state](),

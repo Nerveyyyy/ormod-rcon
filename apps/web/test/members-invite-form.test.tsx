@@ -38,8 +38,8 @@ beforeAll(() => {
 })
 
 const SERVERS = [
-  { id: 's1', name: 'Alpha', role: 'manager' },
-  { id: 's2', name: 'Bravo', role: 'manager' },
+  { id: 's1', name: 'Alpha', role: 'manager', status: { state: 'online' } },
+  { id: 's2', name: 'Bravo', role: 'manager', status: { state: 'online' } },
 ]
 
 const renderDialog = (servers = SERVERS): void => {
@@ -154,7 +154,9 @@ describe('InviteDialog', () => {
   })
 
   it('asks only for the role on a single server', async () => {
-    renderDialog([{ id: 's1', name: 'Alpha', role: 'manager' }])
+    renderDialog([
+      { id: 's1', name: 'Alpha', role: 'manager', status: { state: 'online' } },
+    ])
     expect(screen.queryByRole('radio')).toBeNull()
     fireEvent.change(screen.getByLabelText('Role on Alpha'), {
       target: { value: 'moderator' },
