@@ -3,6 +3,7 @@ import {
   IconArrowsExchange,
   IconCopy,
 } from '@tabler/icons-react'
+import { useQuery } from '@tanstack/react-query'
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -12,10 +13,14 @@ import { KeyValue } from '@/components/ui/key-value'
 import { Meter } from '@/components/ui/meter'
 import { SectionHeading } from '@/components/ui/section-heading'
 import type { Tone } from '@/components/ui/state-dot'
+import { serverSettingsQueryOptions } from '@/features/servers/settings/queries'
 import { m } from '@/paraglide/messages.js'
 import type { SnapshotScope } from './snapshots'
 import { SnapshotBar, useSnapshots } from './snapshots'
 import { SnapshotSteps } from './timeline'
+
+// the game's default, for a server that cannot be asked right now
+const DEFAULT_MAX_HEALTH = 100
 
 const num = (value: number): string => {
   return Math.round(value).toLocaleString()
@@ -73,6 +78,9 @@ export const RightNow = ({
 }: Props): JSX.Element => {
   const history = useSnapshots(scope, 'data')
   const { entries } = history
+  const { data: settings } = useQuery(
+    serverSettingsQueryOptions(scope.serverId, true)
+  )
   const [picked, setPicked] = useState<string | null>(null)
   const shown =
     entries.find((entry) => {
@@ -112,7 +120,7 @@ export const RightNow = ({
             <Vital
               label={m.players_data_health()}
               value={data.isDead ? 0 : data.health}
-              max={100}
+              max={Number(settings?.PlayerMaxHealth) || DEFAULT_MAX_HEALTH}
               text={data.isDead ? m.players_data_dead() : undefined}
             />
             <Vital
