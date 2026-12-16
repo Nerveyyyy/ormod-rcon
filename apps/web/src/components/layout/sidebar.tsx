@@ -1,18 +1,14 @@
 import {
-  IconAdjustmentsHorizontal,
   IconBan,
   IconChevronRight,
   IconHistory,
   IconHome,
-  IconLayoutDashboard,
-  IconListDetails,
   IconLogout,
   IconMap2,
   IconPlus,
   IconRepeat,
   IconSettings,
   IconUserCircle,
-  IconUserShield,
   IconUsers,
   IconUsersGroup,
 } from '@tabler/icons-react'
@@ -22,6 +18,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Tone } from '@/components/ui/state-dot'
 import { StateDot } from '@/components/ui/state-dot'
 import { useAccess, useCan, useRoleCan } from '@/features/auth/permissions'
+import type { ServerPage } from '@/features/servers/server-bar'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
 
@@ -74,34 +71,6 @@ export const NAV = [
   },
 ] as const satisfies NavItem[]
 
-export const SERVER_NAV = [
-  {
-    to: '/servers/$serverId',
-    label: m.nav_server_overview,
-    icon: IconLayoutDashboard,
-  },
-  {
-    to: '/servers/$serverId/players',
-    label: m.nav_server_players,
-    icon: IconUsers,
-  },
-  {
-    to: '/servers/$serverId/logs',
-    label: m.nav_server_logs,
-    icon: IconListDetails,
-  },
-  {
-    to: '/servers/$serverId/team',
-    label: m.nav_server_team,
-    icon: IconUserShield,
-  },
-  {
-    to: '/servers/$serverId/settings',
-    label: m.nav_server_settings,
-    icon: IconAdjustmentsHorizontal,
-  },
-] as const satisfies NavItem[]
-
 export interface SidebarServer {
   id: string
   name: string
@@ -112,21 +81,15 @@ export interface SidebarServer {
   online?: number
 }
 
-export type SidebarMode = 'single' | 'list' | 'dense'
-
+// a list this long gets a filter and tighter rows
 export const DENSE_FROM = 8
-
-// one server is the community's only place, many need a filter and a pinned
-// block for the open server's pages
-export const sidebarMode = (count: number): SidebarMode => {
-  if (count === 1) return 'single'
-  return count >= DENSE_FROM ? 'dense' : 'list'
-}
 
 interface Props {
   community?: { name: string; logo: string | null }
   servers: SidebarServer[]
   currentServerId?: string
+  // the page a server link opens, so switching server keeps the page
+  serverPage?: ServerPage
   canAddServer: boolean
   onSignOut: () => void
   signingOut?: boolean
@@ -143,75 +106,11 @@ const ICON =
 const GROUP =
   'mx-3 mt-4 flex items-center gap-2 border-t border-line px-2.5 pt-3 pb-1.5 text-[13px] text-dim'
 
-interface ServerPagesProps {
-  server: SidebarServer
-  // 30px rows, so a long list keeps room on a laptop screen
-  compact?: boolean
-  className?: string
-}
-
-// the open server's pages as a group of their own, titled with its name
-const ServerPages = ({
-  server,
-  compact = false,
-  className,
-}: ServerPagesProps): JSX.Element => {
-  const id = `nav-server-${server.id}`
-  return (
-    <div className={className}>
-      <p className={GROUP}>
-        <StateDot tone={server.tone} label={server.stateLabel} hideLabel />
-        <span id={id} className="min-w-0 truncate font-medium text-muted">
-          {server.name}
-        </span>
-      </p>
-      <ul
-        aria-labelledby={id}
-        className={cn(
-          'space-y-px px-3',
-          compact && 'short:flex short:space-y-0 short:gap-px'
-        )}
-      >
-        {SERVER_NAV.map((item) => {
-          const Icon = item.icon
-          return (
-            <li key={item.to} className={cn(compact && 'short:flex-1')}>
-              <Link
-                to={item.to}
-                params={{ serverId: server.id }}
-                title={compact ? item.label() : undefined}
-                activeOptions={{ exact: item.to === '/servers/$serverId' }}
-                className={cn(
-                  ITEM,
-                  ITEM_ACTIVE,
-                  compact &&
-                    'h-[30px] text-[14px] short:justify-center short:px-0'
-                )}
-              >
-                <Icon
-                  size={compact ? 17 : 18}
-                  className={cn(ICON, 'group-[.active]:text-accent')}
-                />
-                <span className={cn(compact && 'short:sr-only')}>
-                  {item.label()}
-                </span>
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
-    </div>
-  )
-}
-
-const AddServer = ({ className }: { className?: string }): JSX.Element => {
+const AddServer = (): JSX.Element => {
   return (
     <Link
       to="/servers/new"
-      className={cn(
-        'flex h-9 items-center gap-2.5 rounded-[7px] px-2.5 text-[14px] text-dim transition-colors duration-150 hover:bg-fg/4 hover:text-fg [&.active]:text-fg',
-        className
-      )}
+      className="flex h-9 items-center gap-2.5 rounded-[7px] px-2.5 text-[14px] text-dim transition-colors duration-150 hover:bg-fg/4 hover:text-fg [&.active]:text-fg"
     >
       <IconPlus size={16} className="shrink-0" />
       {m.servers_add()}
@@ -223,23 +122,20 @@ export const Sidebar = ({
   community,
   servers,
   currentServerId,
+  serverPage = '/servers/$serverId',
   canAddServer,
   onSignOut,
   signingOut = false,
 }: Props): JSX.Element => {
   const [filter, setFilter] = useState('')
   const list = useRef<HTMLUListElement>(null)
-  const mode = sidebarMode(servers.length)
-  const dense = mode === 'dense'
+  const dense = servers.length >= DENSE_FROM
   const needle = dense ? filter.trim().toLowerCase() : ''
   const shown = needle
     ? servers.filter((server) => {
         return server.name.toLowerCase().includes(needle)
       })
     : servers
-  const current = servers.find((server) => {
-    return server.id === currentServerId
-  })
   const active = shown.filter((server) => {
     return !server.disabled
   })
@@ -276,21 +172,16 @@ export const Sidebar = ({
   const renderServer = (server: SidebarServer): JSX.Element => {
     const open = server.id === currentServerId
     return (
-      <li
-        key={server.id}
-        data-current={open || undefined}
-        className={cn(open && !dense && 'rounded-[10px] bg-raised pb-1.5')}
-      >
+      <li key={server.id} data-current={open || undefined}>
         <Link
-          to="/servers/$serverId"
+          to={serverPage}
           params={{ serverId: server.id }}
           className={cn(
             'flex items-center gap-2.5 rounded-[7px] px-2.5 transition-colors duration-150',
             dense ? 'h-[30px] text-[14px]' : 'h-9 text-[14.5px]',
             open
-              ? 'font-medium text-fg'
-              : 'text-muted hover:bg-fg/4 hover:text-fg',
-            open && dense && 'bg-raised'
+              ? 'bg-raised font-medium text-fg'
+              : 'text-muted hover:bg-fg/4 hover:text-fg'
           )}
         >
           <StateDot tone={server.tone} label={server.stateLabel} hideLabel />
@@ -301,26 +192,6 @@ export const Sidebar = ({
             </span>
           )}
         </Link>
-        {open && !dense && (
-          <ul className="mr-1.5 ml-[17px] space-y-px border-l border-line-2 pl-2">
-            {SERVER_NAV.map((item) => {
-              return (
-                <li key={item.to}>
-                  <Link
-                    to={item.to}
-                    params={{ serverId: server.id }}
-                    activeOptions={{
-                      exact: item.to === '/servers/$serverId',
-                    }}
-                    className="relative flex h-[30px] items-center rounded-md px-2.5 text-[14px] text-muted transition-colors duration-150 before:absolute before:inset-y-1 before:-left-[9px] before:w-px hover:bg-fg/4 hover:text-fg [&.active]:font-medium [&.active]:text-fg [&.active]:before:bg-accent"
-                  >
-                    {item.label()}
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
-        )}
       </li>
     )
   }
@@ -385,103 +256,87 @@ export const Sidebar = ({
           })}
         </ul>
 
-        {mode === 'single' && servers[0] && (
-          <>
-            <ServerPages server={servers[0]} />
-            {canAddServer && <AddServer className="mx-3 mt-1 mb-3" />}
-          </>
-        )}
-
-        {mode !== 'single' && (
-          <>
-            <div className={cn(GROUP, 'shrink-0 justify-between')}>
-              <span id="nav-servers">{m.nav_servers()}</span>
-              <span className="flex items-center gap-1">
-                <span className="tabular-nums">{servers.length}</span>
-                {dense && canAddServer && (
-                  <Link
-                    to="/servers/new"
-                    title={m.servers_add()}
-                    aria-label={m.servers_add()}
-                    className="-my-1 -mr-1.5 flex size-6 items-center justify-center rounded-md text-dim transition-colors duration-150 hover:bg-fg/4 hover:text-fg"
-                  >
-                    <IconPlus size={15} />
-                  </Link>
-                )}
-              </span>
-            </div>
-            {dense && (
-              <div className="shrink-0 px-3 pb-1.5">
-                <input
-                  type="search"
-                  value={filter}
-                  aria-label={m.nav_servers_filter()}
-                  placeholder={m.nav_servers_filter()}
-                  onChange={(event) => {
-                    setFilter(event.target.value)
-                  }}
-                  className="h-8 w-full rounded-[7px] border border-line bg-ground px-2.5 text-sm text-fg placeholder:text-dim focus-visible:border-accent focus-visible:outline-none"
-                />
-              </div>
+        <div className={cn(GROUP, 'shrink-0 justify-between')}>
+          <span id="nav-servers">{m.nav_servers()}</span>
+          <span className="flex items-center gap-1">
+            <span className="tabular-nums">{servers.length}</span>
+            {dense && canAddServer && (
+              <Link
+                to="/servers/new"
+                title={m.servers_add()}
+                aria-label={m.servers_add()}
+                className="-my-1 -mr-1.5 flex size-6 items-center justify-center rounded-md text-dim transition-colors duration-150 hover:bg-fg/4 hover:text-fg"
+              >
+                <IconPlus size={15} />
+              </Link>
             )}
-            <ul
-              ref={list}
-              aria-labelledby="nav-servers"
-              className={cn(
-                'relative space-y-px overflow-y-auto px-3 pb-3',
-                dense
-                  ? 'min-h-20 flex-1 mask-b-from-[calc(100%-1rem)]'
-                  : 'min-h-0 flex-1'
-              )}
-            >
-              {active.map(renderServer)}
-              {folded.length > 0 && (
-                <li>
-                  <button
-                    type="button"
-                    aria-expanded={foldOpen}
-                    aria-controls="nav-servers-disabled"
-                    onClick={() => {
-                      setExpanded(!expanded)
-                    }}
-                    className="flex h-[30px] w-full items-center gap-2 rounded-[7px] px-2.5 text-[13px] text-dim transition-colors duration-150 hover:bg-fg/4 hover:text-fg"
-                  >
-                    <IconChevronRight
-                      size={14}
-                      aria-hidden="true"
-                      className={cn(
-                        'shrink-0 transition-transform duration-150',
-                        foldOpen && 'rotate-90'
-                      )}
-                    />
-                    {m.nav_servers_disabled()}
-                    <span className="ml-auto tabular-nums">
-                      {folded.length}
-                    </span>
-                  </button>
-                  {foldOpen && (
-                    <ul id="nav-servers-disabled" className="space-y-px">
-                      {folded.map(renderServer)}
-                    </ul>
+          </span>
+        </div>
+        {dense && (
+          <div className="shrink-0 px-3 pb-1.5">
+            <input
+              type="search"
+              value={filter}
+              aria-label={m.nav_servers_filter()}
+              placeholder={m.nav_servers_filter()}
+              onChange={(event) => {
+                setFilter(event.target.value)
+              }}
+              className="h-8 w-full rounded-[7px] border border-line bg-ground px-2.5 text-sm text-fg placeholder:text-dim focus-visible:border-accent focus-visible:outline-none"
+            />
+          </div>
+        )}
+        <ul
+          ref={list}
+          aria-labelledby="nav-servers"
+          className={cn(
+            'relative space-y-px overflow-y-auto px-3 pb-3',
+            dense
+              ? 'min-h-20 flex-1 mask-b-from-[calc(100%-1rem)]'
+              : 'min-h-0 flex-1'
+          )}
+        >
+          {active.map(renderServer)}
+          {folded.length > 0 && (
+            <li>
+              <button
+                type="button"
+                aria-expanded={foldOpen}
+                aria-controls="nav-servers-disabled"
+                onClick={() => {
+                  setExpanded(!expanded)
+                }}
+                className="flex h-[30px] w-full items-center gap-2 rounded-[7px] px-2.5 text-[13px] text-dim transition-colors duration-150 hover:bg-fg/4 hover:text-fg"
+              >
+                <IconChevronRight
+                  size={14}
+                  aria-hidden="true"
+                  className={cn(
+                    'shrink-0 transition-transform duration-150',
+                    foldOpen && 'rotate-90'
                   )}
-                </li>
+                />
+                {m.nav_servers_disabled()}
+                <span className="ml-auto tabular-nums">{folded.length}</span>
+              </button>
+              {foldOpen && (
+                <ul id="nav-servers-disabled" className="space-y-px">
+                  {folded.map(renderServer)}
+                </ul>
               )}
-              {needle && shown.length === 0 && (
-                <li className="px-2.5 py-2 text-sm text-dim">
-                  {m.nav_servers_none()}
-                </li>
-              )}
-              {!dense && canAddServer && (
-                <li>
-                  <AddServer />
-                </li>
-              )}
-            </ul>
-            {dense && current && (
-              <ServerPages server={current} compact className="shrink-0 pb-3" />
-            )}
-          </>
-        )}
+            </li>
+          )}
+          {needle && shown.length === 0 && (
+            <li className="px-2.5 py-2 text-sm text-dim">
+              {m.nav_servers_none()}
+            </li>
+          )}
+          {!dense && canAddServer && (
+            <li>
+              <AddServer />
+            </li>
+          )}
+        </ul>
       </nav>
 
       <div className="flex items-center gap-1 border-t border-line px-3 py-2.5">

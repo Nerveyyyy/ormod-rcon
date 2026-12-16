@@ -4,7 +4,7 @@ import type { JSX, ReactNode } from 'react'
 import { toast } from 'sonner'
 import { DashboardShell } from '@/components/layout/dashboard-shell'
 import type { SidebarServer } from '@/components/layout/sidebar'
-import { NAV, SERVER_NAV, Sidebar } from '@/components/layout/sidebar'
+import { NAV, Sidebar } from '@/components/layout/sidebar'
 import { StateDot } from '@/components/ui/state-dot'
 import { useCan } from '@/features/auth/permissions'
 import { useSignOut } from '@/features/auth/queries'
@@ -18,6 +18,7 @@ import {
   useLiveStates,
 } from '@/features/servers/order'
 import { liveQueryOptions } from '@/features/servers/queries'
+import { SERVER_NAV } from '@/features/servers/server-bar'
 import { useServerStatuses } from '@/features/servers/use-server-stream'
 import { errorMessage } from '@/lib/errors'
 import { m } from '@/paraglide/messages.js'
@@ -33,11 +34,6 @@ const PAGES = new Map<string, () => string>([
   ['/servers/new', m.servers_new_title],
   ['/players/$steamId', m.nav_players],
 ])
-
-const pageLabel = (fullPath = '/'): string | undefined => {
-  const path = fullPath.length > 1 ? fullPath.replace(/\/$/, '') : fullPath
-  return PAGES.get(path)?.()
-}
 
 interface Props {
   children: ReactNode
@@ -67,7 +63,8 @@ export const AppLayout = ({ children }: Props): JSX.Element => {
   const { serverId } = useParams({ strict: false })
   const fullPath = useRouterState({
     select: (state) => {
-      return state.matches.at(-1)?.fullPath
+      const path = state.matches.at(-1)?.fullPath ?? '/'
+      return path.length > 1 ? path.replace(/\/$/, '') : path
     },
   })
 
@@ -85,7 +82,10 @@ export const AppLayout = ({ children }: Props): JSX.Element => {
   const current = sidebarServers.find((server) => {
     return server.id === serverId
   })
-  const page = pageLabel(fullPath)
+  const page = PAGES.get(fullPath)?.()
+  const serverPage = SERVER_NAV.find((item) => {
+    return item.to === fullPath
+  })?.to
 
   return (
     <DashboardShell
@@ -122,6 +122,7 @@ export const AppLayout = ({ children }: Props): JSX.Element => {
           community={community}
           servers={sidebarServers}
           currentServerId={current?.id}
+          serverPage={serverPage}
           canAddServer={canAddServer}
           signingOut={signOut.isPending}
           onSignOut={() => {

@@ -133,14 +133,21 @@ vi.mock('@tanstack/react-router', () => {
       return null
     },
     Link: ({
+      to,
+      params: linkParams,
       children,
       className,
     }: {
+      to: string
+      params?: { serverId: string }
       children: React.ReactNode
       className?: string
     }): React.ReactNode => {
       return (
-        <a href="/x" className={className}>
+        <a
+          href={to.replace('$serverId', linkParams?.serverId ?? '')}
+          className={className}
+        >
           {children}
         </a>
       )
@@ -244,17 +251,32 @@ describe('Sidebar', () => {
     )
   })
 
-  it('opens the pages of the server in scope only', () => {
+  it('lists a single server too, with its link to the overview', () => {
     render(
       <Sidebar
-        servers={[server('a', 'EU1'), server('b', 'NA1')]}
-        currentServerId="a"
+        servers={[server('a', 'EU1')]}
         canAddServer={false}
         onSignOut={vi.fn()}
       />
     )
-    expect(screen.getAllByRole('link', { name: 'Logs' })).toHaveLength(1)
-    expect(screen.getByRole('link', { name: /NA1/ })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /EU1/ }).getAttribute('href')).toBe(
+      '/servers/a'
+    )
+  })
+
+  it('keeps the open page when switching server', () => {
+    render(
+      <Sidebar
+        servers={[server('a', 'EU1'), server('b', 'NA1')]}
+        currentServerId="a"
+        serverPage="/servers/$serverId/settings"
+        canAddServer={false}
+        onSignOut={vi.fn()}
+      />
+    )
+    expect(screen.getByRole('link', { name: /NA1/ }).getAttribute('href')).toBe(
+      '/servers/b/settings'
+    )
   })
 
   it('shows a filter from eight servers and narrows the list', () => {
@@ -266,39 +288,6 @@ describe('Sidebar', () => {
       target: { value: 'server 4' },
     })
     expect(screen.getAllByRole('link', { name: /Server \d/ })).toHaveLength(1)
-  })
-
-  it('lists the only server as its own group, with no server list', () => {
-    render(
-      <Sidebar
-        servers={[server('a', 'EU1')]}
-        canAddServer={false}
-        onSignOut={vi.fn()}
-      />
-    )
-    expect(screen.queryByText('Servers')).toBeNull()
-    expect(screen.queryByRole('searchbox')).toBeNull()
-    expect(screen.getByRole('list', { name: 'EU1' })).toBeTruthy()
-    expect(screen.getAllByRole('link', { name: 'Logs' })).toHaveLength(1)
-  })
-
-  it('pins the open server below a long list', () => {
-    const many = Array.from({ length: 30 }, (_, index) => {
-      return server(String(index), `Server ${index}`)
-    })
-    render(
-      <Sidebar
-        servers={many}
-        currentServerId="12"
-        canAddServer={false}
-        onSignOut={vi.fn()}
-      />
-    )
-    expect(screen.getByRole('list', { name: 'Server 12' })).toBeTruthy()
-    fireEvent.change(screen.getByRole('searchbox'), {
-      target: { value: 'server 3' },
-    })
-    expect(screen.getAllByRole('link', { name: 'Logs' })).toHaveLength(1)
   })
 
   it('offers add server only when allowed', () => {
@@ -404,6 +393,6 @@ describe('AppLayout', () => {
     params.value = { serverId: 's1' }
     renderLayout(new QueryClient())
     expect((await screen.findAllByText('Brazen EU1')).length).toBe(2)
-    expect(screen.getAllByText('Logs').length).toBe(2)
+    expect(screen.getAllByText('Logs').length).toBe(1)
   })
 })

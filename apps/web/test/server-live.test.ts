@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { sidebarMode } from '@/components/layout/sidebar'
 import type { ServerRow } from '@/features/home/server-rows'
 import { SETTLE_MS, settleRanks, sortRows } from '@/features/home/server-rows'
 import type { ServerInfo } from '@/features/servers/queries'
@@ -122,17 +121,6 @@ describe('stripRichText', () => {
 
   it('leaves plain text alone', () => {
     expect(stripRichText('Brazen EU1')).toBe('Brazen EU1')
-  })
-})
-
-describe('sidebarMode', () => {
-  it('names the layout for each server count', () => {
-    expect(sidebarMode(0)).toBe('list')
-    expect(sidebarMode(1)).toBe('single')
-    expect(sidebarMode(2)).toBe('list')
-    expect(sidebarMode(7)).toBe('list')
-    expect(sidebarMode(8)).toBe('dense')
-    expect(sidebarMode(100)).toBe('dense')
   })
 })
 

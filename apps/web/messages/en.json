@@ -328,6 +328,7 @@
   "nav_servers": "Servers",
   "nav_servers_filter": "Filter servers",
   "nav_servers_none": "No server matches.",
+  "nav_server_label": "Pages of {name}",
   "nav_server_overview": "Overview",
   "nav_server_players": "Players",
   "nav_server_logs": "Logs",

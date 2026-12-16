@@ -1,6 +1,18 @@
 import { createFileRoute, notFound, Outlet } from '@tanstack/react-router'
+import type { JSX } from 'react'
 import { serverQueryOptions } from '@/features/servers/queries'
+import { ServerBar } from '@/features/servers/server-bar'
 import { ApiError } from '@/lib/api'
+
+const ServerLayout = (): JSX.Element => {
+  const { serverId } = Route.useParams()
+  return (
+    <>
+      <ServerBar serverId={serverId} />
+      <Outlet />
+    </>
+  )
+}
 
 export const Route = createFileRoute('/_app/servers/$serverId')({
   loader: async ({ context, params }) => {
@@ -19,5 +31,9 @@ export const Route = createFileRoute('/_app/servers/$serverId')({
       throw error
     }
   },
-  component: Outlet,
+  component: ServerLayout,
+  // another server starts clean, so unsaved settings cannot follow to it
+  remountDeps: ({ params }) => {
+    return params
+  },
 })
