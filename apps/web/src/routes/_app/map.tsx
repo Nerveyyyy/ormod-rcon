@@ -10,7 +10,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Tabs } from '@/components/ui/tabs'
 import { TitleStrip } from '@/components/ui/title-strip'
 import { canAnyInRoute, useAccess } from '@/features/auth/permissions'
-import { HEAT_KINDS, HEAT_RANGES } from '@/features/map/heat'
+import { DEATH_BY, HEAT_KINDS, HEAT_RANGES } from '@/features/map/heat'
 import { Picker } from '@/features/map/picker'
 import { PlayerMap } from '@/features/map/player-map'
 import { CommunityCrumb } from '@/features/servers/crumbs'
@@ -35,7 +35,11 @@ const MapPage = (): JSX.Element => {
     }) ??
     servers[0]
 
-  const { view, kind, range } = search
+  const { view, range } = search
+  const steamId = search.player
+  // one person is not a count of visitors
+  const kind = steamId && search.kind === 'visitors' ? 'time' : search.kind
+  const deaths = kind === 'deaths'
   const heat = view === 'heat'
   // only the heat map adds servers up
   const all = heat && search.server === ALL
@@ -94,13 +98,32 @@ const MapPage = (): JSX.Element => {
           serverId={server.id}
           filters={
             heat
-              ? { serverId: all ? undefined : server.id, kind, range }
+              ? {
+                  serverId: all ? undefined : server.id,
+                  kind,
+                  range,
+                  steamId,
+                  hideStays: search.stays
+                    ? search.stays === 'hide'
+                    : steamId === undefined,
+                  by: deaths ? search.by : undefined,
+                }
               : undefined
           }
           onFiltersChange={(next) => {
+            const { steamId: player, hideStays, ...rest } = next
             void navigate({
               search: (prev) => {
-                return { ...prev, ...next }
+                return {
+                  ...prev,
+                  ...rest,
+                  // another kind has other causes
+                  ...('kind' in next && { by: undefined }),
+                  ...('steamId' in next && { player, stays: undefined }),
+                  ...(hideStays !== undefined && {
+                    stays: hideStays ? 'hide' : 'show',
+                  }),
+                }
               },
               replace: true,
             })
@@ -125,6 +148,9 @@ export const Route = createFileRoute('/_app/map')({
     view: z.enum(VIEWS).default('live').catch('live'),
     kind: z.enum(HEAT_KINDS).default('deaths').catch('deaths'),
     range: z.enum(HEAT_RANGES).default('24h').catch('24h'),
+    player: z.string().optional().catch(undefined),
+    stays: z.enum(['show', 'hide']).optional().catch(undefined),
+    by: z.enum(DEATH_BY).optional().catch(undefined),
   }),
   search: {
     middlewares: [

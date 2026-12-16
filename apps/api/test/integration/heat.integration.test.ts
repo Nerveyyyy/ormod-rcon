@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import {
   organization,
   playerDeath,
   playerPosition,
+  playerSession,
   server,
   serverWorld,
   sql,
@@ -21,6 +23,7 @@ import {
 const ALEX = '76561198000000001'
 const BEN = '76561198000000002'
 const CARA = '76561198000000003'
+const DAN = '76561198000000004'
 const T0 = 1_800_000_000_000
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -120,9 +123,46 @@ describe('/api/heat', () => {
       })
     )
   }
+  // rows of a player are found through their sessions
+  const session = async (serverId: string, steamId: string) => {
+    await app.db.insert(playerSession).values({
+      serverId,
+      steamId,
+      joinedAt: at(0),
+      leftAt: at(100),
+      name: 'player',
+    })
+  }
+  const kill = async (
+    serverId: string,
+    over: Partial<typeof playerDeath.$inferInsert> = {}
+  ) => {
+    await app.db.insert(playerDeath).values({
+      serverId,
+      occurredAt: at(10),
+      eventId: randomUUID(),
+      steamId: ALEX,
+      cause: 'Bleeding',
+      x: 0,
+      y: 0,
+      z: 0,
+      ...over,
+    })
+  }
+  // n rows, one every step seconds from 'start', each with the same spots
+  const run = (
+    start: number,
+    n: number,
+    spots: Spot[],
+    step = 60
+  ): [number, Spot[]][] => {
+    return Array.from({ length: n }, (_, i) => {
+      return [start + i * step, spots]
+    })
+  }
   const uploadPlots = async (
     seed: string,
-    plots: { x: number; z: number }[]
+    plots: { x: number; z: number; safe?: boolean }[]
   ) => {
     await app.db.insert(worldMap).values({
       organizationId,
@@ -171,6 +211,10 @@ describe('/api/heat', () => {
         0: 1,
       }),
       total: 5,
+      hidden: null,
+      reasons: expect.arrayContaining([
+        { cell: cell(0, 0), by: 'world', what: 'Bleeding', count: 2 },
+      ]),
       places: [],
     })
   })
@@ -472,5 +516,356 @@ describe('/api/heat', () => {
     const body = await heat(`kind=time&serverId=${id}`, owner, 7 * 24)
     expect(body.every).toBe(2)
     expect(Math.abs(body.total - rows * 10)).toBeLessThanOrEqual(20)
+  })
+
+  describe('longest stay', () => {
+    const left = (query = '') => {
+      return heat(`kind=time&longestStays=false&${query}`, owner, 8)
+    }
+
+    it('leaves out the 3 x 3 squares around the busiest one, for that player only', async () => {
+      const id = await insertServer(app, organizationId)
+      const frames = new Map<number, Spot[]>()
+      const put = (start: number, n: number, spot: Spot) => {
+        for (const [seconds] of run(start, n, [spot])) {
+          frames.set(seconds, [...(frames.get(seconds) ?? []), spot])
+        }
+      }
+      put(1, 35, [ALEX, 100, 100])
+      put(2101, 5, [ALEX, 120, 100])
+      put(2401, 5, [ALEX, 100, 160])
+      put(2701, 5, [ALEX, 500, 500])
+      put(1, 20, [BEN, 100, 100])
+      await positions(id, [...frames])
+      expect(await left(`serverId=${id}`)).toMatchObject({
+        squares: only({
+          [cell(100, 100)]: 1200,
+          [cell(100, 160)]: 300,
+          [cell(500, 500)]: 300,
+        }),
+        total: 1800,
+        hidden: { players: 1, seconds: 2400 },
+      })
+      expect(await heat(`kind=time&serverId=${id}`, owner, 8)).toMatchObject({
+        total: 4200,
+        hidden: null,
+      })
+    })
+
+    it('says nothing was left out when asked', async () => {
+      const id = await insertServer(app, organizationId)
+      await positions(id, run(1, 5, [[ALEX, 100, 100]]))
+      expect(await left(`serverId=${id}`)).toMatchObject({
+        total: 300,
+        hidden: { players: 0, seconds: 0 },
+      })
+    })
+
+    it('does not wrap at the edge of the map', async () => {
+      const id = await insertServer(app, organizationId)
+      await positions(id, [
+        ...run(1, 35, [[ALEX, 1870, 0]]),
+        ...run(2101, 10, [[ALEX, -1870, 20]]),
+      ])
+      expect(await left(`serverId=${id}`)).toMatchObject({
+        squares: only({ [cell(-1870, 20)]: 600 }),
+        hidden: { players: 1, seconds: 2100 },
+      })
+    })
+
+    it('keeps a safe plot and the second longest stay of that player', async () => {
+      const id = await insertServer(app, organizationId)
+      const worldId = await world(id, 'one')
+      await uploadPlots('one', [{ x: 100, z: 100, safe: true }])
+      await positions(
+        id,
+        [
+          ...run(1, 40, [[ALEX, 100, 100]]),
+          ...run(2401, 36, [[ALEX, 500, 500]]),
+        ],
+        worldId
+      )
+      expect(await left(`serverId=${id}`)).toMatchObject({
+        squares: only({ [cell(100, 100)]: 2400, [cell(500, 500)]: 2160 }),
+        total: 4560,
+        hidden: { players: 0, seconds: 0 },
+        places: [{ x: 100, z: 100, value: 2400 }],
+      })
+    })
+
+    it('keeps a stay under 30 minutes', async () => {
+      const id = await insertServer(app, organizationId)
+      await positions(id, run(1, 29, [[ALEX, 100, 100]]))
+      expect(await left(`serverId=${id}`)).toMatchObject({
+        squares: only({ [cell(100, 100)]: 1740 }),
+        hidden: { players: 0, seconds: 0 },
+      })
+    })
+
+    it('keeps a stay under 15% of the time on the server', async () => {
+      const id = await insertServer(app, organizationId)
+      await positions(id, [
+        ...run(1, 7, [[ALEX, 100, 100]], 300),
+        ...Array.from({ length: 10 }, (_, i) => {
+          return run(2101 + i * 1800, 6, [[ALEX, 300 + i * 100, 300]], 300)
+        }).flat(),
+      ])
+      const body = await left(`serverId=${id}`)
+      expect(body.hidden).toEqual({ players: 0, seconds: 0 })
+      expect(body.total).toBe(20_100)
+    })
+
+    it('counts per server, not over all of a player', async () => {
+      const a = await insertServer(app, organizationId, 'A')
+      const b = await insertServer(app, organizationId, 'B')
+      await positions(a, run(1, 35, [[ALEX, 100, 100]]))
+      await positions(b, [
+        ...run(1, 20, [[ALEX, 100, 100]]),
+        ...Array.from({ length: 25 }, (_, i) => {
+          return run(1201 + i * 900, 15, [[ALEX, -1800 + i * 40, -1000]])
+        }).flat(),
+      ])
+      const body = await left()
+      expect(body.squares).toContainEqual([String(cell(100, 100)), 1200])
+      expect(body).toMatchObject({
+        total: 23_700,
+        hidden: { players: 1, seconds: 2100 },
+      })
+    })
+  })
+
+  describe('typical stay', () => {
+    it('is the median of the seconds each player spent at the place', async () => {
+      const id = await insertServer(app, organizationId)
+      const worldId = await world(id, 'one')
+      await uploadPlots('one', [{ x: 10, z: 10 }])
+      await positions(
+        id,
+        [
+          [
+            10,
+            [
+              [ALEX, 10, 10],
+              [BEN, 10, 10],
+              [CARA, 10, 10],
+            ],
+          ],
+          [
+            20,
+            [
+              [ALEX, 10, 10],
+              [BEN, 10, 10],
+            ],
+          ],
+          [30, [[ALEX, 10, 10]]],
+        ],
+        worldId
+      )
+      expect(await heat(`kind=visitors&serverId=${id}`)).toMatchObject({
+        total: 3,
+        places: [{ x: 10, z: 10, value: 3, stay: 20 }],
+      })
+    })
+
+    it('is null when one row stands for more than 6', async () => {
+      const id = await insertServer(app, organizationId)
+      const worldId = await world(id, 'one')
+      await uploadPlots('one', [{ x: 0, z: 0 }])
+      await app.db.execute(sql`
+        insert into player_position
+        select ${id}, ${at(0).toISOString()}::timestamp + n * interval '1 second', ${worldId},
+          array[${ALEX}::bigint], array[0::smallint], array[0::smallint], array[0::smallint]
+        from generate_series(1, 180001) n
+      `)
+      const body = await heat(`kind=visitors&serverId=${id}`, owner, 7 * 24)
+      expect(body.every).toBe(7)
+      expect(body.places).toEqual([{ x: 0, z: 0, value: 1, stay: null }])
+    }, 60_000)
+  })
+
+  describe('reasons', () => {
+    const seed = async () => {
+      const id = await insertServer(app, organizationId)
+      const worldId = await world(id, 'one')
+      await uploadPlots('one', [{ x: 10, z: 10 }])
+      const base = { x: 10, z: 10 }
+      await kill(id, {
+        eventId: '1',
+        killerSteamId: ALEX,
+        cause: 'Gun',
+        ...base,
+      })
+      await kill(id, {
+        eventId: '2',
+        cause: 'Suicide',
+        killerSteamId: BEN,
+        ...base,
+      })
+      await kill(id, {
+        eventId: '3',
+        killerSteamId: BEN,
+        weapon: 'rifle_low',
+        ...base,
+      })
+      await kill(id, {
+        eventId: '4',
+        killerSteamId: BEN,
+        weapon: 'rifle_high',
+        ...base,
+      })
+      await kill(id, {
+        eventId: '5',
+        killerSteamId: BEN,
+        weapon: 'bow_ref',
+        ...base,
+      })
+      await kill(id, {
+        eventId: '6',
+        killerSteamId: BEN,
+        weapon: '',
+        cause: 'Fall',
+        x: 500,
+        z: 500,
+      })
+      await kill(id, {
+        eventId: '7',
+        killerSteamId: '',
+        killer: 'hunter_low_fuel',
+        ...base,
+      })
+      await kill(id, {
+        eventId: '8',
+        killer: 'hunter_low_fuel',
+        weapon: 'rifle_low',
+        ...base,
+      })
+      await kill(id, { eventId: '9', killer: 'turret', x: 500, z: 500 })
+      await kill(id, { eventId: '10', killer: '', killerSteamId: '', ...base })
+      await kill(id, { eventId: '11', cause: 'Thirst', x: 500, z: 500 })
+      await kill(id, {
+        eventId: '12',
+        cause: 'Bleeding',
+        steamId: CARA,
+        ...base,
+      })
+      await kill(id, { eventId: '13', killer: 'hunter', x: 500, z: 500 })
+      return { id, worldId }
+    }
+
+    it('counts a reason per square, null and empty alike', async () => {
+      const { id } = await seed()
+      const body = await heat(`kind=deaths&serverId=${id}`)
+      const [a, b] = [cell(10, 10), cell(500, 500)]
+      expect(body.total).toBe(13)
+      expect(body.reasons).toHaveLength(10)
+      expect(body.reasons).toEqual(
+        expect.arrayContaining([
+          { cell: a, by: 'self', what: 'Gun', count: 1 },
+          { cell: a, by: 'self', what: 'Suicide', count: 1 },
+          { cell: a, by: 'player', what: 'rifle', count: 2 },
+          { cell: a, by: 'player', what: 'bow', count: 1 },
+          { cell: a, by: 'machine', what: 'hunter', count: 2 },
+          { cell: a, by: 'world', what: 'Bleeding', count: 2 },
+          { cell: b, by: 'player', what: 'Fall', count: 1 },
+          { cell: b, by: 'machine', what: 'turret', count: 1 },
+          { cell: b, by: 'machine', what: 'hunter', count: 1 },
+          { cell: b, by: 'world', what: 'Thirst', count: 1 },
+        ])
+      )
+    })
+
+    it('narrows the squares and places, not the reasons', async () => {
+      const { id } = await seed()
+      const all = await heat(`kind=deaths&serverId=${id}`)
+      const machines = await heat(`kind=deaths&by=machine&serverId=${id}`)
+      expect(machines).toMatchObject({
+        total: 4,
+        squares: only({ [cell(10, 10)]: 2, [cell(500, 500)]: 2 }),
+        places: [{ x: 10, z: 10, value: 2 }],
+      })
+      expect(machines.reasons).toEqual(all.reasons)
+      const sum = (list: { count: number }[]) => {
+        return list.reduce((n, { count }) => {
+          return n + count
+        }, 0)
+      }
+      expect(sum(machines.reasons)).toBe(all.total)
+    })
+
+    it('has no reasons for the other kinds', async () => {
+      const { id, worldId } = await seed()
+      await positions(id, [[10, [[ALEX, 0, 0]]]], worldId)
+      for (const kind of ['visitors', 'time']) {
+        expect((await heat(`kind=${kind}&serverId=${id}`)).reasons).toEqual([])
+      }
+    })
+  })
+
+  describe('one player', () => {
+    it('counts only their deaths', async () => {
+      const id = await insertServer(app, organizationId)
+      await kill(id, { eventId: '1', x: 0, z: 0 })
+      await kill(id, { eventId: '2', x: 0, z: 0, steamId: BEN })
+      await kill(id, {
+        eventId: '3',
+        x: 100,
+        z: 0,
+        steamId: BEN,
+        cause: 'Fall',
+      })
+      const body = await heat(`kind=deaths&steamId=${BEN}&serverId=${id}`)
+      expect(body).toMatchObject({
+        total: 2,
+        squares: only({ [cell(0, 0)]: 1, [cell(100, 0)]: 1 }),
+      })
+      expect(body.reasons).toHaveLength(2)
+    })
+
+    it('counts only their points, with gaps from their own rows', async () => {
+      const id = await insertServer(app, organizationId)
+      await positions(id, [
+        [
+          10,
+          [
+            [ALEX, 0, 0],
+            [BEN, 0, 0],
+            [CARA, 300, 300],
+          ],
+        ],
+        [20, [[BEN, 0, 0]]],
+        [30, [[BEN, 0, 0]]],
+        [
+          40,
+          [
+            [ALEX, 0, 0],
+            [BEN, 0, 0],
+          ],
+        ],
+      ])
+      await session(id, ALEX)
+      const query = `steamId=${ALEX}&serverId=${id}`
+      expect(await heat(`kind=time&${query}`)).toMatchObject({
+        squares: only({ [cell(0, 0)]: 60 }),
+        total: 60,
+      })
+      expect(await heat(`kind=visitors&${query}`)).toMatchObject({
+        squares: only({ [cell(0, 0)]: 1 }),
+        total: 1,
+      })
+      expect(await heat(`kind=time&longestStays=false&${query}`)).toMatchObject(
+        { total: 60, hidden: { players: 0, seconds: 0 } }
+      )
+    })
+
+    it('answers an unknown player with nothing', async () => {
+      const id = await insertServer(app, organizationId)
+      await positions(id, [[10, [[ALEX, 0, 0]]]])
+      await kill(id)
+      for (const kind of ['deaths', 'visitors', 'time']) {
+        expect(
+          await heat(`kind=${kind}&steamId=${DAN}&serverId=${id}`)
+        ).toMatchObject({ squares: [], total: 0, reasons: [] })
+      }
+    })
   })
 })

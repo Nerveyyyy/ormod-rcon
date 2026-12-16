@@ -140,8 +140,11 @@ interface TooltipProps {
   x: number
   y: number
   title: string | undefined
-  // flips to the other side of the pointer near this edge
+  // flips to the other side of the pointer near these edges
   width: number
+  height: number
+  // how many lines it holds, to know when it no longer fits below
+  lines: number
   children: ReactNode
 }
 
@@ -150,19 +153,22 @@ const Tooltip = ({
   y,
   title,
   width,
+  height,
+  lines,
   children,
 }: TooltipProps): JSX.Element => {
   const flip = x + 280 > width
   const left = flip ? x - 14 : x + 16
+  const up = y + 14 + 12 + lines * 22 > height
   return (
     <div
       role="tooltip"
       style={{
-        transform: `translate(${left}px, ${y + 14}px) translateX(${flip ? '-100%' : '0'})`,
+        transform: `translate(${left}px, ${up ? y - 14 : y + 14}px) translate(${flip ? '-100%' : '0'}, ${up ? '-100%' : '0'})`,
       }}
       className={cn(
         FLOAT,
-        'pointer-events-none top-0 left-0 w-max max-w-[260px] rounded-md px-2.5 py-1.5 text-[13.5px] [&_span]:block [&_span]:text-muted'
+        'pointer-events-none top-0 left-0 z-20 w-max max-w-[260px] rounded-md px-2.5 py-1.5 text-[13.5px] [&_span]:block [&_span]:text-muted'
       )}
     >
       <b className="font-semibold">{title}</b>
@@ -180,7 +186,11 @@ interface HeatLayer {
   heat: Heat | undefined
   // a newer answer is on its way
   stale: boolean
-  tipAt: (x: number, z: number) => [title: string, place: string] | undefined
+  // the lines of reasons come after the place
+  tipAt: (
+    x: number,
+    z: number
+  ) => [title: string, place: string, ...lines: string[]] | undefined
 }
 
 interface Pointer {
@@ -405,6 +415,8 @@ export const MapView = ({
             y={pointer.y}
             title={names['death' in hit ? hit.death.player : hit.player]}
             width={box.current?.clientWidth ?? 0}
+            height={box.current?.clientHeight ?? 0}
+            lines={2}
           >
             {'death' in hit && (
               <>
@@ -423,8 +435,13 @@ export const MapView = ({
             y={pointer.y}
             title={heatTip[0]}
             width={box.current?.clientWidth ?? 0}
+            height={box.current?.clientHeight ?? 0}
+            lines={heatTip.length - 1}
           >
-            <span>{heatTip[1]}</span>
+            {heatTip.slice(1).map((line, i) => {
+              // biome-ignore lint/suspicious/noArrayIndexKey: lines can repeat
+              return <span key={i}>{line}</span>
+            })}
           </Tooltip>
         )}
       </section>

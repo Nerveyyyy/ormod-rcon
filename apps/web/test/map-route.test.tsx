@@ -4,7 +4,14 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import type { JSX, ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -52,6 +59,7 @@ vi.mock('@/features/auth/permissions', async (importOriginal) => {
   }
 })
 
+import type { HeatFilters } from '@/features/map/queries'
 import { routeTree } from '@/routeTree.gen'
 
 const open = (path: string): ReturnType<typeof createMemoryHistory> => {
@@ -102,7 +110,14 @@ describe('/map', () => {
     await options()
     expect(playerMap).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        filters: { serverId: undefined, kind: 'time', range: '24h' },
+        filters: {
+          serverId: undefined,
+          kind: 'time',
+          range: '24h',
+          steamId: undefined,
+          hideStays: true,
+          by: undefined,
+        },
       })
     )
   })
@@ -114,5 +129,75 @@ describe('/map', () => {
     expect(playerMap).toHaveBeenLastCalledWith(
       expect.objectContaining({ serverId: 'a', filters: undefined })
     )
+  })
+
+  const lastProps = (): {
+    filters: HeatFilters
+    onFiltersChange: (next: Partial<HeatFilters>) => void
+  } => {
+    return playerMap.mock.lastCall![0]
+  }
+
+  it('hides the longest stays unless one player is picked', async () => {
+    open('/map?view=heat&kind=time')
+    await options()
+    expect(lastProps().filters.hideStays).toBe(true)
+    cleanup()
+    open('/map?view=heat&kind=time&player=%221%22')
+    await options()
+    expect(lastProps().filters.hideStays).toBe(false)
+  })
+
+  it('keeps the switch in the url once it is flipped, until a player changes', async () => {
+    const history = open('/map?view=heat&kind=time')
+    await options()
+    act(() => {
+      lastProps().onFiltersChange({ hideStays: false })
+    })
+    await waitFor(() => {
+      expect(history.location.search).toBe('?view=heat&kind=time&stays=show')
+    })
+    expect(lastProps().filters.hideStays).toBe(false)
+    act(() => {
+      lastProps().onFiltersChange({ steamId: '1' })
+    })
+    await waitFor(() => {
+      expect(history.location.search).toBe(
+        '?view=heat&kind=time&player=%221%22'
+      )
+    })
+    expect(lastProps().filters.hideStays).toBe(false)
+    act(() => {
+      lastProps().onFiltersChange({ hideStays: true })
+    })
+    await waitFor(() => {
+      expect(history.location.search).toContain('stays=hide')
+    })
+    act(() => {
+      lastProps().onFiltersChange({ steamId: undefined })
+    })
+    await waitFor(() => {
+      expect(history.location.search).toBe('?view=heat&kind=time')
+    })
+    expect(lastProps().filters.hideStays).toBe(true)
+  })
+
+  it('leaves visitors for one player and forgets the cause on another kind', async () => {
+    const history = open('/map?view=heat&kind=visitors&player=%221%22')
+    await options()
+    expect(lastProps().filters.kind).toBe('time')
+    cleanup()
+    const other = open('/map?view=heat&by=machine')
+    await options()
+    expect(lastProps().filters).toMatchObject({
+      by: 'machine',
+    })
+    act(() => {
+      lastProps().onFiltersChange({ kind: 'time' })
+    })
+    await waitFor(() => {
+      expect(other.location.search).toBe('?view=heat&kind=time')
+    })
+    expect(history.location.search).toContain('player=%221%22')
   })
 })

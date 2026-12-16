@@ -4,14 +4,17 @@ import { canOnServer, serversWhere } from '@ormod/auth'
 import type { DbClient, DbTransaction } from '@ormod/database'
 import {
   and,
-  count,
   desc,
   eq,
   gt,
+  gte,
   inArray,
+  isNull,
   lte,
+  or,
   playerDeath,
   playerPosition,
+  playerSession,
   server,
   serverWorld,
   sql,
@@ -22,7 +25,7 @@ import { PermissionDenied } from '#lib/errors.js'
 import type { Handler } from '#lib/server.js'
 import { diedOnSeed } from '#lib/worlds.js'
 import type { MapFile } from '#routes/maps/schemas.js'
-import type { getHeatSchema, HeatResponse } from './schemas.js'
+import type { DeathBy, getHeatSchema, HeatResponse } from './schemas.js'
 
 const unzip = promisify(gunzip)
 
@@ -35,12 +38,31 @@ const MAX_GAP_SECONDS = 300
 const PLACE_REACH = 60
 const MAX_PLACES = 25
 const NO_PLOT = -1
+// a longest stay is left out from this many seconds, and from this share of
+// the player's own seconds on the server
+const LONGEST_STAY_SECONDS = 1_800
+const LONGEST_STAY_SHARE = 0.15
+// one saved row stands for 'every' rows, so past this the time spent by people
+// who pass by is far too high
+const MAX_EVERY_FOR_STAY = 6
 
 interface Span {
   seed: string | null
   serverIds: string[]
   from: Date
   to: Date
+  steamId?: string
+  longestStays: boolean
+  by?: DeathBy
+  // cells that belong to a safe plot
+  safeCells: number[]
+}
+
+interface Reason {
+  cell: number
+  by: DeathBy
+  what: string
+  count: number
 }
 
 interface Heat {
@@ -48,7 +70,13 @@ interface Heat {
   total: number
   cells: { cell: number; value: number }[]
   // plot is an index in the map file
-  places: { plot: number; value: number }[]
+  places: {
+    plot: number
+    value: number
+    stay?: number | null
+  }[]
+  hidden?: { players: number; seconds: number }
+  reasons?: Reason[]
 }
 
 // for columns x and z in whole metres. The numbers are written out: next to a
@@ -162,32 +190,65 @@ const addUp = (
   }
 }
 
+// a null or empty killer, weapon or steam id counts as nothing
 const countDeaths = async (
   tx: DbTransaction,
-  { seed, serverIds, from, to }: Span,
+  { seed, serverIds, from, to, steamId, by }: Span,
   plotOf: number[]
 ): Promise<Heat> => {
-  const spots = tx
-    .select({
-      x: sql`floor(${playerDeath.x})::int`.as('x'),
-      z: sql`floor(${playerDeath.z})::int`.as('z'),
-    })
-    .from(playerDeath)
-    .where(
-      and(
+  const rows = await tx.execute<{
+    cell: number
+    by: DeathBy
+    what: string
+    value: number
+  }>(sql`
+    select ${CELL_OF} as cell, by,
+      case by
+        when 'machine' then split_part(killer, '_', 1)
+        when 'player' then coalesce(
+          regexp_replace(weapon, '_(low|ref|high)$', ''), cause
+        )
+        else cause
+      end as what,
+      count(*)::int as value
+    from (
+      select floor(x)::int as x, floor(z)::int as z, cause,
+        nullif(killer, '') as killer, nullif(weapon, '') as weapon,
+        case
+          when nullif(killer_steam_id, '') = steam_id or cause = 'Suicide'
+            then 'self'
+          when nullif(killer_steam_id, '') is not null then 'player'
+          when nullif(killer, '') is not null then 'machine'
+          else 'world'
+        end as by
+      from player_death
+      where ${and(
         inArray(playerDeath.serverId, serverIds),
         gt(playerDeath.occurredAt, from),
         lte(playerDeath.occurredAt, to),
+        steamId ? eq(playerDeath.steamId, steamId) : undefined,
         diedOnSeed(tx, seed)
-      )
-    )
-    .as('spots')
-  const cells = await tx
-    .select({ cell: sql<number>`${CELL_OF}`, value: count() })
-    .from(spots)
-    .where(IN_SQUARE)
-    .groupBy(sql`1`)
-  return { every: 1, cells, ...addUp(cells, plotOf) }
+      )}
+    ) as deaths
+    where ${IN_SQUARE}
+    group by 1, 2, 3
+  `)
+  const cells = new Map<number, number>()
+  for (const row of rows) {
+    if (by && row.by !== by) continue
+    cells.set(row.cell, (cells.get(row.cell) ?? 0) + row.value)
+  }
+  const cellList = [...cells].map(([cell, value]) => {
+    return { cell, value }
+  })
+  return {
+    every: 1,
+    cells: cellList,
+    ...addUp(cellList, plotOf),
+    reasons: rows.map(({ cell, by, what, value }) => {
+      return { cell, by, what, count: value }
+    }),
+  }
 }
 
 // One saved row in `every` per server, as `kept` joined to its arrays. The
@@ -195,17 +256,46 @@ const countDeaths = async (
 // kept rows, because reading every row to check it takes far longer.
 const sampleRows = async (
   tx: DbTransaction,
-  { seed, serverIds, from, to }: Span
+  { seed, serverIds, from, to, steamId }: Span
 ) => {
   const inSpan = and(
     inArray(playerPosition.serverId, serverIds),
     gt(playerPosition.recordedAt, from),
     lte(playerPosition.recordedAt, to)
   )
-  const [row] = await tx
-    .select({ rows: count() })
-    .from(playerPosition)
-    .where(inSpan)
+  // For one player only the rows with them, so a player who leaves while others
+  // stay on has their own gaps. steam_ids has no index: the rows are looked up
+  // in their sessions, and only the ones inside a session are read
+  const source = steamId
+    ? tx
+        .selectDistinct({
+          serverId: playerPosition.serverId,
+          recordedAt: playerPosition.recordedAt,
+        })
+        .from(playerSession)
+        .innerJoin(
+          playerPosition,
+          and(
+            eq(playerPosition.serverId, playerSession.serverId),
+            gte(playerPosition.recordedAt, playerSession.joinedAt),
+            or(
+              isNull(playerSession.leftAt),
+              lte(playerPosition.recordedAt, playerSession.leftAt)
+            )
+          )
+        )
+        .where(
+          and(
+            eq(playerSession.steamId, steamId),
+            inSpan,
+            sql`${steamId}::bigint = any(${playerPosition.steamIds})`
+          )
+        )
+        .as('player_position')
+    : playerPosition
+  const [row] = await tx.execute<{ rows: number }>(
+    sql`select count(*)::int as rows from ${source} where ${inSpan}`
+  )
   const every = Math.max(1, Math.ceil(row!.rows / MAX_ROWS))
   // no row is saved while a server is empty, so the smaller gap is the time a
   // row stands for. Without the offset Postgres works that out again for every
@@ -221,7 +311,7 @@ const sampleRows = async (
         lag(recorded_at) over by_time as previous_at,
         lead(recorded_at) over by_time as next_at,
         row_number() over by_time as n
-      from player_position
+      from ${source}
       where ${inSpan}
       window by_time as (partition by server_id order by recorded_at)
     ) as numbered
@@ -241,13 +331,93 @@ const addTime = async (
   plotOf: number[]
 ): Promise<Heat> => {
   const { every, kept } = await sampleRows(tx, span)
-  const cells = await tx.execute<{ cell: number; value: number }>(sql`
-    select ${CELL_OF} as cell, round(sum(seconds)) as value
-    from (select seconds, unnest(x) as x, unnest(z) as z from ${kept}) as spots
-    where ${IN_SQUARE}
-    group by 1
+  const { steamId, longestStays, safeCells } = span
+  const mine = steamId ? sql`and steam_id = ${steamId}::bigint` : sql``
+  if (longestStays) {
+    // the ids are only unnested to pick one player
+    const ids = steamId ? sql`unnest(steam_ids) as steam_id,` : sql``
+    const cells = await tx.execute<{ cell: number; value: number }>(sql`
+      select ${CELL_OF} as cell, round(sum(seconds)) as value
+      from (
+        select seconds, ${ids} unnest(x) as x, unnest(z) as z
+        from ${kept}
+      ) as spots
+      where ${IN_SQUARE} ${mine}
+      group by 1
+    `)
+    return { every, cells, ...addUp(cells, plotOf) }
+  }
+  // the busiest square of a player on a server and the 3 x 3 around it. Cell
+  // and row are compared apart, so the edge of the map does not wrap
+  const near = (a: string, b: string) => {
+    return sql.raw(
+      `abs(${a}.cell % ${COLS} - ${b}.cell % ${COLS}) <= 1 and abs(${a}.cell / ${COLS} - ${b}.cell / ${COLS}) <= 1`
+    )
+  }
+  // the planner takes the points for a handful and picks a nested loop, which
+  // reads them again for every row. One player has no such pile, and needs
+  // the nested loop to find their rows
+  if (!steamId) await tx.execute(sql`set local enable_nestloop = off`)
+  const rows = await tx.execute<{
+    cell: number | null
+    value: number | null
+    players: number | null
+  }>(sql`
+    with points as materialized (
+      select server_id, steam_id, ${CELL_OF} as cell, sum(seconds) as seconds
+      from (
+        select server_id, seconds, unnest(steam_ids) as steam_id,
+          unnest(x) as x, unnest(z) as z
+        from ${kept}
+      ) as spots
+      where ${IN_SQUARE} ${mine}
+      group by 1, 2, 3
+    ),
+    totals as (
+      select server_id, steam_id, sum(seconds) as seconds
+      from points group by 1, 2
+    ),
+    peak as (
+      select distinct on (server_id, steam_id) server_id, steam_id, cell
+      from points
+      order by server_id, steam_id, seconds desc, cell
+    ),
+    left_out as (
+      select peak.server_id, peak.steam_id, peak.cell,
+        sum(around.seconds) as seconds
+      from peak
+      join totals using (server_id, steam_id)
+      join points as around using (server_id, steam_id)
+      where ${near('around', 'peak')}
+        and peak.cell <> all(${`{${safeCells}}`}::int[])
+      group by peak.server_id, peak.steam_id, peak.cell, totals.seconds
+      having sum(around.seconds) >= ${LONGEST_STAY_SECONDS}
+        and sum(around.seconds) >= ${LONGEST_STAY_SHARE} * totals.seconds
+    )
+    select points.cell, round(sum(points.seconds)) as value, null::int as players
+    from points
+    left join left_out on left_out.server_id = points.server_id
+      and left_out.steam_id = points.steam_id
+      and ${near('points', 'left_out')}
+    where left_out.cell is null
+    group by points.cell
+    union all
+    select null, round(coalesce(sum(seconds), 0)),
+      count(distinct steam_id)::int
+    from left_out
   `)
-  return { every, cells, ...addUp(cells, plotOf) }
+  const heat: Heat = {
+    every,
+    total: 0,
+    cells: [],
+    places: [],
+    hidden: { players: 0, seconds: 0 },
+  }
+  for (const { cell, value, players } of rows) {
+    if (cell !== null) heat.cells.push({ cell, value: value! })
+    else heat.hidden = { players: players!, seconds: value! }
+  }
+  return { ...heat, ...addUp(heat.cells, plotOf) }
 }
 
 const countVisitors = async (
@@ -256,37 +426,49 @@ const countVisitors = async (
   plotOf: number[]
 ): Promise<Heat> => {
   const { every, kept } = await sampleRows(tx, span)
+  const mine = span.steamId
+    ? sql`and steam_id = ${span.steamId}::bigint`
+    : sql``
   const rows = await tx.execute<{
     cell: number | null
     plot: number | null
     value: number
+    stay: number | null
   }>(sql`
     with seen as materialized (
-      select distinct steam_id, ${CELL_OF} as cell
+      select steam_id, ${CELL_OF} as cell, sum(seconds) as seconds
       from (
-        select unnest(steam_ids) as steam_id, unnest(x) as x, unnest(z) as z
+        select seconds, unnest(steam_ids) as steam_id, unnest(x) as x,
+          unnest(z) as z
         from ${kept}
       ) as spots
-      where ${IN_SQUARE}
+      where ${IN_SQUARE} ${mine}
+      group by steam_id, cell
     )
-    select cell, null::int as plot, count(*)::int as value
+    select cell, null::int as plot, count(*)::int as value, null::float8 as stay
     from seen group by cell
     union all
-    select null, plot, count(*)::int
+    select null, plot, count(*)::int,
+      percentile_cont(0.5) within group (order by seconds)
     from (
-      select distinct steam_id, (${`{${plotOf}}`}::int[])[cell + 1] as plot
-      from seen
+      select steam_id, (${`{${plotOf}}`}::int[])[cell + 1] as plot,
+        sum(seconds) as seconds
+      from seen group by 1, 2
     ) as at_plot
     where plot <> ${NO_PLOT} group by plot
     union all
-    select null, null, count(*)::int
-    from (select distinct steam_id from seen) as players
+    select null, null, count(distinct steam_id)::int, null from seen
   `)
   const heat: Heat = { every, total: 0, cells: [], places: [] }
-  for (const { cell, plot, value } of rows) {
+  for (const { cell, plot, value, stay } of rows) {
     if (cell !== null) heat.cells.push({ cell, value })
-    else if (plot !== null) heat.places.push({ plot, value })
-    else heat.total = value
+    else if (plot !== null) {
+      heat.places.push({
+        plot,
+        value,
+        stay: every > MAX_EVERY_FOR_STAY ? null : Math.round(stay!),
+      })
+    } else heat.total = value
   }
   return heat
 }
@@ -300,7 +482,7 @@ const COUNTERS = {
 export const getHeat: Handler<typeof getHeatSchema> = async (request) => {
   const { db } = request.server
   const { organizationId, grants } = request.member
-  const { kind, serverId, from, to } = request.query
+  const { kind, serverId, from, to, steamId, longestStays, by } = request.query
   // the permission check of the route only knows a server in the path
   if (serverId) {
     if (!canOnServer(grants, { server: ['read'] }, serverId)) {
@@ -315,7 +497,19 @@ export const getHeat: Handler<typeof getHeatSchema> = async (request) => {
   )
   const plots = await loadPlots(db, organizationId, seed)
   const plotOf = plotPerCell(plots)
-  const span = { seed, serverIds, from: new Date(from), to: new Date(to) }
+  const safeCells = plotOf.flatMap((plot, cell) => {
+    return plots[plot]?.safe ? [cell] : []
+  })
+  const span: Span = {
+    seed,
+    serverIds,
+    from: new Date(from),
+    to: new Date(to),
+    steamId,
+    longestStays,
+    by,
+    safeCells,
+  }
 
   const heat = await db.transaction(async (tx) => {
     // a query someone walked away from must not pile up
@@ -336,14 +530,16 @@ export const getHeat: Handler<typeof getHeatSchema> = async (request) => {
       return value
     }),
     total: heat.total,
+    hidden: heat.hidden ?? null,
+    reasons: heat.reasons ?? [],
     places: heat.places
       .sort((a, b) => {
         return b.value - a.value
       })
       .slice(0, MAX_PLACES)
-      .map(({ plot, value }) => {
+      .map(({ plot, value, stay }) => {
         const { x, z } = plots[plot]!
-        return { x, z, value }
+        return { x, z, value, stay: stay ?? null }
       }),
   }
   return response

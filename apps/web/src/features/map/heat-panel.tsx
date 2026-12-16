@@ -6,7 +6,10 @@ import { errorMessage } from '@/lib/errors'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
 import type { Heat, HeatKind } from './heat'
-import { heatText, heatTokens, heatValue } from './heat'
+import { heatText, heatTokens, heatValue, spent, stayText } from './heat'
+import { HeatCauses } from './heat-causes'
+import { HeatPlayer } from './heat-player'
+import type { HeatFilters } from './queries'
 import type { World } from './world'
 import { areaAt, nearest } from './world'
 
@@ -33,7 +36,7 @@ const Ranking = ({ heat, world, onPlace }: RankingProps): JSX.Element => {
   const [, color] = heatTokens(kind)
   return (
     <ul className="px-2.5 pb-3 max-nav:px-1.5 nav:min-h-40 nav:flex-1 nav:overflow-y-auto">
-      {places.map(({ x, z, value }) => {
+      {places.map(({ x, z, value, stay }) => {
         return (
           <li key={`${x} ${z}`}>
             <button
@@ -61,7 +64,9 @@ const Ranking = ({ heat, world, onPlace }: RankingProps): JSX.Element => {
                 />
               </span>
               <span className="block truncate text-[13px] text-dim">
-                {areaAt(world, x, z)}
+                {[areaAt(world, x, z), stay !== null && stayText(stay)]
+                  .filter(Boolean)
+                  .join(' · ')}
               </span>
             </button>
           </li>
@@ -72,8 +77,9 @@ const Ranking = ({ heat, world, onPlace }: RankingProps): JSX.Element => {
 }
 
 interface Props {
-  // the chosen one, an older answer can still be of another
-  kind: HeatKind
+  // the chosen ones, an older answer can still be of another kind
+  filters: HeatFilters
+  onFilters: (next: Partial<HeatFilters>) => void
   heat: Heat | undefined
   // a newer answer is on its way
   stale: boolean
@@ -88,7 +94,8 @@ interface Props {
 }
 
 export const HeatPanel = ({
-  kind,
+  filters,
+  onFilters,
   heat,
   stale,
   error,
@@ -98,7 +105,7 @@ export const HeatPanel = ({
   status,
   onPlace,
 }: Props): JSX.Element => {
-  const shown = heat?.kind ?? kind
+  const shown = heat?.kind ?? filters.kind
   let total: string | undefined
   if (stale) total = m.common_loading()
   else if (heat && heat.total > 0) {
@@ -120,6 +127,12 @@ export const HeatPanel = ({
   const notes = [
     status,
     heat && heat.every > 1 && m.map_heat_every({ every: heat.every }),
+    heat?.hidden &&
+      heat.hidden.players > 0 &&
+      m.map_heat_hidden({
+        time: spent(heat.hidden.seconds),
+        players: m.map_heat_players({ count: heat.hidden.players }),
+      }),
     // an older answer can be of fewer servers
     heat &&
       !stale &&
@@ -147,27 +160,43 @@ export const HeatPanel = ({
           </p>
         )
       })}
-      <div
-        className={cn(
-          'flex min-h-0 flex-1 flex-col transition-opacity duration-150',
-          stale && 'opacity-45'
-        )}
+      <HeatPlayer
+        steamId={filters.steamId}
+        onPick={(steamId) => {
+          onFilters({ steamId })
+        }}
       >
-        {failed && (
-          <div className="flex items-center gap-3 px-5 py-3 text-sm text-muted max-nav:px-4">
-            <span role="alert">{errorMessage(error)}</span>
-            <Button variant="ghost" size="sm" onClick={onRetry}>
-              {m.common_retry()}
-            </Button>
-          </div>
-        )}
-        {!failed && body && (
-          <EmptyState className="px-5 max-nav:px-4">{body}</EmptyState>
-        )}
-        {!body && heat && world && (
-          <Ranking heat={heat} world={world} onPlace={onPlace} />
-        )}
-      </div>
+        <div
+          className={cn(
+            'flex min-h-0 flex-1 flex-col transition-opacity duration-150',
+            stale && 'opacity-45'
+          )}
+        >
+          {shown === 'deaths' && heat && (
+            <HeatCauses
+              reasons={heat.reasons}
+              by={filters.by}
+              onPick={(by) => {
+                onFilters({ by })
+              }}
+            />
+          )}
+          {failed && (
+            <div className="flex items-center gap-3 px-5 py-3 text-sm text-muted max-nav:px-4">
+              <span role="alert">{errorMessage(error)}</span>
+              <Button variant="ghost" size="sm" onClick={onRetry}>
+                {m.common_retry()}
+              </Button>
+            </div>
+          )}
+          {!failed && body && (
+            <EmptyState className="px-5 max-nav:px-4">{body}</EmptyState>
+          )}
+          {!body && heat && world && (
+            <Ranking heat={heat} world={world} onPlace={onPlace} />
+          )}
+        </div>
+      </HeatPlayer>
     </aside>
   )
 }

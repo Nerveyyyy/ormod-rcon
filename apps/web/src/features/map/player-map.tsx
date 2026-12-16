@@ -8,7 +8,7 @@ import { liveQueryOptions } from '@/features/servers/queries'
 import { errorMessage } from '@/lib/errors'
 import { timeAgo } from '@/lib/time'
 import { m } from '@/paraglide/messages.js'
-import { heatAt, heatText } from './heat'
+import { heatAt, heatText, reasonLines } from './heat'
 import { HeatBar, HeatLegend } from './heat-bar'
 import { HeatPanel } from './heat-panel'
 import type { MapHandle } from './map-view'
@@ -194,7 +194,13 @@ export const PlayerMap = ({
             tipAt: (x, z) => {
               const value = heat && heatAt(heat, x, z)
               if (!value || !world) return
-              return [heatText(heat.kind, value), placeAt(world, x, z)]
+              return [
+                heatText(heat.kind, value),
+                placeAt(world, x, z),
+                ...(heat.kind === 'deaths'
+                  ? reasonLines(heat, x, z, filters.by)
+                  : []),
+              ]
             },
           }
         }
@@ -208,7 +214,8 @@ export const PlayerMap = ({
       </MapView>
       {filters ? (
         <HeatPanel
-          kind={filters.kind}
+          filters={filters}
+          onFilters={onFiltersChange}
           heat={heat}
           stale={stale}
           error={heatQuery.error}

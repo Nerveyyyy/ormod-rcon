@@ -9,8 +9,9 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import type { z } from 'zod'
+import type { PlayerPage } from '@/features/players/queries'
 import { api, apiFetch, FILE_TIMEOUT_MS, toApiError } from '@/lib/api'
-import type { HeatKind, HeatRange } from './heat'
+import type { DeathBy, HeatKind, HeatRange } from './heat'
 import { openHeat } from './heat'
 import type { Movement } from './movement'
 import { mergeMovement, POLL_MS, WINDOW_MS } from './movement'
@@ -80,6 +81,12 @@ export interface HeatFilters {
   serverId: string | undefined
   kind: HeatKind
   range: HeatRange
+  // only this player
+  steamId: string | undefined
+  // each player's longest stay is left out, of Time spent only
+  hideStays: boolean
+  // only these deaths
+  by: DeathBy | undefined
 }
 
 export const heatQueryOptions = (filters: HeatFilters | undefined) => {
@@ -87,10 +94,18 @@ export const heatQueryOptions = (filters: HeatFilters | undefined) => {
     queryKey: [...MAP_KEY, 'heat', filters],
     queryFn: filters
       ? async () => {
-          const { serverId, kind, range } = filters
+          const { serverId, kind, range, steamId, hideStays, by } = filters
           const to = Date.now()
           const answer = await api<HeatResponse>('/api/heat', {
-            query: { kind, serverId, from: to - RANGE_MS[range], to },
+            query: {
+              kind,
+              serverId,
+              from: to - RANGE_MS[range],
+              to,
+              steamId,
+              longestStays: kind === 'time' ? !hideStays : undefined,
+              by,
+            },
             timeoutMs: HEAT_TIMEOUT_MS,
           })
           return openHeat(answer, kind)
@@ -99,6 +114,15 @@ export const heatQueryOptions = (filters: HeatFilters | undefined) => {
     placeholderData: keepPreviousData,
     staleTime: 60_000,
     structuralSharing: false,
+  })
+}
+
+export const heatPlayersQueryOptions = (q: string) => {
+  return queryOptions({
+    queryKey: [...MAP_KEY, 'heat-players', q],
+    queryFn: () => {
+      return api<PlayerPage>('/api/players', { query: { q, limit: 8 } })
+    },
   })
 }
 

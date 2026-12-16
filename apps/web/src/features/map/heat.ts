@@ -1,8 +1,16 @@
-import type { HeatKind, HeatResponse } from '@ormod/api/schemas/heat'
+import type { DeathBy, HeatKind, HeatResponse } from '@ormod/api/schemas/heat'
+import { itemName, readableId } from '@/features/players/items'
 import { m } from '@/paraglide/messages.js'
 import { getLocale } from '@/paraglide/runtime.js'
 
-export type { HeatKind }
+export type { DeathBy, HeatKind }
+
+export const DEATH_BY = [
+  'machine',
+  'world',
+  'player',
+  'self',
+] as const satisfies DeathBy[]
 
 export const HEAT_KINDS = [
   'deaths',
@@ -32,9 +40,19 @@ const RAMP: Record<HeatKind, string> = {
 export interface Heat
   extends Pick<
     HeatResponse,
-    'seed' | 'servers' | 'every' | 'cell' | 'cols' | 'total' | 'places'
+    | 'seed'
+    | 'servers'
+    | 'every'
+    | 'cell'
+    | 'cols'
+    | 'total'
+    | 'hidden'
+    | 'reasons'
+    | 'places'
   > {
   kind: HeatKind
+  // the reasons of a square, by its index
+  reasonsAt: Map<number, Reason[]>
   // one value per square, the empty ones too
   squares: Float32Array
   // the same smoothed, 0 to 255, its first row in the south
@@ -102,29 +120,104 @@ export const openHeat = (
   cells.forEach((cell, i) => {
     squares[cell] = values[i]!
   })
-  return { ...answer, kind, squares, picture: paintHeat(squares, cols, kind) }
+  const reasonsAt = new Map<number, Reason[]>()
+  for (const reason of answer.reasons) {
+    const list = reasonsAt.get(reason.cell)
+    if (list) list.push(reason)
+    else reasonsAt.set(reason.cell, [reason])
+  }
+  return {
+    ...answer,
+    kind,
+    reasonsAt,
+    squares,
+    picture: paintHeat(squares, cols, kind),
+  }
 }
 
-// The squares around the pointer count too, the glow spreads that far. The
-// same player can be in several of them, so visitors take the largest.
-export const heatAt = (
-  { cell, cols, squares, kind }: Heat,
+// How many squares around the pointer count too, the glow spreads that far
+// and a death's glow reaches further than the others.
+const REACH: Record<HeatKind, number> = { deaths: 2, visitors: 1, time: 1 }
+
+// lines of reasons in the popup before the rest is counted
+const REASON_LINES = 6
+
+const squaresAround = (
+  { cell, cols, kind }: Heat,
   x: number,
   z: number
-): number => {
+): number[] => {
   const half = (cell * cols) / 2
   const col = Math.floor((x + half) / cell)
   const row = Math.floor((z + half) / cell)
-  let sum = 0
-  let most = 0
-  for (let r = Math.max(0, row - 1); r <= Math.min(cols - 1, row + 1); r++) {
-    for (let c = Math.max(0, col - 1); c <= Math.min(cols - 1, col + 1); c++) {
-      const value = squares[r * cols + c]!
-      sum += value
-      most = Math.max(most, value)
+  const reach = REACH[kind]
+  const around: number[] = []
+  for (
+    let r = Math.max(0, row - reach);
+    r <= Math.min(cols - 1, row + reach);
+    r++
+  ) {
+    for (
+      let c = Math.max(0, col - reach);
+      c <= Math.min(cols - 1, col + reach);
+      c++
+    ) {
+      around.push(r * cols + c)
     }
   }
-  return kind === 'visitors' ? most : sum
+  return around
+}
+
+// The same player can be in several squares, so visitors take the largest.
+export const heatAt = (heat: Heat, x: number, z: number): number => {
+  const values = squaresAround(heat, x, z).map((square) => {
+    return heat.squares[square]!
+  })
+  return heat.kind === 'visitors'
+    ? Math.max(0, ...values)
+    : values.reduce((sum, value) => {
+        return sum + value
+      }, 0)
+}
+
+// "Hunter", "Player, AKS74", "Fall"
+const reasonText = ({ by, what }: Pick<Reason, 'by' | 'what'>): string => {
+  if (by === 'machine') return readableId(what)
+  if (by !== 'player') return what
+  return what
+    ? m.map_heat_reason_player_weapon({ weapon: itemName(what) })
+    : m.map_heat_reason_player()
+}
+
+// Where the deaths came from, most first, as many as the squares around the
+// pointer hold. A category leaves out the rest.
+export const reasonLines = (
+  heat: Heat,
+  x: number,
+  z: number,
+  by: DeathBy | undefined
+): string[] => {
+  const sums = new Map<string, { text: string; count: number }>()
+  for (const square of squaresAround(heat, x, z)) {
+    for (const reason of heat.reasonsAt.get(square) ?? []) {
+      if (by && reason.by !== by) continue
+      const text = reasonText(reason)
+      const known = sums.get(text)
+      if (known) known.count += reason.count
+      else sums.set(text, { text, count: reason.count })
+    }
+  }
+  const list = [...sums.values()].sort((a, b) => {
+    return b.count - a.count
+  })
+  const lines = list.slice(0, REASON_LINES).map(({ text, count }) => {
+    return `${count} ${text}`
+  })
+  const rest = list.slice(REASON_LINES).reduce((sum, { count }) => {
+    return sum + count
+  }, 0)
+  if (rest > 0) lines.push(m.map_heat_reason_more({ count: rest }))
+  return lines
 }
 
 const decimal = (value: number, digits = 0): string => {
@@ -134,7 +227,7 @@ const decimal = (value: number, digits = 0): string => {
   }).format(value)
 }
 
-const spent = (seconds: number): string => {
+export const spent = (seconds: number): string => {
   const minutes = seconds / 60
   if (minutes < 90) {
     return m.map_heat_minutes({ minutes: Math.max(1, Math.round(minutes)) })
@@ -160,4 +253,20 @@ export const heatTokens = (
 ): [low: string, mid: string, high: string] => {
   const ramp = `--map-heat-${RAMP[kind]}`
   return [`${ramp}-low`, `${ramp}-mid`, `${ramp}-high`]
+}
+
+export type Reason = HeatResponse['reasons'][number]
+
+export const DEATH_GROUPS: Record<DeathBy, () => string> = {
+  machine: m.map_heat_by_machine,
+  world: m.map_heat_by_world,
+  player: m.map_heat_by_player,
+  self: m.map_heat_by_self,
+}
+
+// the median stay at a place, under a minute is all it says
+export const stayText = (seconds: number): string => {
+  return seconds < 60
+    ? m.map_heat_stay_short()
+    : m.map_heat_stay({ time: spent(seconds) })
 }

@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
 import { useId } from 'react'
+import { Toggle } from '@/components/ui/toggle'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
 import type { HeatKind, HeatRange } from './heat'
@@ -32,6 +33,12 @@ interface BarProps {
 
 export const HeatBar = ({ filters, onChange }: BarProps): JSX.Element => {
   const name = useId()
+  const hint = useId()
+  const label = useId()
+  // one person is not a count of visitors
+  const kinds = HEAT_KINDS.filter((kind) => {
+    return kind !== 'visitors' || !filters.steamId
+  })
   return (
     // over the loading cover, so a slow or failed answer can be swapped
     <div
@@ -41,7 +48,7 @@ export const HeatBar = ({ filters, onChange }: BarProps): JSX.Element => {
       )}
     >
       <fieldset aria-label={m.map_heat_kind()} className="flex gap-0.5">
-        {HEAT_KINDS.map((kind) => {
+        {kinds.map((kind) => {
           return (
             <label
               key={kind}
@@ -72,6 +79,25 @@ export const HeatBar = ({ filters, onChange }: BarProps): JSX.Element => {
         }}
         className="h-[34px] min-w-[132px] text-sm"
       />
+      {filters.kind === 'time' && (
+        <div
+          title={m.map_heat_stays_hint()}
+          className="flex h-[34px] items-center gap-2 px-2 text-sm font-medium whitespace-nowrap text-muted"
+        >
+          <Toggle
+            checked={filters.hideStays}
+            aria-labelledby={label}
+            aria-describedby={hint}
+            onChange={(hideStays) => {
+              onChange({ hideStays })
+            }}
+          />
+          <span id={label}>{m.map_heat_stays()}</span>
+          <span id={hint} className="sr-only">
+            {m.map_heat_stays_hint()}
+          </span>
+        </div>
+      )}
     </div>
   )
 }

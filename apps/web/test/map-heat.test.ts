@@ -1,7 +1,13 @@
 import type { HeatResponse } from '@ormod/api/schemas/heat'
 import { describe, expect, it } from 'vitest'
 import type { Heat, HeatKind } from '@/features/map/heat'
-import { heatAt, heatText, heatValue, openHeat } from '@/features/map/heat'
+import {
+  heatAt,
+  heatText,
+  heatValue,
+  openHeat,
+  reasonLines,
+} from '@/features/map/heat'
 
 const COLS = 40
 const CELL = 20
@@ -13,7 +19,8 @@ const squareAt = (x: number, z: number): number => {
 
 const heatOf = (
   kind: HeatKind,
-  points: [x: number, z: number, value: number][]
+  points: [x: number, z: number, value: number][],
+  reasons: HeatResponse['reasons'] = []
 ): Heat => {
   const answer: HeatResponse = {
     seed: '42',
@@ -28,6 +35,8 @@ const heatOf = (
       return value
     }),
     total: 0,
+    hidden: null,
+    reasons,
     places: [],
   }
   return openHeat(answer, kind)
@@ -69,9 +78,15 @@ describe('heatAt', () => {
     [50, 10, 7],
   ]
 
-  it('adds up deaths and time in the 3 by 3 squares around a point', () => {
-    expect(heatAt(heatOf('deaths', points), 5, 15)).toBe(6)
+  it('adds up time in the 3 by 3 squares around a point', () => {
     expect(heatAt(heatOf('time', points), 5, 15)).toBe(6)
+  })
+
+  it('adds up deaths in the 5 by 5 squares, the glow reaches further', () => {
+    expect(heatAt(heatOf('deaths', points), 5, 15)).toBe(13)
+    // three squares away is out
+    expect(heatAt(heatOf('deaths', [[70, 10, 4]]), 5, 15)).toBe(0)
+    expect(heatAt(heatOf('deaths', [[50, 50, 4]]), 5, 15)).toBe(4)
   })
 
   it('takes the largest of them for visitors', () => {
@@ -82,6 +97,8 @@ describe('heatAt', () => {
     const heat = heatOf('deaths', [[-HALF, 10, 4]])
     expect(heatAt(heat, HALF - 1, 10)).toBe(0)
     expect(heatAt(heat, -HALF, 10)).toBe(4)
+    expect(heatAt(heat, -HALF + 2 * CELL, 10)).toBe(4)
+    expect(heatAt(heat, -HALF + 3 * CELL, 10)).toBe(0)
   })
 })
 
@@ -104,5 +121,79 @@ describe('heatText', () => {
     expect(heatText('deaths', 1)).toBe('1 death')
     expect(heatText('visitors', 1_500)).toBe('1,500 players')
     expect(heatText('time', 7_200)).toBe('2.0 h spent')
+  })
+})
+
+describe('reasonLines', () => {
+  const reason = (
+    x: number,
+    z: number,
+    by: 'machine' | 'world' | 'player' | 'self',
+    what: string,
+    count: number
+  ): HeatResponse['reasons'][number] => {
+    return { cell: squareAt(x, z), by, what, count }
+  }
+
+  it('adds the squares around the pointer up, most first', () => {
+    const heat = heatOf(
+      'deaths',
+      [
+        [10, 10, 5],
+        [50, 10, 2],
+        [10, 10 + 5 * CELL, 9],
+      ],
+      [
+        reason(10, 10, 'machine', 'hunter', 3),
+        reason(50, 10, 'machine', 'hunter', 1),
+        reason(10, 10, 'world', 'Fall', 1),
+        reason(50, 10, 'player', 'mp5_ref', 1),
+        reason(10, 10, 'self', 'Suicide', 1),
+        reason(10, 10 + 5 * CELL, 'world', 'Fall', 9),
+      ]
+    )
+    expect(reasonLines(heat, 5, 15, undefined)).toEqual([
+      '4 Hunter',
+      '1 Fall',
+      '1 Suicide',
+      '1 Player, MP5',
+    ])
+  })
+
+  it('names a kill by a player without a weapon', () => {
+    const heat = heatOf(
+      'deaths',
+      [[10, 10, 1]],
+      [reason(10, 10, 'player', '', 1)]
+    )
+    expect(reasonLines(heat, 5, 15, undefined)).toEqual(['1 Player'])
+  })
+
+  it('cuts at 6 lines and counts the deaths of the rest', () => {
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']
+    const heat = heatOf(
+      'deaths',
+      [[10, 10, 36]],
+      names.map((name, i) => {
+        return reason(10, 10, 'world', name, 8 - i)
+      })
+    )
+    const lines = reasonLines(heat, 5, 15, undefined)
+    expect(lines).toHaveLength(7)
+    expect(lines[0]).toBe('8 a')
+    expect(lines[5]).toBe('3 f')
+    expect(lines[6]).toBe('and 3 more')
+  })
+
+  it('keeps the reasons of the picked category', () => {
+    const heat = heatOf(
+      'deaths',
+      [[10, 10, 4]],
+      [
+        reason(10, 10, 'machine', 'hunter', 3),
+        reason(10, 10, 'world', 'Fall', 1),
+      ]
+    )
+    expect(reasonLines(heat, 5, 15, 'world')).toEqual(['1 Fall'])
   })
 })

@@ -1,11 +1,15 @@
 import { z } from 'zod'
-import { DAY_MS, PgText } from '#lib/schemas.js'
+import { DAY_MS, PgText, SteamId } from '#lib/schemas.js'
 
 const Time = z.coerce.number().int()
 
 export const HeatKind = z.enum(['deaths', 'visitors', 'time'])
 
 export type HeatKind = z.output<typeof HeatKind>
+
+export const DeathBy = z.enum(['player', 'machine', 'self', 'world'])
+
+export type DeathBy = z.output<typeof DeathBy>
 
 // from defaults to 24 hours before to, and to to now
 export const HeatQuery = z
@@ -14,6 +18,11 @@ export const HeatQuery = z
     serverId: PgText.optional(),
     from: Time.optional(),
     to: Time.optional(),
+    steamId: SteamId.optional(),
+    // false leaves out each player's longest stay, only for time
+    longestStays: z.stringbool().default(true),
+    // only for deaths
+    by: DeathBy.optional(),
   })
   .transform(({ from, to, ...rest }) => {
     const end = to ?? Date.now()
@@ -25,6 +34,14 @@ export const HeatQuery = z
     },
     { message: 'the span must be positive and at most 7 days' }
   )
+
+const Reason = z.object({
+  // the same number as in cells
+  cell: z.int(),
+  by: DeathBy,
+  what: z.string(),
+  count: z.int(),
+})
 
 export const HeatResponse = z.object({
   seed: z.string().nullable(),
@@ -40,8 +57,18 @@ export const HeatResponse = z.object({
   // deaths, different players or seconds
   values: z.array(z.number()),
   total: z.number(),
+  // what longestStays=false left out, null when nothing was asked
+  hidden: z.object({ players: z.int(), seconds: z.number() }).nullable(),
+  // deaths per square and reason. They ignore the by filter
+  reasons: z.array(Reason),
   places: z.array(
-    z.object({ x: z.number(), z: z.number(), value: z.number() })
+    z.object({
+      x: z.number(),
+      z: z.number(),
+      value: z.number(),
+      // median seconds a player spent there, visitors only
+      stay: z.number().nullable(),
+    })
   ),
 })
 
