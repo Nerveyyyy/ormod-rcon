@@ -82,6 +82,7 @@ const TABLE: Record<string, string[]> = {
   'GET /api/maps/:seed/file': READ,
   'PUT /api/maps': ['owner'],
   'DELETE /api/maps/:seed': ['owner'],
+  'GET /api/heat': READ,
   'GET /api/webhooks': STAFF,
   'POST /api/webhooks': STAFF,
   'GET /api/webhooks/:webhookId': STAFF,
@@ -143,6 +144,8 @@ const call = (key: string, user?: string) => {
   return app.inject({
     method: method as 'GET',
     url: url.replace(/:\w+/g, 'x'),
+    // an address per user, or the whole table runs into the rate limit
+    remoteAddress: `10.0.0.${USERS.indexOf(user ?? '') + 2}`,
     // stream routes answer 406 to a client that refuses event-stream, so an
     // allowed call ends instead of holding the request open
     headers: { accept: 'application/json', ...(user ? { cookie: user } : {}) },

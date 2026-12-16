@@ -9,6 +9,8 @@ import { useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
 import { timeAgo } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
+import type { Heat } from './heat'
+import { heatTokens } from './heat'
 import type { Death, Glide, Movement, Track } from './movement'
 import { glideTo, shownAt } from './movement'
 import type { Hit, Overlay, OverlayView } from './overlay'
@@ -16,7 +18,7 @@ import { createOverlay } from './overlay'
 import type { Scene } from './scene'
 import type { World } from './world'
 
-const FLOAT =
+export const FLOAT =
   'absolute border border-line-2 bg-pop shadow-[var(--float-shadow)]'
 
 const LAYERS = {
@@ -31,7 +33,8 @@ const LAYERS = {
 type Layer = keyof typeof LAYERS
 type Layers = Record<Layer, boolean>
 const ALL_LAYERS = Object.keys(LAYERS) as Layer[]
-const GRID_LAYERS: Layer[] = ['names', 'deaths']
+const LIVE_LAYERS: Layer[] = ['names', 'deaths']
+const STALE_HEAT = 0.4
 const SCENE_LAYERS = ['buildings', 'trees', 'contours'] as const
 
 const ToolButton = ({
@@ -115,6 +118,12 @@ const LayersMenu = ({
   )
 }
 
+const token = (name: string): string => {
+  return getComputedStyle(document.documentElement)
+    .getPropertyValue(name)
+    .trim()
+}
+
 const deathLine = (death: Death, names: string[]): string => {
   const killer = death.killer === null ? death.killerName : names[death.killer]
   if (!killer) return m.players_death_died({ cause: death.cause })
@@ -130,20 +139,18 @@ const deathLine = (death: Death, names: string[]): string => {
 interface TooltipProps {
   x: number
   y: number
-  hit: Hit
-  names: string[]
-  selected: number | null
+  title: string | undefined
   // flips to the other side of the pointer near this edge
   width: number
+  children: ReactNode
 }
 
 const Tooltip = ({
   x,
   y,
-  hit,
-  names,
-  selected,
+  title,
   width,
+  children,
 }: TooltipProps): JSX.Element => {
   const flip = x + 280 > width
   const left = flip ? x - 14 : x + 16
@@ -158,29 +165,29 @@ const Tooltip = ({
         'pointer-events-none top-0 left-0 w-max max-w-[260px] rounded-md px-2.5 py-1.5 text-[13.5px] [&_span]:block [&_span]:text-muted'
       )}
     >
-      <b className="font-semibold">
-        {names['death' in hit ? hit.death.player : hit.player]}
-      </b>
-      {'death' in hit && (
-        <>
-          <span>{deathLine(hit.death, names)}</span>
-          <span>{timeAgo(new Date(hit.death.at).toISOString())}</span>
-        </>
-      )}
-      {'player' in hit && hit.player !== selected && (
-        <span>{m.map_trail_hint()}</span>
-      )}
+      <b className="font-semibold">{title}</b>
+      {children}
     </div>
   )
 }
 
 export interface MapHandle {
-  flyTo: (x: number, z: number) => void
+  flyTo: (x: number, z: number, distance: number) => void
+}
+
+interface HeatLayer {
+  // nothing until the first answer is there
+  heat: Heat | undefined
+  // a newer answer is on its way
+  stale: boolean
+  tipAt: (x: number, z: number) => [title: string, place: string] | undefined
 }
 
 interface Pointer {
   x: number
   y: number
+  // nothing is named while the map is dragged
+  pressed: boolean
   hit: Hit | null
   ground: { x: number; z: number } | null
 }
@@ -194,9 +201,14 @@ interface Props {
   online: number[]
   selected: number | null
   onSelect: (player: number | null) => void
+  // the heat map instead of the players
+  layer: HeatLayer | undefined
   // why there is nothing to draw
   error: string | undefined
   notice: ReactNode
+  // top left, above the notice
+  bar: ReactNode
+  children: ReactNode
 }
 
 export const MapView = ({
@@ -207,8 +219,11 @@ export const MapView = ({
   online,
   selected,
   onSelect,
+  layer,
   error,
   notice,
+  bar,
+  children,
 }: Props): JSX.Element => {
   const box = useRef<HTMLElement>(null)
   const marks = useRef<HTMLCanvasElement>(null)
@@ -265,13 +280,10 @@ export const MapView = ({
         setTimeout(done, 50)
       })
       if (left || !box.current || !marks.current) return
-      const backdrop = getComputedStyle(document.documentElement)
-        .getPropertyValue('--map-backdrop')
-        .trim()
       scene.current = createScene(
         world,
         box.current,
-        backdrop,
+        token('--map-backdrop'),
         (now, moved) => {
           const { current } = glide
           const shown = current ? shownAt(current, now) : Date.now()
@@ -307,10 +319,27 @@ export const MapView = ({
     }
   }, [state, world, layers])
 
+  const heat = layer?.heat
+  let strength: number | null = null
+  if (layer) strength = heat ? 1 : 0
+  if (heat && layer?.stale) strength = STALE_HEAT
+  useEffect(() => {
+    if (state !== 'ready' || !heat) return
+    const [low, mid, high] = heatTokens(heat.kind)
+    scene.current?.setHeat(heat.picture, heat.cell * heat.cols, [
+      token(low),
+      token(mid),
+      token(high),
+    ])
+  }, [state, heat])
+  useEffect(() => {
+    if (state === 'ready') scene.current?.showHeat(strength)
+  }, [state, strength])
+
   useImperativeHandle(ref, () => {
     return {
-      flyTo: (x, z) => {
-        scene.current?.flyTo(x, z, 1_100)
+      flyTo: (x, z, distance) => {
+        scene.current?.flyTo(x, z, distance)
       },
     }
   }, [])
@@ -320,14 +349,21 @@ export const MapView = ({
     return {
       x,
       y,
+      pressed: event.buttons > 0,
       hit: overlay.current?.hitAt(x, y) ?? null,
       ground: scene.current?.pick(x, y) ?? null,
     }
   }
-  const { hit, ground } = pointer ?? {}
+  const ground = pointer?.ground
+  const hit = pointer?.pressed ? null : pointer?.hit
+  const heatTip =
+    ground && !pointer?.pressed ? layer?.tipAt(ground.x, ground.z) : undefined
+  const shownLayers = ALL_LAYERS.filter((name) => {
+    return LIVE_LAYERS.includes(name) ? !layer : !world?.grid
+  })
 
   return (
-    <div className="relative min-h-0 min-w-0 overflow-hidden bg-[var(--map-backdrop)]">
+    <div className="relative isolate min-h-0 min-w-0 overflow-hidden bg-[var(--map-backdrop)]">
       <section
         ref={box}
         aria-label={m.map_label()}
@@ -337,8 +373,7 @@ export const MapView = ({
           pressed.current = { x: event.clientX, y: event.clientY }
         }}
         onPointerMove={(event) => {
-          const next = pointAt(event)
-          setPointer(event.buttons > 0 ? { ...next, hit: null } : next)
+          setPointer(pointAt(event))
         }}
         onPointerLeave={(event) => {
           // a finger leaves as it lifts, its tooltip stays until the next tap
@@ -368,11 +403,29 @@ export const MapView = ({
           <Tooltip
             x={pointer.x}
             y={pointer.y}
-            hit={hit}
-            names={names}
-            selected={selected}
+            title={names['death' in hit ? hit.death.player : hit.player]}
             width={box.current?.clientWidth ?? 0}
-          />
+          >
+            {'death' in hit && (
+              <>
+                <span>{deathLine(hit.death, names)}</span>
+                <span>{timeAgo(new Date(hit.death.at).toISOString())}</span>
+              </>
+            )}
+            {'player' in hit && hit.player !== selected && (
+              <span>{m.map_trail_hint()}</span>
+            )}
+          </Tooltip>
+        )}
+        {pointer && heatTip && (
+          <Tooltip
+            x={pointer.x}
+            y={pointer.y}
+            title={heatTip[0]}
+            width={box.current?.clientWidth ?? 0}
+          >
+            <span>{heatTip[1]}</span>
+          </Tooltip>
         )}
       </section>
 
@@ -418,23 +471,29 @@ export const MapView = ({
         >
           <IconMaximize size={18} aria-hidden="true" />
         </ToolButton>
-        <LayersMenu
-          shown={world?.grid ? GRID_LAYERS : ALL_LAYERS}
-          layers={layers}
-          onChange={setLayers}
-        />
+        {shownLayers.length > 0 && (
+          <LayersMenu
+            shown={shownLayers}
+            layers={layers}
+            onChange={setLayers}
+          />
+        )}
       </div>
 
-      {notice && (
-        <p
-          className={cn(
-            FLOAT,
-            'top-4 left-4 max-w-[calc(100%-96px)] rounded-lg px-3 py-1.5 text-[13.5px] text-muted max-nav:top-2.5 max-nav:left-2.5'
-          )}
-        >
-          {notice}
-        </p>
-      )}
+      <div className="pointer-events-none absolute top-4 left-4 flex max-w-[calc(100%-96px)] flex-col items-start gap-2 *:pointer-events-auto max-nav:top-2.5 max-nav:left-2.5 max-nav:max-w-[calc(100%-74px)]">
+        {bar}
+        {notice && (
+          <p
+            className={cn(
+              FLOAT,
+              'static rounded-lg px-3 py-1.5 text-[13.5px] text-muted'
+            )}
+          >
+            {notice}
+          </p>
+        )}
+      </div>
+      {children}
       {world && ground && (
         <p
           className={cn(

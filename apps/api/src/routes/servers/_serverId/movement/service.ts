@@ -15,6 +15,7 @@ import {
 } from '@ormod/database'
 import { assertServer } from '#lib/assert-server.js'
 import type { Handler } from '#lib/server.js'
+import { diedOnSeed } from '#lib/worlds.js'
 import type { getServerMovementSchema, MovementResponse } from './schemas.js'
 
 const MAX_FRAMES = 2_160
@@ -28,12 +29,13 @@ export const getServerMovement: Handler<
   const { from, to } = request.query
   await assertServer(db, organizationId, serverId)
 
-  const worlds = await db
-    .select({ seed: serverWorld.seed, wipedAt: serverWorld.wipedAt })
+  const [world] = await db
+    .select({ seed: serverWorld.seed })
     .from(serverWorld)
     .where(eq(serverWorld.serverId, serverId))
     .orderBy(desc(serverWorld.wipedAt))
-  const seed = worlds[0]?.seed ?? null
+    .limit(1)
+  const seed = world?.seed ?? null
   const fromDate = new Date(from)
   const toDate = new Date(to)
 
@@ -83,17 +85,11 @@ export const getServerMovement: Handler<
       and(
         eq(playerDeath.serverId, serverId),
         gt(playerDeath.occurredAt, fromDate),
-        lte(playerDeath.occurredAt, toDate)
+        lte(playerDeath.occurredAt, toDate),
+        diedOnSeed(db, seed)
       )
     )
     .orderBy(asc(playerDeath.occurredAt))
-  // worlds are newest first, so the first one at or before the death is its world
-  const onThisSeed = deathRows.filter((death) => {
-    const world = worlds.find(({ wipedAt }) => {
-      return wipedAt <= death.occurredAt
-    })
-    return !world || world.seed === seed
-  })
 
   const ids = new Map<string, number>()
   const indexOf = (steamId: string): number => {
@@ -115,7 +111,7 @@ export const getServerMovement: Handler<
       z: row.z,
     }
   })
-  const deaths = onThisSeed.map((death) => {
+  const deaths = deathRows.map((death) => {
     return {
       id: death.id,
       at: death.occurredAt.getTime(),

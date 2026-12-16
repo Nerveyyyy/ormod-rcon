@@ -14,7 +14,9 @@ const MIN_DISTANCE = 160
 const MAX_DISTANCE = 9_500
 const GRID_STEP = 250
 const GRID_LINE = '#46515d'
+const HEAT_WALLS = '#6d7276'
 
+type HeatColors = [low: string, mid: string, high: string]
 type SceneLayer = 'buildings' | 'trees' | 'contours'
 
 export interface Projected {
@@ -34,6 +36,16 @@ export interface Scene {
   zoom: (factor: number) => void
   tilt: (on: boolean) => void
   setLayer: (layer: SceneLayer, on: boolean) => void
+  // a square of values from 0 to 255 around the middle of the world, `metres`
+  // wide, and the colours they run through
+  setHeat: (
+    picture: Uint8Array<ArrayBuffer>,
+    metres: number,
+    colors: HeatColors
+  ) => void
+  // Darkens the world for the heat, or brings it back with nothing given. The
+  // strength is how much of the heat shows, 0 to 1.
+  showHeat: (strength: number | null) => void
   dispose: () => void
 }
 
@@ -121,25 +133,30 @@ const sidesGeometry = (world: World): THREE.BufferGeometry => {
 
 const terrain = (
   world: World,
-  ground: THREE.Texture,
-  contours: THREE.IUniform<number>
+  uniforms: Record<string, THREE.IUniform>
 ): THREE.Mesh => {
   return new THREE.Mesh(
     terrainGeometry(world),
     new THREE.ShaderMaterial({
-      uniforms: { ground: { value: ground }, contours },
+      uniforms,
       vertexShader: `
+        uniform float heatMetres;
         varying vec2 vUv;
+        varying vec2 vHeat;
         varying float vHeight;
         void main() {
           vUv = uv;
+          // the heat covers its own square, not the land
+          vHeat = vec2(position.x, -position.z) / heatMetres + 0.5;
           vHeight = position.y / ${LIFT.toFixed(2)};
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }`,
       fragmentShader: `
-        uniform sampler2D ground;
-        uniform float contours;
+        uniform sampler2D ground, heat;
+        uniform float contours, slate, glow;
+        uniform vec3 low, mid, high;
         varying vec2 vUv;
+        varying vec2 vHeat;
         varying float vHeight;
         float line(float gap) {
           float at = vHeight / gap;
@@ -151,6 +168,11 @@ const terrain = (
           vec3 color = texture2D(ground, vUv).rgb;
           float land = step(${(world.water + 0.15).toFixed(2)}, vHeight);
           color *= 1.0 - contours * land * (line(10.0) * 0.16 + line(50.0) * 0.2);
+          float light = dot(color, vec3(0.3, 0.59, 0.11));
+          color = mix(color, pow(light, 0.8) * vec3(0.12, 0.135, 0.15), slate);
+          float t = texture2D(heat, vHeat).r;
+          vec3 ramp = t < 0.5 ? mix(low, mid, t * 2.0) : mix(mid, high, t * 2.0 - 1.0);
+          color = mix(color, ramp, smoothstep(0.03, 0.4, t) * 0.76 * glow);
           gl_FragColor = vec4(color, 1.0);
           #include <colorspace_fragment>
         }`,
@@ -197,9 +219,11 @@ const buildingGeometry = (pitched: boolean): THREE.BufferGeometry => {
   return geometry
 }
 
-const buildingMeshes = (world: World): THREE.Group => {
+const buildingMeshes = (
+  world: World,
+  walls: THREE.MeshLambertMaterial
+): THREE.Group => {
   const group = new THREE.Group()
-  const walls = new THREE.MeshLambertMaterial({ vertexColors: true })
   const place = new THREE.Object3D()
   const roof = new THREE.Color()
   const all = world.plots.flatMap((plot) => {
@@ -279,13 +303,30 @@ export const createScene = (
   const ground = new THREE.CanvasTexture(paintGround(world, trees))
   ground.colorSpace = THREE.SRGBColorSpace
   ground.anisotropy = renderer.capabilities.getMaxAnisotropy()
-  const contours = { value: world.grid ? 0 : 1 }
-  const buildings = buildingMeshes(world)
+  const uniforms = {
+    ground: { value: ground },
+    contours: { value: world.grid ? 0 : 1 },
+    heat: { value: null as THREE.DataTexture | null },
+    heatMetres: { value: 1 },
+    slate: { value: 0 },
+    glow: { value: 0 },
+    low: { value: new THREE.Color() },
+    mid: { value: new THREE.Color() },
+    high: { value: new THREE.Color() },
+  }
+  const walls = new THREE.MeshLambertMaterial({ vertexColors: true })
+  const buildings = buildingMeshes(world, walls)
   const woods = treeMesh(trees)
+  let treesOn = true
+  let heatOn = false
+  // thousands of small trees would speckle the heat
+  const showTrees = (): void => {
+    woods.visible = treesOn && !heatOn
+  }
   const sun = new THREE.DirectionalLight('#fff0d8', 2.1)
   sun.position.set(-1, 1.5, -1)
   scene.add(
-    terrain(world, ground, contours),
+    terrain(world, uniforms),
     new THREE.Mesh(
       sidesGeometry(world),
       new THREE.MeshBasicMaterial({
@@ -486,8 +527,35 @@ export const createScene = (
       else fly({ tilt: on ? STAND_TILT : 0, turn: on ? 0.32 : 0 })
     },
     setLayer: (layer, on) => {
-      if (layer === 'contours') contours.value = on ? 1 : 0
-      else (layer === 'trees' ? woods : buildings).visible = on
+      if (layer === 'contours') uniforms.contours.value = on ? 1 : 0
+      else if (layer === 'buildings') buildings.visible = on
+      else {
+        treesOn = on
+        showTrees()
+      }
+      dirty = true
+    },
+    setHeat: (picture, metres, [low, mid, high]) => {
+      const size = Math.sqrt(picture.length)
+      const heat = new THREE.DataTexture(picture, size, size, THREE.RedFormat)
+      heat.minFilter = THREE.LinearFilter
+      heat.magFilter = THREE.LinearFilter
+      heat.needsUpdate = true
+      uniforms.heat.value?.dispose()
+      uniforms.heat.value = heat
+      uniforms.heatMetres.value = metres
+      uniforms.low.value.set(low)
+      uniforms.mid.value.set(mid)
+      uniforms.high.value.set(high)
+      dirty = true
+    },
+    showHeat: (strength) => {
+      heatOn = strength !== null
+      // the plain grid is dark enough
+      uniforms.slate.value = heatOn && !world.grid ? 1 : 0
+      uniforms.glow.value = strength ?? 0
+      walls.color.set(heatOn ? HEAT_WALLS : '#ffffff')
+      showTrees()
       dirty = true
     },
     dispose: () => {
@@ -502,6 +570,7 @@ export const createScene = (
         }
       })
       ground.dispose()
+      uniforms.heat.value?.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
       canvas.remove()

@@ -129,7 +129,10 @@ export const GRID_WORLD: World = {
   },
 }
 
-const nearest = <T extends { x: number; z: number }>(
+// this share of a town's size counts as being in it
+const INSIDE = 0.65
+
+export const nearest = <T extends { x: number; z: number }>(
   items: T[],
   x: number,
   z: number
@@ -146,21 +149,24 @@ const nearest = <T extends { x: number; z: number }>(
   return { item, distance }
 }
 
-// "Farm, Torpenhow", "Near Concord", or the coordinates when nothing is named
+// the town around a point: "Alder", "Near Alder" or "Wilderness"
+export const areaAt = (world: World, x: number, z: number): string => {
+  const { item: town, distance } = nearest(world.towns, x, z)
+  if (town && distance < town.size * INSIDE) return town.name
+  return town && distance < 700
+    ? m.map_place_near({ town: town.name })
+    : m.map_place_wilderness()
+}
+
+// "Farm, Alder", "Near Alder", or the coordinates when nothing is named
 export const placeAt = (world: World, x: number, z: number): string => {
   if (world.grid) {
     return m.map_readout({ x: Math.round(x), z: Math.round(z) })
   }
   const plot = nearest(world.plots, x, z)
+  if (!plot.item || plot.distance >= 70) return areaAt(world, x, z)
   const town = nearest(world.towns, x, z)
-  const inside = town.item && town.distance < town.item.size * 0.65
-  if (plot.item && plot.distance < 70) {
-    return inside && town.item
-      ? m.map_place_in_town({ place: plot.item.name, town: town.item.name })
-      : plot.item.name
-  }
-  if (inside && town.item) return town.item.name
-  return town.item && town.distance < 700
-    ? m.map_place_near({ town: town.item.name })
-    : m.map_place_wilderness()
+  return town.item && town.distance < town.item.size * INSIDE
+    ? m.map_place_in_town({ place: plot.item.name, town: town.item.name })
+    : plot.item.name
 }

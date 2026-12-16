@@ -1,6 +1,8 @@
+import type { HeatResponse } from '@ormod/api/schemas/heat'
 import type { listMapsSchema, MapFile, WorldMap } from '@ormod/api/schemas/maps'
 import type { MovementResponse } from '@ormod/api/schemas/servers/_serverId/movement'
 import {
+  keepPreviousData,
   queryOptions,
   skipToken,
   useMutation,
@@ -8,11 +10,23 @@ import {
 } from '@tanstack/react-query'
 import type { z } from 'zod'
 import { api, apiFetch, FILE_TIMEOUT_MS, toApiError } from '@/lib/api'
+import type { HeatKind, HeatRange } from './heat'
+import { openHeat } from './heat'
 import type { Movement } from './movement'
 import { mergeMovement, POLL_MS, WINDOW_MS } from './movement'
 import { openMap } from './world'
 
 const MAP_KEY = ['map'] as const
+
+// a week of positions takes the database a while
+const HEAT_TIMEOUT_MS = 60_000
+const HOUR_MS = 3_600_000
+const RANGE_MS: Record<HeatRange, number> = {
+  '1h': HOUR_MS,
+  '6h': 6 * HOUR_MS,
+  '24h': 24 * HOUR_MS,
+  '7d': 7 * 24 * HOUR_MS,
+}
 
 const mapPath = (seed: string): string => {
   return `/api/maps/${encodeURIComponent(seed)}`
@@ -58,6 +72,33 @@ export const movementQueryOptions = (serverId: string) => {
       return mergeMovement(known, next, Date.now())
     },
     refetchInterval: POLL_MS,
+  })
+}
+
+export interface HeatFilters {
+  // every server of the community when left out
+  serverId: string | undefined
+  kind: HeatKind
+  range: HeatRange
+}
+
+export const heatQueryOptions = (filters: HeatFilters | undefined) => {
+  return queryOptions({
+    queryKey: [...MAP_KEY, 'heat', filters],
+    queryFn: filters
+      ? async () => {
+          const { serverId, kind, range } = filters
+          const to = Date.now()
+          const answer = await api<HeatResponse>('/api/heat', {
+            query: { kind, serverId, from: to - RANGE_MS[range], to },
+            timeoutMs: HEAT_TIMEOUT_MS,
+          })
+          return openHeat(answer, kind)
+        }
+      : skipToken,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+    structuralSharing: false,
   })
 }
 

@@ -48,6 +48,12 @@
   --map-death: #ff6a5c;
   --map-place: #c9c8c2;
   --map-safe: #a8e3b0;
+  --map-heat-warm-low: #4a0f12;
+  --map-heat-warm-mid: #d63a2b;
+  --map-heat-warm-high: #ffd9b8;
+  --map-heat-cool-low: #0d3a4d;
+  --map-heat-cool-mid: #25a0bd;
+  --map-heat-cool-high: #dcfaff;
 
   /* sign-in screens only: the shade over the art and the glass card */
   --shade: #0b0e11;

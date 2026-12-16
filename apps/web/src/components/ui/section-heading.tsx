@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 
 interface Props {
   title: string
-  count?: number
+  count?: number | string
   id?: string
   className?: string
   // actions or a small link, on the heading's baseline

@@ -1285,6 +1285,64 @@
   "map_card_since": "Online since",
   "map_card_offline": "Offline",
   "map_card_profile": "Open profile",
+  "map_view_live": "Live",
+  "map_view_heat": "Heat map",
+  "map_server_all": "All servers",
+  "map_heat_kind": "Show",
+  "map_heat_kind_deaths": "Deaths",
+  "map_heat_kind_visitors": "Unique visitors",
+  "map_heat_kind_time": "Time spent",
+  "map_heat_range": "Period",
+  "map_heat_range_1h": "Last hour",
+  "map_heat_range_6h": "Last 6 hours",
+  "map_heat_range_24h": "Last 24 hours",
+  "map_heat_range_7d": "Last 7 days",
+  "map_heat_legend_deaths": "Deaths",
+  "map_heat_legend_visitors": "Different players seen",
+  "map_heat_legend_time": "Player time",
+  "map_heat_few": "Few",
+  "map_heat_most": "Most",
+  "map_heat_title_deaths": "Deadliest places",
+  "map_heat_title_visitors": "Most visited places",
+  "map_heat_title_time": "Where time is spent",
+  "map_heat_none_deaths": "No deaths in this period.",
+  "map_heat_none_visitors": "No players seen in this period.",
+  "map_heat_none_time": "No player time in this period.",
+  "map_heat_places_none": "None of it near a named place.",
+  "map_heat_places_no_file": "Places need a map file for this world.",
+  "map_heat_deaths": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} death",
+        "countPlural=other": "{countText} deaths"
+      }
+    }
+  ],
+  "map_heat_players": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} player",
+        "countPlural=other": "{countText} players"
+      }
+    }
+  ],
+  "map_heat_minutes": "{minutes} min",
+  "map_heat_hours": "{hours} h",
+  "map_heat_spent": "{time} spent",
+  "map_heat_every": "Counted from one saved position in {every}.",
+  "map_heat_servers": "{counted} of {total} servers, the others are on another world.",
   "map_files_title": "World maps",
   "map_files_description": "The map page draws a world from its map file. One file is kept per world seed.",
   "map_files_empty": "No maps yet.",

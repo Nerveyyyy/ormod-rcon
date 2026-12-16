@@ -8,16 +8,22 @@ import { liveQueryOptions } from '@/features/servers/queries'
 import { errorMessage } from '@/lib/errors'
 import { timeAgo } from '@/lib/time'
 import { m } from '@/paraglide/messages.js'
+import { heatAt, heatText } from './heat'
+import { HeatBar, HeatLegend } from './heat-bar'
+import { HeatPanel } from './heat-panel'
 import type { MapHandle } from './map-view'
 import { MapView } from './map-view'
 import { tracksOf } from './movement'
 import type { PlacedPlayer } from './player-panel'
 import { PlayerPanel } from './player-panel'
+import type { HeatFilters } from './queries'
 import {
+  heatQueryOptions,
   mapsQueryOptions,
   movementQueryOptions,
   worldQueryOptions,
 } from './queries'
+import type { World } from './world'
 import { GRID_WORLD, placeAt } from './world'
 
 const STALE_MS = 60_000
@@ -35,16 +41,39 @@ const SettingsLink = ({ children }: { children: string }): JSX.Element => {
 
 interface Props {
   serverId: string
+  // the heat map instead of the players
+  filters: HeatFilters | undefined
+  onFiltersChange: (next: Partial<HeatFilters>) => void
+  // how many servers the caller may read
+  servers: number
 }
 
-export const LiveMap = ({ serverId }: Props): JSX.Element => {
+// One map for both views, so going from one to the other keeps the 3D scene
+export const PlayerMap = ({
+  serverId,
+  filters,
+  onFiltersChange,
+  servers,
+}: Props): JSX.Element => {
   const map = useRef<MapHandle>(null)
   const [steamId, setSteamId] = useState<string | null>(null)
-  const movement = useQuery(movementQueryOptions(serverId))
+  const movement = useQuery({
+    ...movementQueryOptions(serverId),
+    enabled: !filters,
+  })
+  const heatQuery = useQuery(heatQueryOptions(filters))
   const maps = useQuery(mapsQueryOptions)
-  const { data } = movement
+  const data = filters ? undefined : movement.data
+  // the world drawn last, and whose it is
+  const [last, setLast] = useState<{ seed: string | null; world: World }>()
+  const older = heatQuery.isPlaceholderData
+  // an older answer stays until the next one, unless it is of another world
+  const heat =
+    older && heatQuery.data?.seed !== last?.seed ? undefined : heatQuery.data
+  const stale = older && heat !== undefined
+  const answer = filters ? heat : data
   const stored = maps.data?.find((file) => {
-    return file.seed === data?.seed
+    return file.seed === answer?.seed
   })
   const file = useQuery(worldQueryOptions(stored))
   const { data: community } = useQuery(communityQueryOptions)
@@ -56,9 +85,21 @@ export const LiveMap = ({ serverId }: Props): JSX.Element => {
   })
   const canUpdate = useCan({ community: ['update'] })
 
-  const fileError = data && (maps.error ?? file.error)
-  const noFile = data !== undefined && maps.isSuccess && !stored
-  const world = file.data ?? (noFile || fileError ? GRID_WORLD : undefined)
+  const fileError = answer && (maps.error ?? file.error)
+  const noFile = answer !== undefined && maps.isSuccess && !stored
+  const opened = file.data ?? (noFile || fileError ? GRID_WORLD : undefined)
+  if (
+    answer &&
+    opened &&
+    !(last?.world === opened && last.seed === answer.seed)
+  ) {
+    setLast({ seed: answer.seed, world: opened })
+  }
+  // the map stays while the next answer loads, so it does not blink
+  const keep = answer
+    ? answer.seed === last?.seed
+    : filters || movement.isPending
+  const world = opened ?? (keep ? last?.world : undefined)
 
   const newest = data?.frames.at(-1)
   // an empty server adds no frames, so the last one still shows who left
@@ -134,6 +175,8 @@ export const LiveMap = ({ serverId }: Props): JSX.Element => {
   if (movement.isPending) empty = m.common_loading()
   else if (nobody) empty = m.overview_players_empty()
 
+  const error = filters ? heatQuery.error : movement.error
+
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_316px] grid-rows-[minmax(0,1fr)] border-t border-line max-[1180px]:grid-cols-[minmax(0,1fr)_280px] max-nav:grid-cols-[minmax(0,1fr)] max-nav:grid-rows-[minmax(0,1fr)_34%]">
       <MapView
@@ -144,23 +187,55 @@ export const LiveMap = ({ serverId }: Props): JSX.Element => {
         online={onlineIndexes}
         selected={known ? index : null}
         onSelect={select}
-        error={
-          movement.error && !data ? errorMessage(movement.error) : undefined
+        layer={
+          filters && {
+            heat,
+            stale,
+            tipAt: (x, z) => {
+              const value = heat && heatAt(heat, x, z)
+              if (!value || !world) return
+              return [heatText(heat.kind, value), placeAt(world, x, z)]
+            },
+          }
         }
+        error={error && !answer ? errorMessage(error) : undefined}
         notice={notice}
-      />
-      <PlayerPanel
-        serverId={serverId}
-        online={online}
-        selected={selected}
-        onSelect={(player) => {
-          select(player)
-          const last = player === null ? undefined : tracks[player]?.at(-1)
-          if (last) map.current?.flyTo(last.x, last.z)
-        }}
-        empty={empty}
-        status={status}
-      />
+        bar={
+          filters && <HeatBar filters={filters} onChange={onFiltersChange} />
+        }
+      >
+        {filters && <HeatLegend kind={heat?.kind ?? filters.kind} />}
+      </MapView>
+      {filters ? (
+        <HeatPanel
+          kind={filters.kind}
+          heat={heat}
+          stale={stale}
+          error={heatQuery.error}
+          onRetry={() => {
+            void heatQuery.refetch()
+          }}
+          world={world}
+          servers={filters.serverId === undefined ? servers : 1}
+          status={filters.kind === 'deaths' ? undefined : status}
+          onPlace={(x, z) => {
+            map.current?.flyTo(x, z, 900)
+          }}
+        />
+      ) : (
+        <PlayerPanel
+          serverId={serverId}
+          online={online}
+          selected={selected}
+          onSelect={(player) => {
+            select(player)
+            const at = player === null ? undefined : tracks[player]?.at(-1)
+            if (at) map.current?.flyTo(at.x, at.z, 1_100)
+          }}
+          empty={empty}
+          status={status}
+        />
+      )}
     </div>
   )
 }
