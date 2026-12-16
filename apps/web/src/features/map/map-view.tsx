@@ -1,0 +1,463 @@
+import {
+  IconMaximize,
+  IconMinus,
+  IconPlus,
+  IconStack2,
+} from '@tabler/icons-react'
+import type { ComponentProps, JSX, PointerEvent, ReactNode, Ref } from 'react'
+import { useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
+import { timeAgo } from '@/lib/time'
+import { cn } from '@/lib/utils'
+import { m } from '@/paraglide/messages.js'
+import type { Death, Glide, Movement, Track } from './movement'
+import { glideTo, shownAt } from './movement'
+import type { Hit, Overlay, OverlayView } from './overlay'
+import { createOverlay } from './overlay'
+import type { Scene } from './scene'
+import type { World } from './world'
+
+const FLOAT =
+  'absolute border border-line-2 bg-pop shadow-[var(--float-shadow)]'
+
+const LAYERS = {
+  towns: m.map_layer_towns,
+  places: m.map_layer_places,
+  names: m.map_layer_names,
+  deaths: m.map_layer_deaths,
+  buildings: m.map_layer_buildings,
+  trees: m.map_layer_trees,
+  contours: m.map_layer_contours,
+}
+type Layer = keyof typeof LAYERS
+type Layers = Record<Layer, boolean>
+const ALL_LAYERS = Object.keys(LAYERS) as Layer[]
+const GRID_LAYERS: Layer[] = ['names', 'deaths']
+const SCENE_LAYERS = ['buildings', 'trees', 'contours'] as const
+
+const ToolButton = ({
+  className,
+  ...props
+}: ComponentProps<'button'>): JSX.Element => {
+  return (
+    <button
+      type="button"
+      className={cn(
+        'grid size-9 place-items-center rounded-[7px] text-sm font-semibold text-muted transition-colors duration-150 hover:bg-fg/5 hover:text-fg aria-expanded:bg-line-2 aria-expanded:text-fg aria-pressed:bg-accent aria-pressed:text-accent-ink',
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+interface LayersMenuProps {
+  shown: Layer[]
+  layers: Layers
+  onChange: (layers: Layers) => void
+}
+
+const LayersMenu = ({
+  shown,
+  layers,
+  onChange,
+}: LayersMenuProps): JSX.Element => {
+  const id = useId()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <ToolButton
+        ref={trigger}
+        popoverTarget={id}
+        aria-expanded={open}
+        aria-label={m.map_layers()}
+        title={m.map_layers()}
+      >
+        <IconStack2 size={18} aria-hidden="true" />
+      </ToolButton>
+      <fieldset
+        id={id}
+        popover="auto"
+        aria-label={m.map_layers()}
+        // a popover sits in the top layer, so it is placed against the viewport
+        onBeforeToggle={(event) => {
+          const bar = trigger.current?.parentElement?.getBoundingClientRect()
+          if (event.newState !== 'open' || !bar) return
+          const { style } = event.currentTarget
+          style.top = `${bar.top}px`
+          style.right = `${window.innerWidth - bar.left + 8}px`
+        }}
+        onToggle={(event) => {
+          setOpen(event.newState === 'open')
+        }}
+        className="pop-in fixed inset-auto m-0 w-[196px] origin-top-right rounded-[10px] border border-line-2 bg-pop p-1.5 text-fg shadow-[var(--float-shadow)]"
+      >
+        {shown.map((layer) => {
+          return (
+            <label
+              key={layer}
+              className="flex cursor-pointer items-center gap-2.5 rounded-[7px] px-2.5 py-[7px] text-[14.5px] hover:bg-fg/4"
+            >
+              <input
+                type="checkbox"
+                checked={layers[layer]}
+                onChange={(event) => {
+                  onChange({ ...layers, [layer]: event.target.checked })
+                }}
+                className="size-4"
+              />
+              {LAYERS[layer]()}
+            </label>
+          )
+        })}
+      </fieldset>
+    </>
+  )
+}
+
+const deathLine = (death: Death, names: string[]): string => {
+  const killer = death.killer === null ? death.killerName : names[death.killer]
+  if (!killer) return m.players_death_died({ cause: death.cause })
+  return [
+    m.players_death_killed_by({ killer }),
+    death.weapon,
+    death.headshot && m.players_death_headshot(),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+interface TooltipProps {
+  x: number
+  y: number
+  hit: Hit
+  names: string[]
+  selected: number | null
+  // flips to the other side of the pointer near this edge
+  width: number
+}
+
+const Tooltip = ({
+  x,
+  y,
+  hit,
+  names,
+  selected,
+  width,
+}: TooltipProps): JSX.Element => {
+  const flip = x + 280 > width
+  const left = flip ? x - 14 : x + 16
+  return (
+    <div
+      role="tooltip"
+      style={{
+        transform: `translate(${left}px, ${y + 14}px) translateX(${flip ? '-100%' : '0'})`,
+      }}
+      className={cn(
+        FLOAT,
+        'pointer-events-none top-0 left-0 w-max max-w-[260px] rounded-md px-2.5 py-1.5 text-[13.5px] [&_span]:block [&_span]:text-muted'
+      )}
+    >
+      <b className="font-semibold">
+        {names['death' in hit ? hit.death.player : hit.player]}
+      </b>
+      {'death' in hit && (
+        <>
+          <span>{deathLine(hit.death, names)}</span>
+          <span>{timeAgo(new Date(hit.death.at).toISOString())}</span>
+        </>
+      )}
+      {'player' in hit && hit.player !== selected && (
+        <span>{m.map_trail_hint()}</span>
+      )}
+    </div>
+  )
+}
+
+export interface MapHandle {
+  flyTo: (x: number, z: number) => void
+}
+
+interface Pointer {
+  x: number
+  y: number
+  hit: Hit | null
+  ground: { x: number; z: number } | null
+}
+
+interface Props {
+  ref: Ref<MapHandle>
+  // nothing until its file is there
+  world: World | undefined
+  movement: Movement | undefined
+  tracks: Track[]
+  online: number[]
+  selected: number | null
+  onSelect: (player: number | null) => void
+  // why there is nothing to draw
+  error: string | undefined
+  notice: ReactNode
+}
+
+export const MapView = ({
+  ref,
+  world,
+  movement,
+  tracks,
+  online,
+  selected,
+  onSelect,
+  error,
+  notice,
+}: Props): JSX.Element => {
+  const box = useRef<HTMLElement>(null)
+  const marks = useRef<HTMLCanvasElement>(null)
+  const scene = useRef<Scene>(null)
+  const overlay = useRef<Overlay>(null)
+  const glide = useRef<Glide>(null)
+  const view = useRef<Omit<OverlayView, 'shown'>>(null)
+  const redraw = useRef(true)
+  const pressed = useRef<{ x: number; y: number }>(null)
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [tilted, setTilted] = useState(false)
+  const [pointer, setPointer] = useState<Pointer | null>(null)
+  const [layers, setLayers] = useState<Layers>({
+    towns: true,
+    places: true,
+    names: true,
+    deaths: true,
+    buildings: true,
+    trees: true,
+    contours: true,
+  })
+
+  const names =
+    movement?.players.map((player) => {
+      return player.name
+    }) ?? []
+  const deaths = movement?.deaths ?? []
+  const newest = movement?.frames.at(-1)?.at
+
+  // the frame loop reads these, so it needs no restart when they change
+  useEffect(() => {
+    view.current = { names, tracks, online, selected, deaths, layers }
+    redraw.current = true
+  })
+
+  useEffect(() => {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    glide.current =
+      newest === undefined
+        ? null
+        : glideTo(still ? null : glide.current, newest, performance.now())
+  }, [newest])
+
+  useEffect(() => {
+    if (!world) return
+    let left = false
+    const open = async (): Promise<void> => {
+      const [{ createScene }] = await Promise.all([
+        import('./scene'),
+        document.fonts.ready,
+      ])
+      // lets the loading text paint before the heavy work starts
+      await new Promise((done) => {
+        setTimeout(done, 50)
+      })
+      if (left || !box.current || !marks.current) return
+      const backdrop = getComputedStyle(document.documentElement)
+        .getPropertyValue('--map-backdrop')
+        .trim()
+      scene.current = createScene(
+        world,
+        box.current,
+        backdrop,
+        (now, moved) => {
+          const { current } = glide
+          const shown = current ? shownAt(current, now) : Date.now()
+          const gliding = current !== null && shown < current.to
+          if (!view.current || !(moved || gliding || redraw.current)) return
+          // once more after the last step, so the dots end on the frame
+          redraw.current = gliding
+          overlay.current?.draw({ ...view.current, shown })
+        }
+      )
+      overlay.current = createOverlay(marks.current, world, scene.current)
+      setState('ready')
+    }
+    open().catch((cause: unknown) => {
+      console.error(cause)
+      if (!left) setState('failed')
+    })
+    return () => {
+      left = true
+      scene.current?.dispose()
+      scene.current = null
+      overlay.current = null
+      setState('loading')
+      setTilted(false)
+      setPointer(null)
+    }
+  }, [world])
+
+  useEffect(() => {
+    if (state !== 'ready' || world?.grid) return
+    for (const layer of SCENE_LAYERS) {
+      scene.current?.setLayer(layer, layers[layer])
+    }
+  }, [state, world, layers])
+
+  useImperativeHandle(ref, () => {
+    return {
+      flyTo: (x, z) => {
+        scene.current?.flyTo(x, z, 1_100)
+      },
+    }
+  }, [])
+
+  const pointAt = (event: PointerEvent): Pointer => {
+    const { offsetX: x, offsetY: y } = event.nativeEvent
+    return {
+      x,
+      y,
+      hit: overlay.current?.hitAt(x, y) ?? null,
+      ground: scene.current?.pick(x, y) ?? null,
+    }
+  }
+  const { hit, ground } = pointer ?? {}
+
+  return (
+    <div className="relative min-h-0 min-w-0 overflow-hidden bg-[var(--map-backdrop)]">
+      <section
+        ref={box}
+        aria-label={m.map_label()}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: the arrow keys move the map
+        tabIndex={0}
+        onPointerDown={(event) => {
+          pressed.current = { x: event.clientX, y: event.clientY }
+        }}
+        onPointerMove={(event) => {
+          const next = pointAt(event)
+          setPointer(event.buttons > 0 ? { ...next, hit: null } : next)
+        }}
+        onPointerLeave={(event) => {
+          // a finger leaves as it lifts, its tooltip stays until the next tap
+          if (event.pointerType !== 'touch') setPointer(null)
+        }}
+        onPointerUp={(event) => {
+          const start = pressed.current
+          pressed.current = null
+          if (
+            !start ||
+            Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4
+          ) {
+            return
+          }
+          const next = pointAt(event)
+          setPointer(next)
+          if (!next.hit) onSelect(null)
+          else if ('player' in next.hit) onSelect(next.hit.player)
+        }}
+        className={cn(
+          'absolute inset-0 -outline-offset-2 [&>canvas]:absolute [&>canvas]:inset-0 [&>canvas]:block',
+          hit ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'
+        )}
+      >
+        <canvas ref={marks} className="pointer-events-none size-full" />
+        {pointer && hit && (
+          <Tooltip
+            x={pointer.x}
+            y={pointer.y}
+            hit={hit}
+            names={names}
+            selected={selected}
+            width={box.current?.clientWidth ?? 0}
+          />
+        )}
+      </section>
+
+      <div
+        className={cn(
+          FLOAT,
+          'top-4 right-4 flex flex-col gap-0.5 rounded-[10px] p-1 max-nav:top-2.5 max-nav:right-2.5'
+        )}
+      >
+        <ToolButton
+          aria-pressed={tilted}
+          onClick={() => {
+            setTilted(!tilted)
+            scene.current?.tilt(!tilted)
+          }}
+        >
+          {m.map_tilt()}
+        </ToolButton>
+        <ToolButton
+          aria-label={m.map_zoom_in()}
+          title={m.map_zoom_in()}
+          onClick={() => {
+            scene.current?.zoom(0.6)
+          }}
+        >
+          <IconPlus size={18} aria-hidden="true" />
+        </ToolButton>
+        <ToolButton
+          aria-label={m.map_zoom_out()}
+          title={m.map_zoom_out()}
+          onClick={() => {
+            scene.current?.zoom(1.65)
+          }}
+        >
+          <IconMinus size={18} aria-hidden="true" />
+        </ToolButton>
+        <ToolButton
+          aria-label={m.map_whole()}
+          title={m.map_whole()}
+          onClick={() => {
+            scene.current?.overview()
+          }}
+        >
+          <IconMaximize size={18} aria-hidden="true" />
+        </ToolButton>
+        <LayersMenu
+          shown={world?.grid ? GRID_LAYERS : ALL_LAYERS}
+          layers={layers}
+          onChange={setLayers}
+        />
+      </div>
+
+      {notice && (
+        <p
+          className={cn(
+            FLOAT,
+            'top-4 left-4 max-w-[calc(100%-96px)] rounded-lg px-3 py-1.5 text-[13.5px] text-muted max-nav:top-2.5 max-nav:left-2.5'
+          )}
+        >
+          {notice}
+        </p>
+      )}
+      {world && ground && (
+        <p
+          className={cn(
+            FLOAT,
+            'pointer-events-none right-4 bottom-4 rounded-lg px-[11px] py-1.5 text-[13px] whitespace-pre text-muted max-nav:hidden'
+          )}
+        >
+          {m.map_readout({ x: Math.round(ground.x), z: Math.round(ground.z) })}
+          {!world.grid &&
+            `  ·  ${m.map_readout_height({ height: Math.round(world.heightAt(ground.x, ground.z)) })}`}
+        </p>
+      )}
+      <p
+        role="status"
+        className={cn(
+          'absolute inset-0 grid place-items-center bg-[var(--map-backdrop)] p-6 text-center text-dim',
+          state === 'ready' &&
+            'pointer-events-none opacity-0 transition-opacity duration-400'
+        )}
+      >
+        {state === 'failed' && m.map_failed()}
+        {state === 'loading' && (error ?? m.map_loading())}
+      </p>
+    </div>
+  )
+}

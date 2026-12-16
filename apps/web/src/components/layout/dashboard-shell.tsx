@@ -92,7 +92,8 @@ export const DashboardShell = ({
       <main
         id="main"
         tabIndex={-1}
-        className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto focus:outline-none"
+        // a page marked data-fill takes the height that is left, banner or not
+        className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto focus:outline-none has-[>[data-fill]]:flex has-[>[data-fill]]:flex-col"
       >
         {children}
       </main>

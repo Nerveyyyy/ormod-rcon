@@ -1,0 +1,325 @@
+import type { Death, Track } from './movement'
+import { positionAt, WINDOW_MS } from './movement'
+import type { Projected, Scene } from './scene'
+import type { World } from './world'
+
+const TAIL_MS = 2 * 60_000
+const GRID_STEP = 250
+// camera distances in metres at which detail comes in
+const NAMES_WITHIN = 3_400
+const PLACES_WITHIN = 4_600
+const TAILS_WITHIN = 5_200
+
+export interface OverlayView {
+  names: string[]
+  tracks: Track[]
+  online: number[]
+  selected: number | null
+  deaths: Death[]
+  layers: { towns: boolean; places: boolean; names: boolean; deaths: boolean }
+  // the moment the dots stand at
+  shown: number
+}
+
+export type Hit =
+  | { x: number; y: number; player: number }
+  | { x: number; y: number; death: Death }
+
+export interface Overlay {
+  draw: (view: OverlayView) => void
+  hitAt: (x: number, y: number) => Hit | null
+}
+
+type Box = [left: number, top: number, right: number, bottom: number]
+
+interface LabelStyle {
+  weight: 500 | 600
+  size: number
+  color: string
+  gap: number
+  // right of the point instead of centred above it
+  beside?: boolean
+  // drawn even where it covers something
+  force?: boolean
+}
+
+// the marks over the 3D picture: dots, trails, crosses and names
+export const createOverlay = (
+  canvas: HTMLCanvasElement,
+  world: World,
+  scene: Scene
+): Overlay => {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('no 2d canvas')
+  const styles = getComputedStyle(document.documentElement)
+  const token = (name: string): string => {
+    return styles.getPropertyValue(name).trim()
+  }
+  const color = {
+    halo: token('--map-halo'),
+    player: token('--map-player'),
+    trail: token('--map-trail'),
+    selected: token('--map-selected'),
+    selectedDot: token('--map-selected-dot'),
+    selectedName: token('--map-selected-name'),
+    death: token('--map-death'),
+    place: token('--map-place'),
+    safe: token('--map-safe'),
+    name: token('--title'),
+    grid: token('--muted'),
+  }
+  const family = token('--font')
+
+  // a name that stands on many plots says little from far away
+  const counts = new Map<string, number>()
+  for (const { name } of world.plots) {
+    counts.set(name, (counts.get(name) ?? 0) + 1)
+  }
+  const places = world.plots
+    .map((plot) => {
+      return { ...plot, rank: plot.safe ? 0 : (counts.get(plot.name) ?? 0) }
+    })
+    .sort((a, b) => {
+      return a.rank - b.rank
+    })
+
+  let hits: Hit[] = []
+  let taken: Box[] = []
+  let width = 0
+  let height = 0
+
+  const inView = ({ x, y, visible }: Projected): boolean => {
+    return visible && x > -30 && y > -30 && x < width + 30 && y < height + 30
+  }
+  const covered = (box: Box): number => {
+    return taken.filter((other) => {
+      return (
+        box[0] < other[2] &&
+        box[2] > other[0] &&
+        box[1] < other[3] &&
+        box[3] > other[1]
+      )
+    }).length
+  }
+  const label = (
+    text: string,
+    { x, y }: { x: number; y: number },
+    { weight, size, color: fill, gap, beside, force }: LabelStyle
+  ): void => {
+    ctx.font = `${weight} ${size}px ${family}`
+    const wide = ctx.measureText(text).width
+    const left = beside ? x + gap : x - wide / 2
+    const top = beside ? y - 8 : y - gap - 8
+    const box: Box = [left - 4, top - 2, left + wide + 4, top + 17]
+    if (!force && covered(box)) return
+    taken.push(box)
+    ctx.lineWidth = 3.5
+    ctx.lineJoin = 'round'
+    ctx.strokeStyle = color.halo
+    ctx.fillStyle = fill
+    ctx.textBaseline = 'middle'
+    ctx.strokeText(text, left, top + 8)
+    ctx.fillText(text, left, top + 8)
+  }
+
+  const drawCross = ({ x, y }: Projected, size: number): void => {
+    ctx.beginPath()
+    ctx.moveTo(x - size, y - size)
+    ctx.lineTo(x + size, y + size)
+    ctx.moveTo(x + size, y - size)
+    ctx.lineTo(x - size, y + size)
+    ctx.stroke()
+  }
+  const drawDeaths = (deaths: Death[], now: number): void => {
+    for (const death of deaths) {
+      const p = scene.project(death.x, death.z, 1)
+      if (!inView(p)) continue
+      const age = Math.max(0, Math.min(1, (now - death.at) / WINDOW_MS))
+      ctx.globalAlpha = 0.35 + 0.65 * (1 - age)
+      ctx.lineWidth = 5
+      ctx.strokeStyle = color.halo
+      drawCross(p, 4.5)
+      ctx.lineWidth = 2.2
+      ctx.strokeStyle = color.death
+      drawCross(p, 4.5)
+      hits.push({ x: p.x, y: p.y, death })
+    }
+    ctx.globalAlpha = 1
+  }
+
+  const drawTrail = (
+    track: Track,
+    from: number,
+    to: number,
+    stroke: string,
+    lineWidth: number
+  ): void => {
+    ctx.lineWidth = lineWidth
+    ctx.strokeStyle = stroke
+    let last: Projected | null = null
+    for (const point of track) {
+      if (point.at < from) continue
+      const end = point.at >= to
+      const at = end ? positionAt(track, to) : point
+      if (!at) return
+      const p = scene.project(at.x, at.z, 2)
+      if (last && point.linked) {
+        // older parts of a trail fade out
+        const age = (Math.min(point.at, to) - from) / (to - from)
+        ctx.globalAlpha = 0.12 + 0.88 * age
+        ctx.beginPath()
+        ctx.moveTo(last.x, last.y)
+        ctx.lineTo(p.x, p.y)
+        ctx.stroke()
+      }
+      if (end) break
+      last = p
+    }
+    ctx.globalAlpha = 1
+  }
+
+  // town names move out of the way of dots, and give up and cover them when
+  // there is no room
+  const drawTowns = (far: number): void => {
+    const size = far < 3_000 ? 17 : 14.5
+    ctx.font = `600 ${size}px ${family}`
+    for (const town of world.towns) {
+      const p = scene.project(town.x, town.z, 12)
+      if (!inView(p)) continue
+      const half = ctx.measureText(town.name).width / 2 + 4
+      let gap = 4
+      let least = Number.POSITIVE_INFINITY
+      for (const option of [4, 20, -14, 34, -28]) {
+        const top = p.y - option - 10
+        const blocked = covered([p.x - half, top, p.x + half, top + 19])
+        if (blocked < least) [gap, least] = [option, blocked]
+      }
+      label(town.name, p, {
+        weight: 600,
+        size,
+        color: color.name,
+        gap,
+        force: width > 700,
+      })
+    }
+  }
+  const drawPlaces = (far: number): void => {
+    let most = 3
+    if (far < 1_300) most = Number.POSITIVE_INFINITY
+    else if (far < 2_200) most = 20
+    else if (far < 3_200) most = 7
+    for (const place of places) {
+      if (place.rank > most) break
+      const p = scene.project(place.x, place.z, 8)
+      if (!inView(p)) continue
+      label(place.name, p, {
+        weight: 500,
+        size: 12.5,
+        color: place.safe ? color.safe : color.place,
+        gap: 4,
+      })
+    }
+  }
+  // along the south and west edges, and at the crossings once those are out of
+  // sight
+  const drawCoordinates = (far: number): void => {
+    const style = { weight: 500, size: 12.5, color: color.grid } as const
+    const last = Math.floor(world.limit / GRID_STEP) * GRID_STEP
+    for (let at = -last; at <= last; at += GRID_STEP) {
+      const south = scene.project(at, -world.limit)
+      const west = scene.project(-world.limit, at)
+      if (inView(south)) label(String(at), south, { ...style, gap: -12 })
+      if (inView(west)) label(String(at), west, { ...style, gap: 0 })
+      if (far > PLACES_WITHIN) continue
+      for (let z = -last; z <= last; z += GRID_STEP) {
+        const p = scene.project(at, z)
+        if (inView(p)) label(`${at}, ${z}`, p, { ...style, gap: 10 })
+      }
+    }
+  }
+
+  const draw = (view: OverlayView): void => {
+    const ratio = Math.min(2, window.devicePixelRatio)
+    width = canvas.clientWidth
+    height = canvas.clientHeight
+    if (
+      canvas.width !== Math.round(width * ratio) ||
+      canvas.height !== Math.round(height * ratio)
+    ) {
+      canvas.width = Math.round(width * ratio)
+      canvas.height = Math.round(height * ratio)
+    }
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    ctx.clearRect(0, 0, width, height)
+    ctx.lineCap = 'round'
+    hits = []
+    taken = []
+    const { tracks, selected, layers, shown } = view
+    const far = scene.distance()
+
+    if (layers.deaths) drawDeaths(view.deaths, shown)
+
+    const dots = view.online.flatMap((player) => {
+      const at = positionAt(tracks[player] ?? [], shown)
+      const p = at && scene.project(at.x, at.z, 2)
+      return p && inView(p) ? [{ player, p }] : []
+    })
+    if (far < TAILS_WITHIN) {
+      for (const { player } of dots) {
+        if (player === selected) continue
+        const track = tracks[player] ?? []
+        drawTrail(track, shown - TAIL_MS, shown, color.trail, 1.6)
+      }
+    }
+    if (selected !== null) {
+      const track = tracks[selected] ?? []
+      drawTrail(track, shown - WINDOW_MS, shown, color.selected, 3)
+    }
+    // the chosen one is named first and its dot is drawn last, on top
+    dots.sort((a, b) => {
+      return Number(b.player === selected) - Number(a.player === selected)
+    })
+    for (const { player, p } of [...dots].reverse()) {
+      const chosen = player === selected
+      taken.push([p.x - 5, p.y - 5, p.x + 5, p.y + 5])
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, chosen ? 7 : 4.6, 0, 7)
+      ctx.fillStyle = chosen ? color.selectedDot : color.player
+      ctx.fill()
+      ctx.lineWidth = chosen ? 4 : 2
+      ctx.strokeStyle = chosen ? color.selected : color.halo
+      ctx.stroke()
+      hits.push({ x: p.x, y: p.y, player })
+    }
+
+    if (layers.towns) drawTowns(far)
+    for (const { player, p } of dots) {
+      const chosen = player === selected
+      if (!chosen && (!layers.names || far > NAMES_WITHIN)) continue
+      label(view.names[player] ?? '', p, {
+        weight: chosen ? 600 : 500,
+        size: 13,
+        color: chosen ? color.selectedName : color.name,
+        gap: 10,
+        beside: true,
+        force: chosen,
+      })
+    }
+    if (layers.places && far < PLACES_WITHIN) drawPlaces(far)
+    if (world.grid) drawCoordinates(far)
+  }
+
+  return {
+    draw,
+    hitAt: (x, y) => {
+      let best: Hit | null = null
+      let least = 13
+      for (const hit of hits) {
+        const reach = 'player' in hit ? 3 : 0
+        const distance = Math.hypot(hit.x - x, hit.y - y) - reach
+        if (distance < least) [best, least] = [hit, distance]
+      }
+      return best
+    },
+  }
+}

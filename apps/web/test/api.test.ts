@@ -18,6 +18,19 @@ describe('apiFetch', () => {
     expect(init.signal).toBeInstanceOf(AbortSignal)
   })
 
+  it('waits longer when the caller asks for it', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        return new Response('{}')
+      })
+    )
+    await apiFetch('/api/maps', { method: 'PUT' }, 120_000)
+    expect(timeout).toHaveBeenCalledWith(120_000)
+    timeout.mockRestore()
+  })
+
   it('moves the retry header of a 429 into the body', async () => {
     vi.stubGlobal(
       'fetch',

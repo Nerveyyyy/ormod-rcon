@@ -59,7 +59,12 @@ export const ACTION_GROUPS = [
   {
     id: 'community',
     label: m.audit_group_community,
-    actions: ['community.update', 'member.require_password_change'],
+    actions: [
+      'community.update',
+      'member.require_password_change',
+      'map.upload',
+      'map.delete',
+    ],
   },
 ] as const
 
@@ -99,6 +104,8 @@ const ACTION_LABEL: Record<string, () => string> = {
   'community.update': m.audit_action_community_update,
   'member.require_password_change':
     m.audit_action_member_require_password_change,
+  'map.upload': m.audit_action_map_upload,
+  'map.delete': m.audit_action_map_delete,
 }
 
 // an action the web does not know yet shows as the api wrote it

@@ -7,6 +7,7 @@ import { TitleStrip } from '@/components/ui/title-strip'
 import { useCan } from '@/features/auth/permissions'
 import { CommunityForm } from '@/features/community/community-form'
 import { communityQueryOptions } from '@/features/community/queries'
+import { MapsSection } from '@/features/map/maps-section'
 import { CommunityCrumb } from '@/features/servers/crumbs'
 import { errorMessage } from '@/lib/errors'
 import { pageTitle } from '@/lib/page-title'
@@ -42,6 +43,7 @@ const Page = (): JSX.Element => {
               canEdit={canEdit}
               canEditIdentity={canEdit && canEditIdentity}
             />
+            {canEdit && <MapsSection />}
           </>
         )}
       </div>

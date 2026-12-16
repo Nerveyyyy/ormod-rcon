@@ -7,6 +7,7 @@ import {
   IconLayoutDashboard,
   IconListDetails,
   IconLogout,
+  IconMap2,
   IconPlus,
   IconRepeat,
   IconSettings,
@@ -40,6 +41,11 @@ export const NAV = [
     to: '/players',
     label: m.nav_players,
     icon: IconUsers,
+  },
+  {
+    to: '/map',
+    label: m.nav_map,
+    icon: IconMap2,
   },
   {
     to: '/bans',
@@ -348,7 +354,7 @@ export const Sidebar = ({
           {NAV.filter((item) => {
             if (item.to === '/members') return canSeeMembers
             if (item.to === '/automation') return canSchedule
-            if (['/players', '/bans', '/audit'].includes(item.to)) {
+            if (['/players', '/map', '/bans', '/audit'].includes(item.to)) {
               return canReadServers
             }
             return true

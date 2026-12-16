@@ -25,6 +25,8 @@ export class NetworkError extends Error {
 }
 
 const FETCH_TIMEOUT_MS = 15_000
+// for a map file on a slow connection
+export const FILE_TIMEOUT_MS = 120_000
 
 // better-fetch drops response headers from its errors, so a 429 carries its
 // wait in the body
@@ -44,8 +46,12 @@ const withRetryAfter = async (res: Response): Promise<Response> => {
   })
 }
 
-export const apiFetch: typeof fetch = async (input, init) => {
-  const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS)
+export const apiFetch = async (
+  input: RequestInfo | URL,
+  init?: RequestInit,
+  timeoutMs = FETCH_TIMEOUT_MS
+): Promise<Response> => {
+  const timeout = AbortSignal.timeout(timeoutMs)
   const signal = init?.signal
     ? AbortSignal.any([init.signal, timeout])
     : timeout
@@ -56,8 +62,21 @@ export const apiFetch: typeof fetch = async (input, init) => {
   }
 }
 
+export const toApiError = async (res: Response): Promise<ApiError> => {
+  const error = (await res.json().catch(() => {
+    return {}
+  })) as { message?: string; code?: string; retryAfter?: number }
+  return new ApiError(
+    res.status,
+    error.message ?? 'Request failed',
+    error.code,
+    error.retryAfter
+  )
+}
+
 interface ApiOptions {
   method?: string
+  timeoutMs?: number
   body?: unknown
   // an array repeats the key, for a filter that takes several values
   query?: Record<string, string | number | boolean | string[] | undefined>
@@ -66,7 +85,7 @@ interface ApiOptions {
 // JSON in and out for the dashboard's own endpoints
 export const api = async <T>(
   path: string,
-  { method = 'GET', body, query = {} }: ApiOptions = {}
+  { method = 'GET', body, query = {}, timeoutMs }: ApiOptions = {}
 ): Promise<T> => {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) {
@@ -75,23 +94,17 @@ export const api = async <T>(
     } else if (value !== undefined) params.set(key, String(value))
   }
   const search = params.size > 0 ? `?${params}` : ''
-  const res = await apiFetch(`${path}${search}`, {
-    method,
-    headers:
-      body === undefined ? undefined : { 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-  if (!res.ok) {
-    const error = (await res.json().catch(() => {
-      return {}
-    })) as { message?: string; code?: string; retryAfter?: number }
-    throw new ApiError(
-      res.status,
-      error.message ?? 'Request failed',
-      error.code,
-      error.retryAfter
-    )
-  }
+  const res = await apiFetch(
+    `${path}${search}`,
+    {
+      method,
+      headers:
+        body === undefined ? undefined : { 'content-type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    },
+    timeoutMs
+  )
+  if (!res.ok) throw await toApiError(res)
   if (res.status === 204) return undefined as T
   return (await res.json()) as T
 }

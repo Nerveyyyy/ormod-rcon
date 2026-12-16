@@ -17,6 +17,7 @@ import { Route as AppAccountRouteImport } from './routes/_app/account'
 import { Route as AppAuditRouteImport } from './routes/_app/audit'
 import { Route as AppAutomationRouteImport } from './routes/_app/automation'
 import { Route as AppBansRouteImport } from './routes/_app/bans'
+import { Route as AppMapRouteImport } from './routes/_app/map'
 import { Route as AppMembersRouteImport } from './routes/_app/members'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as InviteInvitationIdRouteImport } from './routes/invite.$invitationId'
@@ -68,6 +69,11 @@ const AppAutomationRoute = AppAutomationRouteImport.update({
 const AppBansRoute = AppBansRouteImport.update({
   id: '/bans',
   path: '/bans',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMapRoute = AppMapRouteImport.update({
+  id: '/map',
+  path: '/map',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMembersRoute = AppMembersRouteImport.update({
@@ -146,6 +152,7 @@ export interface FileRoutesByFullPath {
   '/audit': typeof AppAuditRoute
   '/automation': typeof AppAutomationRoute
   '/bans': typeof AppBansRoute
+  '/map': typeof AppMapRoute
   '/members': typeof AppMembersRoute
   '/settings': typeof AppSettingsRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
@@ -167,6 +174,7 @@ export interface FileRoutesByTo {
   '/audit': typeof AppAuditRoute
   '/automation': typeof AppAutomationRoute
   '/bans': typeof AppBansRoute
+  '/map': typeof AppMapRoute
   '/members': typeof AppMembersRoute
   '/settings': typeof AppSettingsRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
@@ -190,6 +198,7 @@ export interface FileRoutesById {
   '/_app/audit': typeof AppAuditRoute
   '/_app/automation': typeof AppAutomationRoute
   '/_app/bans': typeof AppBansRoute
+  '/_app/map': typeof AppMapRoute
   '/_app/members': typeof AppMembersRoute
   '/_app/settings': typeof AppSettingsRoute
   '/invite/$invitationId': typeof InviteInvitationIdRoute
@@ -215,6 +224,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/automation'
     | '/bans'
+    | '/map'
     | '/members'
     | '/settings'
     | '/invite/$invitationId'
@@ -236,6 +246,7 @@ export interface FileRouteTypes {
     | '/audit'
     | '/automation'
     | '/bans'
+    | '/map'
     | '/members'
     | '/settings'
     | '/invite/$invitationId'
@@ -258,6 +269,7 @@ export interface FileRouteTypes {
     | '/_app/audit'
     | '/_app/automation'
     | '/_app/bans'
+    | '/_app/map'
     | '/_app/members'
     | '/_app/settings'
     | '/invite/$invitationId'
@@ -338,6 +350,13 @@ declare module '@tanstack/react-router' {
       path: '/bans'
       fullPath: '/bans'
       preLoaderRoute: typeof AppBansRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/map': {
+      id: '/_app/map'
+      path: '/map'
+      fullPath: '/map'
+      preLoaderRoute: typeof AppMapRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/members': {
@@ -461,6 +480,7 @@ interface AppRouteChildren {
   AppAuditRoute: typeof AppAuditRoute
   AppAutomationRoute: typeof AppAutomationRoute
   AppBansRoute: typeof AppBansRoute
+  AppMapRoute: typeof AppMapRoute
   AppMembersRoute: typeof AppMembersRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -475,6 +495,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAuditRoute: AppAuditRoute,
   AppAutomationRoute: AppAutomationRoute,
   AppBansRoute: AppBansRoute,
+  AppMapRoute: AppMapRoute,
   AppMembersRoute: AppMembersRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,

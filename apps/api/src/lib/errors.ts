@@ -130,6 +130,12 @@ export const MemberNotFound = createError(
   'member not found',
   404
 )
+export const MapFileInvalid = createError(
+  'MAP_FILE_INVALID',
+  'this is not a map file the panel can read',
+  400
+)
+export const MapNotFound = createError('MAP_NOT_FOUND', 'map not found', 404)
 
 // every error above, so the web cannot miss a message for one
 export type ErrorCode = InstanceType<

@@ -42,6 +42,8 @@ const API_MESSAGES = {
   WATCH_NOT_FOUND: m.error_watch_not_found,
   INVITATION_NOT_FOUND: m.error_invitation_not_found,
   MEMBER_NOT_FOUND: m.error_member_not_found,
+  MAP_FILE_INVALID: m.error_map_file_invalid,
+  MAP_NOT_FOUND: m.error_map_not_found,
 } satisfies Record<ErrorCode, () => string>
 
 const insecureContext = (): string => {

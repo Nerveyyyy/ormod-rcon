@@ -15,7 +15,7 @@ declare module 'fastify' {
 }
 
 const asRecord = (value: unknown): Record<string, unknown> => {
-  return value !== null && typeof value === 'object'
+  return value !== null && typeof value === 'object' && !Buffer.isBuffer(value)
     ? (value as Record<string, unknown>)
     : {}
 }
