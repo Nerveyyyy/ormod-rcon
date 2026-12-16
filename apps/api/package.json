@@ -60,13 +60,13 @@
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/request-context": "^7.0.6",
     "@fastify/sensible": "^6.0.8",
-    "@fastify/sse": "^0.6.2",
+    "@fastify/sse": "^0.6.3",
     "@fastify/static": "^11.0.0",
-    "@fastify/swagger": "^9.9.5",
+    "@fastify/swagger": "^9.9.6",
     "@fastify/swagger-ui": "^6.1.5",
     "@fastify/type-provider-zod": "^1.0.4",
     "@fastify/under-pressure": "^9.2.2",
-    "@modelcontextprotocol/server": "^2.4.0",
+    "@modelcontextprotocol/server": "^2.5.0",
     "@ormod/auth": "workspace:*",
     "@ormod/database": "workspace:*",
     "@ormod/redis": "workspace:*",
@@ -80,7 +80,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@modelcontextprotocol/client": "^2.4.0",
+    "@modelcontextprotocol/client": "^2.5.0",
     "@ormod/config": "workspace:*",
     "@testcontainers/postgresql": "^12.2.2",
     "@testcontainers/redis": "^12.2.2",
@@ -88,7 +88,7 @@
     "better-auth": "^1.7.30",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   }
 }
