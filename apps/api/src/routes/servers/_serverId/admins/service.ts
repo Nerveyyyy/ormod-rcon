@@ -1,6 +1,7 @@
 import { hasRole } from '@ormod/auth'
 import { PermissionDenied } from '#lib/errors.js'
 import type { Handler } from '#lib/server.js'
+import { recordServerAdmin } from '#rcon/admins.js'
 import type {
   listAdminsSchema,
   removeAdminSchema,
@@ -20,6 +21,13 @@ export const setAdmin: Handler<typeof setAdminSchema> = async (
     throw new PermissionDenied()
   }
   await request.rcon.admins.set(steamId, permission)
+  await recordServerAdmin(
+    request.server.db,
+    request.member.organizationId,
+    request.params.serverId,
+    steamId,
+    permission
+  )
   return reply.code(204).send()
 }
 
@@ -39,5 +47,12 @@ export const removeAdmin: Handler<typeof removeAdminSchema> = async (
     throw new PermissionDenied()
   }
   await request.rcon.admins.remove(steamId)
+  await recordServerAdmin(
+    request.server.db,
+    request.member.organizationId,
+    request.params.serverId,
+    steamId,
+    null
+  )
   return reply.code(204).send()
 }

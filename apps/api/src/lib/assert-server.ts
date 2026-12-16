@@ -25,6 +25,16 @@ export const orgServers = (db: DbClient, organizationId: string) => {
     .where(eq(server.organizationId, organizationId))
 }
 
+export const orgServerIds = async (
+  db: DbClient,
+  organizationId: string
+): Promise<string[]> => {
+  const rows = await orgServers(db, organizationId)
+  return rows.map((row) => {
+    return row.id
+  })
+}
+
 export const assertServers = async (
   db: DbClient,
   organizationId: string,

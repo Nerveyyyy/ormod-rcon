@@ -11,6 +11,7 @@ import fp from 'fastify-plugin'
 import type { Rcon } from 'ormod-rcon'
 import { recordAudit } from '#lib/audit.js'
 import { sendKick } from '#lib/kick.js'
+import { recordServerAdmin } from '#rcon/admins.js'
 import type { ScheduleJob } from '#routes/schedules/schemas.js'
 
 type Row = typeof schedule.$inferSelect
@@ -219,6 +220,15 @@ export default fp(
             await run(client, job)
           } else {
             await run(client, job)
+          }
+          if (job.action === 'set_admin' || job.action === 'remove_admin') {
+            await recordServerAdmin(
+              db,
+              row.organizationId,
+              serverId,
+              job.params.steamId,
+              job.action === 'set_admin' ? job.params.permission : null
+            )
           }
         } catch (err) {
           log.error(

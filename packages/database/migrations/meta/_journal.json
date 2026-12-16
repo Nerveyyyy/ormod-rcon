@@ -43,6 +43,13 @@
       "when": 1797376500056,
       "tag": "0005_quick_slapstick",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797427422282,
+      "tag": "0006_far_senator_kelly",
+      "breakpoints": true
     }
   ]
 }

@@ -26,7 +26,7 @@ import {
   useSetAdmin,
 } from './queries'
 
-const PERMISSION_LABEL = {
+export const PERMISSION_LABEL = {
   operator: m.team_permission_operator,
   admin: m.team_permission_admin,
   server: m.team_permission_server,

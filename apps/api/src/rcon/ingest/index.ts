@@ -1,4 +1,5 @@
 import type { GameEvent } from 'ormod-rcon'
+import { syncAdmins } from '../admins.js'
 import { recordGameBan, recordGameUnban, syncBans } from '../bans.js'
 import type { RconHandlers } from '../manager.js'
 import { writeSave } from '../timeseries.js'
@@ -66,6 +67,9 @@ export const createIngest = (deps: IngestDeps): RconHandlers => {
       // outside the write chain, so a slow ban list cannot stall the events
       syncBans(db, ctx).catch((err: unknown) => {
         log.warn({ err, serverId: ctx.serverId }, 'could not sync bans')
+      })
+      syncAdmins(db, ctx).catch((err: unknown) => {
+        log.warn({ err, serverId: ctx.serverId }, 'could not sync admins')
       })
     },
 

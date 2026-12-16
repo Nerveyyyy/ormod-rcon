@@ -1,3 +1,4 @@
+import type { CommunityAdmins } from '@ormod/api/schemas/community/admins'
 import type { Invitation } from '@ormod/api/schemas/invitations'
 import type {
   ServerRoleGrant,
@@ -10,6 +11,8 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { refetchSession } from '@/features/auth/queries'
+import type { Permission } from '@/features/servers/team/queries'
+import { TEAM_KEY } from '@/features/servers/team/queries'
 import { ApiError, api } from '@/lib/api'
 import { authClient, unwrap } from '@/lib/auth-client'
 
@@ -242,6 +245,74 @@ export const useAcceptInvitation = () => {
     },
     onSuccess: (): Promise<void> => {
       return refetchSession(queryClient)
+    },
+  })
+}
+
+export const gameAdminsQueryOptions = queryOptions({
+  queryKey: [...MEMBERS_KEY, 'game-admins'],
+  queryFn: () => {
+    return api<CommunityAdmins>('/api/community/admins')
+  },
+})
+
+const invalidateGameAdmins = (
+  queryClient: ReturnType<typeof useQueryClient>
+): Promise<unknown> => {
+  return Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: gameAdminsQueryOptions.queryKey,
+    }),
+    queryClient.invalidateQueries({ queryKey: TEAM_KEY }),
+  ])
+}
+
+interface SaveResult {
+  saved: number
+  failed: string[]
+  error: unknown
+}
+
+// One call per Steam ID, one after another. A failure does not stop the rest.
+export const useSetGameAdmins = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      steamIds: string[]
+      permission: Permission
+    }): Promise<SaveResult> => {
+      const result: SaveResult = { saved: 0, failed: [], error: null }
+      for (const steamId of input.steamIds) {
+        try {
+          await api<unknown>(
+            `/api/community/admins/${encodeURIComponent(steamId)}`,
+            { method: 'PUT', body: { permission: input.permission } }
+          )
+          result.saved += 1
+        } catch (error) {
+          result.failed.push(steamId)
+          result.error ??= error
+        }
+      }
+      return result
+    },
+    onSettled: () => {
+      return invalidateGameAdmins(queryClient)
+    },
+  })
+}
+
+export const useRemoveGameAdmin = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (steamId: string) => {
+      return api<unknown>(
+        `/api/community/admins/${encodeURIComponent(steamId)}`,
+        { method: 'DELETE' }
+      )
+    },
+    onSuccess: () => {
+      return invalidateGameAdmins(queryClient)
     },
   })
 }

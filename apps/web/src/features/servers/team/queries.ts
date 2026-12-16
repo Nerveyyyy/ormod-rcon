@@ -11,7 +11,7 @@ import {
 import type { z } from 'zod'
 import { api } from '@/lib/api'
 
-const TEAM_KEY = ['servers', 'team'] as const
+export const TEAM_KEY = ['servers', 'team'] as const
 
 export type Admin = z.output<typeof AdminsResponse>['admins'][number]
 export type Permission = Admin['permission']

@@ -283,6 +283,58 @@
   "members_revoke_title": "Revoke the invite for {email}?",
   "members_revoke_description": "The link stops working. You can invite them again later.",
   "members_revoked": "Invite revoked.",
+  "members_tab_members": "Members",
+  "members_tab_admins": "In-game admins",
+  "game_admins_title": "In-game admins",
+  "game_admins_add": "Add admins",
+  "game_admins_add_title": "Add in-game admins",
+  "game_admins_add_description": "The level applies on every server of the community, including servers that connect later. It is the game's admin level, not the panel's Admin role.",
+  "game_admins_change_title": "Change the level of {name}",
+  "game_admins_give_title": "Give {name} a level on every server",
+  "game_admins_field_ids": "Steam IDs",
+  "game_admins_field_ids_hint": "One or more, separated by spaces, commas or new lines.",
+  "game_admins_error_ids_none": "Enter at least one Steam ID.",
+  "game_admins_error_ids_bad": "Not a Steam ID: {ids}",
+  "game_admins_field_level": "Level",
+  "game_admins_level_operator": "Kick players and send announcements.",
+  "game_admins_level_admin": "Everything an operator can do, plus spectate, teleport, ban, spawn items and use godmode.",
+  "game_admins_level_server": "Everything an admin can do, plus server settings and permissions. Only the owner can give this level.",
+  "game_admins_submit": "Save",
+  "game_admins_saving": "Saving...",
+  "game_admins_saved": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} in-game admin saved.",
+        "countPlural=other": "{count} in-game admins saved."
+      }
+    }
+  ],
+  "game_admins_column_level": "Level",
+  "game_admins_column_servers": "Servers",
+  "game_admins_per_server": "{levels}, set per server",
+  "game_admins_servers_none": "None connected",
+  "game_admins_servers_all": "All {total}",
+  "game_admins_servers_some": "{count} of {total}",
+  "game_admins_servers_differ": "Not at this level on {servers}",
+  "game_admins_action_change": "Change level",
+  "game_admins_action_give": "Give on every server",
+  "game_admins_action_remove": "Remove from every server",
+  "game_admins_remove_title": "Remove {name} as an in-game admin?",
+  "game_admins_remove_description": "They lose their level on every server. A server that is not connected removes it when it connects.",
+  "game_admins_removed": "In-game admin removed.",
+  "game_admins_empty": "No in-game admins yet.",
+  "game_admins_unreached": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} server is not connected. It gets this list when it connects.",
+        "countPlural=other": "{count} servers are not connected. They get this list when they connect."
+      }
+    }
+  ],
   "invite_title": "Join {community}",
   "invite_subtitle": "Create your account for {email}.",
   "invite_submit": "Create account",
@@ -1224,6 +1276,8 @@
   "audit_action_server_shutdown": "Shut down server",
   "audit_action_admin_set": "Set admin",
   "audit_action_admin_remove": "Removed admin",
+  "audit_action_community_admin_set": "Set in-game admin on every server",
+  "audit_action_community_admin_remove": "Removed in-game admin from every server",
   "audit_action_member_require_password_change": "Forced password change",
   "audit_action_whitelist_add": "Whitelisted",
   "audit_action_whitelist_remove": "Removed from whitelist",

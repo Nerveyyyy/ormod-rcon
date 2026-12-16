@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { NoContent, SteamId } from '#lib/schemas.js'
 import { PlayerParams, ServerParams } from '#routes/servers/schemas.js'
 
-const Permission = z.enum(PERMISSION_LEVELS)
+export const Permission = z.enum(PERMISSION_LEVELS)
 
 export const AdminsResponse = z.object({
   admins: z.array(z.object({ steamId: z.string(), permission: Permission })),

@@ -20,7 +20,14 @@ export const ACTION_GROUPS = [
   {
     id: 'access',
     label: m.audit_group_access,
-    actions: ['admin.set', 'admin.remove', 'whitelist.add', 'whitelist.remove'],
+    actions: [
+      'admin.set',
+      'admin.remove',
+      'community_admin.set',
+      'community_admin.remove',
+      'whitelist.add',
+      'whitelist.remove',
+    ],
   },
   {
     id: 'player',
@@ -80,6 +87,8 @@ const ACTION_LABEL: Record<string, () => string> = {
   'server.shutdown': m.audit_action_server_shutdown,
   'admin.set': m.audit_action_admin_set,
   'admin.remove': m.audit_action_admin_remove,
+  'community_admin.set': m.audit_action_community_admin_set,
+  'community_admin.remove': m.audit_action_community_admin_remove,
   'whitelist.add': m.audit_action_whitelist_add,
   'whitelist.remove': m.audit_action_whitelist_remove,
   'player.kick': m.audit_action_player_kick,
