@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.0](https://github.com/Nerveyyyy/ormod-rcon/compare/v0.3.0...v0.4.0) (2026-12-16)
+
+
+### Features
+
+* add a community setting for how often positions are saved ([8146971](https://github.com/Nerveyyyy/ormod-rcon/commit/814697103a61075d5234d6c0f9105eca6472b531))
+* add a live player map ([1f82038](https://github.com/Nerveyyyy/ormod-rcon/commit/1f82038d2588ec7437444fd2544ad0e1c527c30a))
+* chart the worst frame instead of average fps ([d9be005](https://github.com/Nerveyyyy/ormod-rcon/commit/d9be005dd123374a5537e00290a97976a50d3c62))
+* store player positions every 10 seconds ([51d201d](https://github.com/Nerveyyyy/ormod-rcon/commit/51d201d4cc17fa4d0eb8fcdd7211a496288bb547))
+
 ## [0.3.0](https://github.com/Nerveyyyy/ormod-rcon/compare/v0.2.0...v0.3.0) (2026-12-15)
 
 
