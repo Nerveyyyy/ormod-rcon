@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.0](https://github.com/Nerveyyyy/ormod-rcon/compare/v0.4.0...v0.5.0) (2026-12-16)
+
+
+### Features
+
+* add heat maps of deaths, visitors and time spent ([08f9a84](https://github.com/Nerveyyyy/ormod-rcon/commit/08f9a8463d6aadf1532945eb0fd012662c8903f0))
+* filter heat maps by player, cause of death and longest stay ([a54b36d](https://github.com/Nerveyyyy/ormod-rcon/commit/a54b36dec3c89b03b71f8f291499802bdd713974))
+* move a server's pages to a bar at the top ([4ad5741](https://github.com/Nerveyyyy/ormod-rcon/commit/4ad574153ffa92353b50812cfaca68cf447c2324))
+* set in-game admins for every server at once ([9fc0a1b](https://github.com/Nerveyyyy/ormod-rcon/commit/9fc0a1ba868f02d35fa838491331a8eb4c8fd450))
+
 ## [0.4.0](https://github.com/Nerveyyyy/ormod-rcon/compare/v0.3.0...v0.4.0) (2026-12-16)
 
 
