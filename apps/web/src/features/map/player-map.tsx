@@ -1,9 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { JSX, ReactNode } from 'react'
 import { useMemo, useRef, useState } from 'react'
 import { useCan } from '@/features/auth/permissions'
 import { communityQueryOptions } from '@/features/community/queries'
+import { teamsQueryOptions } from '@/features/players/queries'
+import { matesAt } from '@/features/players/team-history'
 import { liveQueryOptions } from '@/features/servers/queries'
 import { errorMessage } from '@/lib/errors'
 import { timeAgo } from '@/lib/time'
@@ -14,7 +16,7 @@ import { HeatPanel } from './heat-panel'
 import type { MapHandle } from './map-view'
 import { MapView } from './map-view'
 import { tracksOf } from './movement'
-import type { PlacedPlayer } from './player-panel'
+import type { PlacedPlayer, Teammate } from './player-panel'
 import { PlayerPanel } from './player-panel'
 import type { HeatFilters } from './queries'
 import {
@@ -27,6 +29,7 @@ import type { World } from './world'
 import { GRID_WORLD, placeAt } from './world'
 
 const STALE_MS = 60_000
+const TEAM_POLL_MS = 30_000
 
 const SettingsLink = ({ children }: { children: string }): JSX.Element => {
   return (
@@ -139,6 +142,32 @@ export const PlayerMap = ({
     }) ??
     (known && { ...known, index })
 
+  const teams = useInfiniteQuery({
+    ...teamsQueryOptions(serverId, steamId ?? ''),
+    enabled: steamId !== null && !filters,
+    refetchInterval: TEAM_POLL_MS,
+  })
+  const mates = useMemo((): Teammate[] | undefined => {
+    if (!teams.data || steamId === null) return
+    const items = teams.data.pages.flatMap((page) => {
+      return page.items
+    })
+    return matesAt(items, steamId, Number.POSITIVE_INFINITY).map((mate) => {
+      const here = online.find((player) => {
+        return player.steamId === mate.steamId
+      })
+      const seen = data?.players.findIndex((player) => {
+        return player.steamId === mate.steamId
+      })
+      return here ?? { ...mate, index: seen === -1 ? undefined : seen }
+    })
+  }, [teams.data, steamId, online, data])
+  const mateIndexes = useMemo(() => {
+    return (mates ?? []).flatMap(({ index: mate, place }) => {
+      return mate === undefined || place === undefined ? [] : [mate]
+    })
+  }, [mates])
+
   const select = (player: number | null): void => {
     setSteamId((player !== null && data?.players[player]?.steamId) || null)
   }
@@ -186,6 +215,7 @@ export const PlayerMap = ({
         tracks={tracks}
         online={onlineIndexes}
         selected={known ? index : null}
+        mates={known ? mateIndexes : []}
         onSelect={select}
         layer={
           filters && {
@@ -234,6 +264,7 @@ export const PlayerMap = ({
           serverId={serverId}
           online={online}
           selected={selected}
+          mates={mates}
           onSelect={(player) => {
             select(player)
             const at = player === null ? undefined : tracks[player]?.at(-1)

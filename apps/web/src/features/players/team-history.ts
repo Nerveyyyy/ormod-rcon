@@ -2,6 +2,25 @@ import type { PlayerTeam } from './queries'
 
 export type TeamMember = PlayerTeam['members'][number]
 
+// who shared a team with the player at a moment, Infinity for now
+export const matesAt = (
+  items: PlayerTeam[],
+  steamId: string,
+  at: number
+): TeamMember[] => {
+  const then = (span: Pick<TeamMember, 'joinedAt' | 'leftAt'>): boolean => {
+    return (
+      Date.parse(span.joinedAt) <= at &&
+      (span.leftAt === null || Date.parse(span.leftAt) > at)
+    )
+  }
+  return (
+    items.find(then)?.members.filter((member) => {
+      return member.steamId !== steamId && then(member)
+    }) ?? []
+  )
+}
+
 interface PastTeam {
   team: PlayerTeam
   // everyone but the player, each once

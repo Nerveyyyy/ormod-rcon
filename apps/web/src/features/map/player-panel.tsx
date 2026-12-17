@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { SectionHeading } from '@/components/ui/section-heading'
 import { onlinePlayersQueryOptions } from '@/features/servers/queries'
 import { dateTime } from '@/lib/time'
+import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
 
 export interface PlacedPlayer {
@@ -19,13 +20,68 @@ export interface PlacedPlayer {
   place?: string
 }
 
+// one who left a while ago has no number on the map
+export type Teammate = Omit<PlacedPlayer, 'index'> & { index?: number }
+
+interface TeamProps {
+  mates: Teammate[]
+  onSelect: (player: number) => void
+}
+
+const TeamList = ({ mates, onSelect }: TeamProps): JSX.Element => {
+  return (
+    <section aria-labelledby="map-team" className="mb-3">
+      <h4 id="map-team" className="text-[14.5px] text-muted">
+        {m.map_card_team()}
+      </h4>
+      <ul className="-mx-2">
+        {mates.map(({ index, steamId, name, place }) => {
+          return (
+            <li key={steamId}>
+              <button
+                type="button"
+                disabled={index === undefined}
+                onClick={() => {
+                  if (index !== undefined) onSelect(index)
+                }}
+                className="flex w-full items-center gap-2 rounded-[7px] px-2 py-1 text-left text-[14.5px] transition-colors duration-150 enabled:hover:bg-fg/4"
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'size-2 shrink-0 rounded-full',
+                    place === undefined ? 'bg-offline' : 'bg-(--map-mate)'
+                  )}
+                />
+                <span className="max-w-[60%] shrink-0 truncate font-medium">
+                  {name}
+                </span>
+                <span className="ml-auto truncate text-[13px] text-dim">
+                  {place ?? m.map_card_offline()}
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
 interface CardProps {
   serverId: string
   player: PlacedPlayer
-  onClose: () => void
+  // nothing until the answer is there
+  mates: Teammate[] | undefined
+  onSelect: (player: number | null) => void
 }
 
-const PlayerCard = ({ serverId, player, onClose }: CardProps): JSX.Element => {
+const PlayerCard = ({
+  serverId,
+  player,
+  mates,
+  onSelect,
+}: CardProps): JSX.Element => {
   const card = useRef<HTMLElement>(null)
   const { data: sessions } = useQuery(onlinePlayersQueryOptions(serverId))
   const joinedAt = sessions?.find((session) => {
@@ -52,7 +108,9 @@ const PlayerCard = ({ serverId, player, onClose }: CardProps): JSX.Element => {
           variant="plain"
           size="icon"
           aria-label={m.map_card_clear()}
-          onClick={onClose}
+          onClick={() => {
+            onSelect(null)
+          }}
         >
           <IconX aria-hidden="true" />
         </Button>
@@ -66,7 +124,16 @@ const PlayerCard = ({ serverId, player, onClose }: CardProps): JSX.Element => {
             <dd>{dateTime(joinedAt)}</dd>
           </>
         )}
+        {mates?.length === 0 && (
+          <>
+            <dt>{m.map_card_team()}</dt>
+            <dd>{m.map_card_team_none()}</dd>
+          </>
+        )}
       </dl>
+      {mates && mates.length > 0 && (
+        <TeamList mates={mates} onSelect={onSelect} />
+      )}
       <Button asChild size="sm" className="w-full">
         <Link to="/players/$steamId" params={{ steamId: player.steamId }}>
           {m.map_card_profile()}
@@ -80,6 +147,8 @@ interface Props {
   serverId: string
   online: PlacedPlayer[]
   selected: PlacedPlayer | undefined
+  // the team of the selected one
+  mates: Teammate[] | undefined
   onSelect: (player: number | null) => void
   // what stands in for the list when nobody is on it
   empty: string
@@ -91,6 +160,7 @@ export const PlayerPanel = ({
   serverId,
   online,
   selected,
+  mates,
   onSelect,
   empty,
   status,
@@ -125,9 +195,8 @@ export const PlayerPanel = ({
         <PlayerCard
           serverId={serverId}
           player={selected}
-          onClose={() => {
-            onSelect(null)
-          }}
+          mates={mates}
+          onSelect={onSelect}
         />
       )}
       {shown.length === 0 ? (

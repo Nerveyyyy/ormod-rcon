@@ -25,6 +25,7 @@ const LAYERS = {
   towns: m.map_layer_towns,
   places: m.map_layer_places,
   names: m.map_layer_names,
+  team: m.map_layer_team,
   deaths: m.map_layer_deaths,
   buildings: m.map_layer_buildings,
   trees: m.map_layer_trees,
@@ -33,7 +34,7 @@ const LAYERS = {
 type Layer = keyof typeof LAYERS
 type Layers = Record<Layer, boolean>
 const ALL_LAYERS = Object.keys(LAYERS) as Layer[]
-const LIVE_LAYERS: Layer[] = ['names', 'deaths']
+const LIVE_LAYERS: Layer[] = ['names', 'team', 'deaths']
 const STALE_HEAT = 0.4
 const SCENE_LAYERS = ['buildings', 'trees', 'contours'] as const
 
@@ -210,6 +211,8 @@ interface Props {
   tracks: Track[]
   online: number[]
   selected: number | null
+  // who to mark as the team of the selected one
+  mates: number[]
   onSelect: (player: number | null) => void
   // the heat map instead of the players
   layer: HeatLayer | undefined
@@ -228,6 +231,7 @@ export const MapView = ({
   tracks,
   online,
   selected,
+  mates,
   onSelect,
   layer,
   error,
@@ -250,6 +254,7 @@ export const MapView = ({
     towns: true,
     places: true,
     names: true,
+    team: true,
     deaths: true,
     buildings: true,
     trees: true,
@@ -265,7 +270,15 @@ export const MapView = ({
 
   // the frame loop reads these, so it needs no restart when they change
   useEffect(() => {
-    view.current = { names, tracks, online, selected, deaths, layers }
+    view.current = {
+      names,
+      tracks,
+      online,
+      selected,
+      mates: layers.team ? mates : [],
+      deaths,
+      layers,
+    }
     redraw.current = true
   })
 

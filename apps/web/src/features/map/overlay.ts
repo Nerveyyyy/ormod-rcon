@@ -20,6 +20,8 @@ export interface OverlayView {
   tracks: Track[]
   online: number[]
   selected: number | null
+  // the team of the selected one
+  mates: number[]
   deaths: Death[]
   layers: { towns: boolean; places: boolean; names: boolean; deaths: boolean }
   // the moment the dots stand at
@@ -63,6 +65,7 @@ export const createOverlay = (
   const color = {
     halo: token('--map-halo'),
     player: token('--map-player'),
+    mate: token('--map-mate'),
     trail: token('--map-trail'),
     selected: token('--map-selected'),
     selectedDot: token('--map-selected-dot'),
@@ -158,7 +161,8 @@ export const createOverlay = (
     from: number,
     to: number,
     stroke: string,
-    lineWidth: number
+    lineWidth: number,
+    strength = 1
   ): void => {
     ctx.lineWidth = lineWidth
     ctx.strokeStyle = stroke
@@ -172,7 +176,7 @@ export const createOverlay = (
       if (last && point.linked) {
         // older parts of a trail fade out
         const age = (Math.min(point.at, to) - from) / (to - from)
-        ctx.globalAlpha = 0.12 + 0.88 * age
+        ctx.globalAlpha = (0.12 + 0.88 * age) * strength
         ctx.beginPath()
         ctx.moveTo(last.x, last.y)
         ctx.lineTo(p.x, p.y)
@@ -182,6 +186,21 @@ export const createOverlay = (
       last = p
     }
     ctx.globalAlpha = 1
+  }
+
+  // how far up or down a name goes to stay clear of the ones beside it
+  const freeRow = (text: string, { x, y }: Projected, gap: number): number => {
+    ctx.font = `600 13px ${family}`
+    const left = x + gap - 4
+    const right = left + ctx.measureText(text).width + 8
+    let row = 0
+    let least = Number.POSITIVE_INFINITY
+    for (const option of [0, 19, -19, 38, -38]) {
+      const top = y + option - 10
+      const blocked = covered([left, top, right, top + 19])
+      if (blocked < least) [row, least] = [option, blocked]
+    }
+    return row
   }
 
   // town names move out of the way of dots, and give up and cover them when
@@ -260,7 +279,7 @@ export const createOverlay = (
     ctx.lineCap = 'round'
     hits = []
     taken = []
-    const { tracks, selected, layers, shown } = view
+    const { tracks, selected, mates, layers, shown } = view
     const far = scene.distance()
     const [small, large] = DOT_RADIUS
     const close = (DOT_FAR - far) / (DOT_FAR - DOT_NEAR)
@@ -275,25 +294,36 @@ export const createOverlay = (
     })
     if (far < TAILS_WITHIN) {
       for (const { player } of dots) {
-        if (player === selected) continue
+        if (player === selected || mates.includes(player)) continue
         const track = tracks[player] ?? []
         drawTrail(track, shown - TAIL_MS, shown, color.trail, 1.6)
       }
+    }
+    for (const player of mates) {
+      const track = tracks[player] ?? []
+      drawTrail(track, shown - WINDOW_MS, shown, color.mate, 2, 0.7)
     }
     if (selected !== null) {
       const track = tracks[selected] ?? []
       drawTrail(track, shown - WINDOW_MS, shown, color.selected, 3)
     }
-    // the chosen one is named first and its dot is drawn last, on top
+    // the chosen one is named first and its dot is drawn last, on top, with
+    // its team next
+    const rank = (player: number): number => {
+      if (player === selected) return 2
+      return mates.includes(player) ? 1 : 0
+    }
     dots.sort((a, b) => {
-      return Number(b.player === selected) - Number(a.player === selected)
+      return rank(b.player) - rank(a.player)
     })
     for (const { player, p } of [...dots].reverse()) {
       const chosen = player === selected
+      const mate = mates.includes(player)
       taken.push([p.x - radius, p.y - radius, p.x + radius, p.y + radius])
       ctx.beginPath()
-      ctx.arc(p.x, p.y, chosen ? radius + 1.5 : radius, 0, 7)
-      ctx.fillStyle = chosen ? color.selectedDot : color.player
+      ctx.arc(p.x, p.y, chosen || mate ? radius + 1.5 : radius, 0, 7)
+      ctx.fillStyle = mate ? color.mate : color.player
+      if (chosen) ctx.fillStyle = color.selectedDot
       ctx.fill()
       ctx.lineWidth = chosen ? 5 : 2.5
       ctx.strokeStyle = chosen ? color.selected : color.halo
@@ -303,16 +333,27 @@ export const createOverlay = (
 
     if (layers.towns) drawTowns(far)
     for (const { player, p } of dots) {
-      const chosen = player === selected
-      if (!chosen && (!layers.names || far > NAMES_WITHIN)) continue
-      label(view.names[player] ?? '', p, {
-        weight: chosen ? 600 : 500,
-        size: 13,
-        color: chosen ? color.selectedName : color.name,
-        gap: radius + 6,
-        beside: true,
-        force: chosen,
-      })
+      const text = view.names[player] ?? ''
+      const gap = radius + 6
+      if (rank(player) > 0) {
+        const at = { x: p.x, y: p.y + freeRow(text, p, gap) }
+        label(text, at, {
+          weight: 600,
+          size: 13,
+          color: player === selected ? color.selectedName : color.mate,
+          gap,
+          beside: true,
+          force: true,
+        })
+      } else if (layers.names && far <= NAMES_WITHIN) {
+        label(text, p, {
+          weight: 500,
+          size: 13,
+          color: color.name,
+          gap,
+          beside: true,
+        })
+      }
     }
     if (layers.places && far < PLACES_WITHIN) drawPlaces(far)
     if (world.grid) drawCoordinates(far)

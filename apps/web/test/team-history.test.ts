@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PlayerTeam } from '@/features/players/queries'
-import { teamHistory } from '@/features/players/team-history'
+import { matesAt, teamHistory } from '@/features/players/team-history'
 
 const ME = 'me'
 
@@ -107,5 +107,35 @@ describe('teamHistory', () => {
       })
     ).toEqual([true, false])
     expect(past[0]?.mates).toEqual([])
+  })
+})
+
+describe('matesAt', () => {
+  const left = '2026-12-02T10:00:00.000Z'
+  const items = [
+    team('now', { joinedAt: '2026-12-03T10:00:00.000Z' }, member(ME)),
+    team(
+      'before',
+      { leftAt: left },
+      member(ME, left),
+      member('a', '2026-12-01T12:00:00.000Z'),
+      member('b')
+    ),
+  ]
+  const idsAt = (at: number): string[] => {
+    return matesAt(items, ME, at).map((item) => {
+      return item.steamId
+    })
+  }
+
+  it('lists who was in the team at that moment', () => {
+    expect(idsAt(Date.parse('2026-12-01T11:00:00.000Z'))).toEqual(['a', 'b'])
+    expect(idsAt(Date.parse('2026-12-01T13:00:00.000Z'))).toEqual(['b'])
+  })
+
+  it('has nobody outside a team', () => {
+    expect(idsAt(Date.parse('2026-11-30T10:00:00.000Z'))).toEqual([])
+    expect(idsAt(Date.parse('2026-12-02T12:00:00.000Z'))).toEqual([])
+    expect(idsAt(Number.POSITIVE_INFINITY)).toEqual([])
   })
 })
