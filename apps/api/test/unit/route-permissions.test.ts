@@ -69,7 +69,7 @@ const TABLE: Record<string, string[]> = {
   'GET /api/servers/:serverId/players/:steamId/data': READ,
   'GET /api/servers/:serverId/players/:steamId/combat-log': READ,
   'GET /api/servers/:serverId/players/:steamId/inventory': READ,
-  'GET /api/servers/:serverId/players/:steamId/party': READ,
+  'GET /api/servers/:serverId/players/:steamId/teams': READ,
   'GET /api/bans': READ,
   'POST /api/bans': MODERATE,
   'GET /api/bans/:banId': READ,

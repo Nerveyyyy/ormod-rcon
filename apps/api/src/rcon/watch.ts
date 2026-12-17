@@ -44,12 +44,6 @@ const KINDS: {
     },
   },
   {
-    kind: 'party',
-    fetch: (rcon, steamId) => {
-      return rcon.players.party(steamId)
-    },
-  },
-  {
     kind: 'combatlog',
     fetch: (rcon, steamId) => {
       return rcon.players.combatLog(steamId)

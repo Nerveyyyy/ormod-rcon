@@ -5,8 +5,12 @@ import {
   eq,
   inArray,
   isNull,
+  player,
   playerSession,
   playerSnapshot,
+  playerTeam,
+  playerTeamMember,
+  sql,
 } from '@ormod/database'
 import type { Redis } from '@ormod/redis'
 import type { z } from 'zod'
@@ -22,10 +26,10 @@ import type {
   getPlayerCombatLogSchema,
   getPlayerDataSchema,
   getPlayerInventorySchema,
-  getPlayerPartySchema,
   kickPlayerSchema,
   listOnlinePlayersSchema,
   listPlayerSnapshotsSchema,
+  listPlayerTeamsSchema,
   messagePlayerSchema,
   PlayerSnapshot,
   teleportPlayerSchema,
@@ -139,14 +143,12 @@ export const unstickPlayer: Handler<typeof unstickPlayerSchema> = async (
 const SNAPSHOT_KINDS = {
   data: 'playerdata',
   inventory: 'inventory',
-  party: 'party',
   'combat-log': 'combatlog',
 } as const
 
 const KIND_NAMES = {
   playerdata: 'data',
   inventory: 'inventory',
-  party: 'party',
   combatlog: 'combat-log',
 } as const
 
@@ -187,8 +189,94 @@ export const listPlayerSnapshots: Handler<
       // the stored data was written from the typed game reads
       return toWire({
         ...item,
-        kind: KIND_NAMES[item.kind],
+        kind: KIND_NAMES[item.kind as SnapshotKind],
       }) as z.output<typeof PlayerSnapshot>
+    }),
+    nextCursor,
+  }
+}
+
+export const listPlayerTeams: Handler<typeof listPlayerTeamsSchema> = async (
+  request
+) => {
+  const { db } = request.server
+  const { serverId, steamId } = request.params
+  const { organizationId } = request.member
+  await assertServer(db, organizationId, serverId)
+  const { items, nextCursor } = await paginate(
+    request.query,
+    {
+      sortColumns: { joinedAt: playerTeamMember.joinedAt },
+      idColumn: playerTeamMember.id,
+      where: and(
+        eq(playerTeam.serverId, serverId),
+        eq(playerTeamMember.steamId, steamId)
+      ),
+    },
+    ({ where, orderBy, limit }) => {
+      return db
+        .select({
+          id: playerTeamMember.id,
+          teamId: playerTeam.id,
+          leaderSteamId: playerTeam.leaderSteamId,
+          joinedAt: playerTeamMember.joinedAt,
+          leftAt: playerTeamMember.leftAt,
+          disbandedAt: playerTeam.disbandedAt,
+          inferred: playerTeamMember.inferred,
+        })
+        .from(playerTeamMember)
+        .innerJoin(playerTeam, eq(playerTeam.id, playerTeamMember.teamId))
+        .where(where)
+        .orderBy(...orderBy)
+        .limit(limit)
+    }
+  )
+
+  const name = sql<string>`coalesce(${player.name}, ${playerTeamMember.name}, ${playerTeamMember.steamId})`
+  const mates = await db
+    .select({
+      id: playerTeamMember.id,
+      teamId: playerTeamMember.teamId,
+      steamId: playerTeamMember.steamId,
+      name,
+      joinedAt: playerTeamMember.joinedAt,
+      leftAt: playerTeamMember.leftAt,
+      inferred: playerTeamMember.inferred,
+    })
+    .from(playerTeamMember)
+    .leftJoin(
+      player,
+      and(
+        eq(player.organizationId, organizationId),
+        eq(player.steamId, playerTeamMember.steamId)
+      )
+    )
+    .where(
+      inArray(
+        playerTeamMember.teamId,
+        items.map((item) => {
+          return item.teamId
+        })
+      )
+    )
+    .orderBy(playerTeamMember.joinedAt, name)
+
+  return {
+    items: items.map((item) => {
+      const members = mates.filter((mate) => {
+        return (
+          mate.teamId === item.teamId &&
+          (mate.id === item.id ||
+            (mate.joinedAt.getTime() < (item.leftAt?.getTime() ?? Infinity) &&
+              (mate.leftAt?.getTime() ?? Infinity) > item.joinedAt.getTime()))
+        )
+      })
+      return {
+        ...toWire(item),
+        members: members.map(({ teamId: _teamId, ...mate }) => {
+          return toWire(mate)
+        }),
+      }
     }),
     nextCursor,
   }
@@ -281,24 +369,6 @@ export const getPlayerInventory: Handler<
     refresh: request.query.refresh,
     fetch: () => {
       return players.inventory(steamId)
-    },
-  })
-}
-
-export const getPlayerParty: Handler<typeof getPlayerPartySchema> = async (
-  request
-) => {
-  const { db, redis } = request.server
-  const { players } = request.rcon
-  const { serverId, steamId } = request.params
-  return readOnDemand(db, redis, {
-    serverId,
-    steamId,
-    kind: 'party',
-    userId: request.member.userId,
-    refresh: request.query.refresh,
-    fetch: () => {
-      return players.party(steamId)
     },
   })
 }

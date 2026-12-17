@@ -185,12 +185,6 @@ const READS: Omit<Action, 'audit'>[] = [
     path: `/players/${STEAM}/inventory`,
     cmd: 'playerinv',
   },
-  {
-    name: 'party',
-    method: 'GET',
-    path: `/players/${STEAM}/party`,
-    cmd: 'playerparty',
-  },
 ]
 
 const PLAYER_DATA = {
@@ -539,7 +533,6 @@ describe('/api/servers/:serverId', () => {
         path: `/players/${STEAM}/inventory`,
         cmd: 'playerinv',
       },
-      { kind: 'party', path: `/players/${STEAM}/party`, cmd: 'playerparty' },
     ])(
       'caches $kind and keeps a snapshot when the data changed',
       async (read) => {
@@ -562,16 +555,6 @@ describe('/api/servers/:serverId', () => {
                   parentId: 0,
                   slot: 1,
                   tags: [{ key: 'durability', value: '5' }],
-                },
-              ],
-            }
-          },
-          party: () => {
-            return {
-              parties: [
-                {
-                  leaderSteamId: STEAM,
-                  members: [{ steamId: STEAM, displayName: `Rook ${calls}` }],
                 },
               ],
             }

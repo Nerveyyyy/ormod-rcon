@@ -99,9 +99,6 @@ describe('watched players', () => {
     stub.handlers.set('playerinv', () => {
       return { steamId: id, nodes: [] }
     })
-    stub.handlers.set('playerparty', () => {
-      return { parties: [] }
-    })
   }
 
   const join = (serverId: string, id: string, left = false) => {
@@ -535,7 +532,7 @@ describe('watched players', () => {
   })
 
   describe('polling', () => {
-    it('snapshots all four kinds for an online watched player', async () => {
+    it('snapshots all three kinds for an online watched player', async () => {
       const { id: serverId, stub } = await online()
       const id = steamId()
       answerPlayer(stub, id)
@@ -551,7 +548,7 @@ describe('watched players', () => {
             return row.kind
           })
           .sort()
-      ).toEqual(['combatlog', 'inventory', 'party', 'playerdata'])
+      ).toEqual(['combatlog', 'inventory', 'playerdata'])
       for (const row of rows) {
         expect(row).toMatchObject({
           steamId: id,
@@ -601,7 +598,7 @@ describe('watched players', () => {
       const start = Date.now()
 
       await poll(start)
-      expect(await snapshots(serverId)).toHaveLength(4)
+      expect(await snapshots(serverId)).toHaveLength(3)
 
       const asked = () => {
         return stub.sent.filter((c) => {
@@ -613,12 +610,12 @@ describe('watched players', () => {
 
       await poll(start + 20 * MINUTE)
       expect(asked()).toBe(2)
-      expect(await snapshots(serverId)).toHaveLength(4)
+      expect(await snapshots(serverId)).toHaveLength(3)
 
       answerPlayer(stub, id, 40)
       await poll(start + 40 * MINUTE)
       const rows = await snapshots(serverId)
-      expect(rows).toHaveLength(5)
+      expect(rows).toHaveLength(4)
       expect(
         rows.filter((row) => {
           return row.kind === 'playerdata'
@@ -692,7 +689,7 @@ describe('watched players', () => {
         return {
           serverId,
           steamId: id,
-          kind: 'party' as const,
+          kind: 'inventory' as const,
           data: { days, polled },
           polled,
           createdAt: new Date(Date.now() - days * DAY_MS),

@@ -2,7 +2,10 @@ import { isDeepStrictEqual } from 'node:util'
 import type { DbClient } from '@ormod/database'
 import { and, desc, eq, playerSnapshot } from '@ormod/database'
 
-export type SnapshotKind = typeof playerSnapshot.$inferInsert.kind
+export type SnapshotKind = Exclude<
+  typeof playerSnapshot.$inferInsert.kind,
+  'party'
+>
 
 interface StoreOptions {
   polled?: boolean

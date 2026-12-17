@@ -16,6 +16,12 @@ export class StubRcon extends Rcon {
       },
     ],
     [
+      'playerparty',
+      () => {
+        return { parties: [] }
+      },
+    ],
+    [
       'getplayers',
       () => {
         return { players: [] }
@@ -51,12 +57,15 @@ export class StubRcon extends Rcon {
   }
 
   // Rcon emits the generic event and one named after the game event
-  gameEvent(event: GameEvent, id = 'event-id'): void {
+  gameEvent(
+    event: GameEvent,
+    id = 'event-id',
+    timestamp = new Date().toISOString()
+  ): void {
     const emit = this.emit.bind(this) as (
       name: string,
       ...args: unknown[]
     ) => boolean
-    const timestamp = new Date().toISOString()
     emit('event', event, timestamp, id)
     emit(event.name, event, timestamp, id)
   }

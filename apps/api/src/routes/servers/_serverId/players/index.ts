@@ -3,10 +3,10 @@ import {
   getPlayerCombatLogSchema,
   getPlayerDataSchema,
   getPlayerInventorySchema,
-  getPlayerPartySchema,
   kickPlayerSchema,
   listOnlinePlayersSchema,
   listPlayerSnapshotsSchema,
+  listPlayerTeamsSchema,
   messagePlayerSchema,
   teleportPlayerSchema,
   unstickPlayerSchema,
@@ -15,10 +15,10 @@ import {
   getPlayerCombatLog,
   getPlayerData,
   getPlayerInventory,
-  getPlayerParty,
   kickPlayer,
   listOnlinePlayers,
   listPlayerSnapshots,
+  listPlayerTeams,
   messagePlayer,
   teleportPlayer,
   unstickPlayer,
@@ -164,17 +164,17 @@ const players: FastifyPluginAsyncZod = async (fastify) => {
   )
 
   fastify.get(
-    '/:steamId/party',
+    '/:steamId/teams',
     {
       config: { permissions: { server: ['read'] } },
       schema: {
-        operationId: 'getPlayerParty',
+        operationId: 'listPlayerTeams',
         tags: ['players'],
-        summary: 'Get a player party from the game',
-        ...getPlayerPartySchema,
+        summary: 'List the teams a player has been in, newest first',
+        ...listPlayerTeamsSchema,
       },
     },
-    getPlayerParty
+    listPlayerTeams
   )
 }
 

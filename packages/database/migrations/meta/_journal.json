@@ -50,6 +50,13 @@
       "when": 1797427422282,
       "tag": "0006_far_senator_kelly",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797520080832,
+      "tag": "0007_fresh_black_tarantula",
+      "breakpoints": true
     }
   ]
 }

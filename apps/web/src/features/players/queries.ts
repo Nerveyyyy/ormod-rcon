@@ -19,9 +19,9 @@ import type {
 import type {
   CombatLogSnapshot,
   InventorySnapshot,
-  PartySnapshot,
   PlayerDataSnapshot,
   PlayerSnapshot,
+  PlayerTeam as PlayerTeamSchema,
 } from '@ormod/api/schemas/servers/_serverId/players'
 import type { QueryClient } from '@tanstack/react-query'
 import {
@@ -42,6 +42,7 @@ export type PlayerFlag = Player['flags'][number]
 export type PlayerProfile = z.output<typeof PlayerProfileSchema>
 export type Note = z.output<typeof NoteSchema>
 export type Watched = z.output<typeof WatchedPlayer>
+export type PlayerTeam = z.output<typeof PlayerTeamSchema>
 
 const playerPath = (steamId: string): string => {
   return `/api/players/${encodeURIComponent(steamId)}`
@@ -229,7 +230,6 @@ export const useUnwatchPlayer = () => {
 export interface Snapshots {
   data: z.output<typeof PlayerDataSnapshot>
   inventory: z.output<typeof InventorySnapshot>
-  party: z.output<typeof PartySnapshot>
   'combat-log': z.output<typeof CombatLogSnapshot>
 }
 
@@ -244,7 +244,6 @@ export interface SnapshotRow<K extends SnapshotKind>
 const HISTORY_LIMIT = {
   data: 20,
   inventory: 30,
-  party: 100,
   'combat-log': 10,
 } satisfies Record<SnapshotKind, number>
 
@@ -259,6 +258,22 @@ export const snapshotHistoryQueryOptions = <K extends SnapshotKind>(
       return api<{ items: SnapshotRow<K>[]; nextCursor: string | null }>(
         `${serverPlayerPath(serverId, steamId)}/snapshots`,
         { query: { kind, limit: HISTORY_LIMIT[kind], cursor: pageParam } }
+      )
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => {
+      return page.nextCursor ?? undefined
+    },
+  })
+}
+
+export const teamsQueryOptions = (serverId: string, steamId: string) => {
+  return infiniteQueryOptions({
+    queryKey: [...PLAYERS_KEY, 'teams', serverId, steamId],
+    queryFn: ({ pageParam }) => {
+      return api<{ items: PlayerTeam[]; nextCursor: string | null }>(
+        `${serverPlayerPath(serverId, steamId)}/teams`,
+        { query: { limit: 50, cursor: pageParam } }
       )
     },
     initialPageParam: undefined as string | undefined,

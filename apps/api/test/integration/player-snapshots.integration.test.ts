@@ -166,7 +166,7 @@ describe('player snapshots', () => {
       const body = (await list('kind=combat-log')).json() as Listed
       expect(body.items).toHaveLength(1)
       expect(body.items[0]).toMatchObject({ kind: 'combat-log', polled: true })
-      expect(((await list('kind=party')).json() as Listed).items).toEqual([])
+      expect((await list('kind=party')).statusCode).toBe(400)
     })
 
     it('sorts oldest first and follows the cursor', async () => {

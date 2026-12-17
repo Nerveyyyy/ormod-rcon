@@ -7,6 +7,7 @@ import { activityHandlers } from './activity.js'
 import { gameAuditHandlers } from './game-audit.js'
 import { positionHandlers } from './positions.js'
 import { sessionHandlers } from './sessions.js'
+import { teamHandlers } from './teams.js'
 import type { EventHandlers, IngestDeps } from './types.js'
 
 type AnyHandler = (
@@ -21,9 +22,13 @@ export const createIngest = (deps: IngestDeps): RconHandlers => {
   const sessions = sessionHandlers(deps)
   const audit = gameAuditHandlers(deps)
   const positions = positionHandlers(deps)
+  const teams = teamHandlers(deps)
 
   const handlers: EventHandlers = {
     ...activityHandlers(deps),
+    'team.create': teams['team.create'],
+    'team.join': teams['team.join'],
+    'team.leave': teams['team.leave'],
     'player.join': sessions['player.join'],
     'player.leave': sessions['player.leave'],
     'player.kick': audit['player.kick'],
@@ -64,6 +69,11 @@ export const createIngest = (deps: IngestDeps): RconHandlers => {
     onReady: async (ctx) => {
       positions.reset(ctx.serverId)
       await sessions.reconcile(ctx)
+      try {
+        await teams.reconcile(ctx)
+      } catch (err) {
+        log.warn({ err, serverId: ctx.serverId }, 'could not reconcile teams')
+      }
       // outside the write chain, so a slow ban list cannot stall the events
       syncBans(db, ctx).catch((err: unknown) => {
         log.warn({ err, serverId: ctx.serverId }, 'could not sync bans')

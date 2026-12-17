@@ -18,6 +18,7 @@ export const snapshotKindEnum = pgEnum('snapshot_kind', [
   'playerdata',
   'combatlog',
   'inventory',
+  // unused, kept because postgres cannot drop an enum value in place
   'party',
 ])
 
