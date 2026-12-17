@@ -10,6 +10,14 @@ export type LeaveReason =
   | 'shutdown'
   | 'disconnected'
 
+// frequency is empty when the player is offline
+interface TeamEvent<N extends string> {
+  name: N
+  steamId: string
+  leaderSteamId: string
+  frequency: string
+}
+
 export interface Events {
   'player.join': {
     name: 'player.join'
@@ -50,6 +58,9 @@ export interface Events {
     steamId: string
     permission: string
   }
+  'team.create': TeamEvent<'team.create'>
+  'team.join': TeamEvent<'team.join'>
+  'team.leave': TeamEvent<'team.leave'>
   'anticheat.alert': {
     name: 'anticheat.alert'
     steamId: string
