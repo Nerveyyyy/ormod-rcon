@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/Nerveyyyy/ormod-rcon/compare/v0.5.0...v0.6.0) (2026-12-17)
+
+
+### Features
+
+* keep a history of every player's teams ([e939ea3](https://github.com/Nerveyyyy/ormod-rcon/commit/e939ea391e4a84fe1e0f9d48c1d50dde6f581ffb))
+
 ## [0.5.0](https://github.com/Nerveyyyy/ormod-rcon/compare/v0.4.0...v0.5.0) (2026-12-16)
 
 
