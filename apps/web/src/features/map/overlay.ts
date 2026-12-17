@@ -9,6 +9,11 @@ const GRID_STEP = 250
 const NAMES_WITHIN = 3_400
 const PLACES_WITHIN = 4_600
 const TAILS_WITHIN = 5_200
+// a dot grows from the first to the second as the camera comes closer, so a
+// full town stays apart from far away
+const DOT_RADIUS = [6.5, 9] as const
+const DOT_FAR = 6_500
+const DOT_NEAR = 1_500
 
 export interface OverlayView {
   names: string[]
@@ -85,6 +90,7 @@ export const createOverlay = (
 
   let hits: Hit[] = []
   let taken: Box[] = []
+  let radius = 0
   let width = 0
   let height = 0
 
@@ -256,6 +262,9 @@ export const createOverlay = (
     taken = []
     const { tracks, selected, layers, shown } = view
     const far = scene.distance()
+    const [small, large] = DOT_RADIUS
+    const close = (DOT_FAR - far) / (DOT_FAR - DOT_NEAR)
+    radius = small + (large - small) * Math.max(0, Math.min(1, close))
 
     if (layers.deaths) drawDeaths(view.deaths, shown)
 
@@ -281,12 +290,12 @@ export const createOverlay = (
     })
     for (const { player, p } of [...dots].reverse()) {
       const chosen = player === selected
-      taken.push([p.x - 5, p.y - 5, p.x + 5, p.y + 5])
+      taken.push([p.x - radius, p.y - radius, p.x + radius, p.y + radius])
       ctx.beginPath()
-      ctx.arc(p.x, p.y, chosen ? 7 : 4.6, 0, 7)
+      ctx.arc(p.x, p.y, chosen ? radius + 1.5 : radius, 0, 7)
       ctx.fillStyle = chosen ? color.selectedDot : color.player
       ctx.fill()
-      ctx.lineWidth = chosen ? 4 : 2
+      ctx.lineWidth = chosen ? 5 : 2.5
       ctx.strokeStyle = chosen ? color.selected : color.halo
       ctx.stroke()
       hits.push({ x: p.x, y: p.y, player })
@@ -300,7 +309,7 @@ export const createOverlay = (
         weight: chosen ? 600 : 500,
         size: 13,
         color: chosen ? color.selectedName : color.name,
-        gap: 10,
+        gap: radius + 6,
         beside: true,
         force: chosen,
       })
@@ -315,7 +324,7 @@ export const createOverlay = (
       let best: Hit | null = null
       let least = 13
       for (const hit of hits) {
-        const reach = 'player' in hit ? 3 : 0
+        const reach = 'player' in hit ? radius - 2 : 0
         const distance = Math.hypot(hit.x - x, hit.y - y) - reach
         if (distance < least) [best, least] = [hit, distance]
       }
