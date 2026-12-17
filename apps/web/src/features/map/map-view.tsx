@@ -6,16 +6,17 @@ import {
 } from '@tabler/icons-react'
 import type { ComponentProps, JSX, PointerEvent, ReactNode, Ref } from 'react'
 import { useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
-import { timeAgo } from '@/lib/time'
+import { clock, timeAgo } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
 import type { Heat } from './heat'
 import { heatTokens } from './heat'
 import type { Death, Glide, Movement, Track } from './movement'
-import { glideTo, shownAt } from './movement'
+import { glideTo, lastAt, shownAt, WINDOW_MS } from './movement'
 import type { Hit, Overlay, OverlayView } from './overlay'
 import { createOverlay } from './overlay'
 import type { Scene } from './scene'
+import type { Encounter } from './timeline'
 import type { World } from './world'
 
 export const FLOAT =
@@ -194,6 +195,16 @@ interface HeatLayer {
   ) => [title: string, place: string, ...lines: string[]] | undefined
 }
 
+interface Replay {
+  // where the window starts
+  from: number
+  // the playhead at an animation frame
+  timeAt: (now: number) => number
+  // who was on the server then
+  playersAt: (at: number) => number[]
+  encounters: Encounter[]
+}
+
 interface Pointer {
   x: number
   y: number
@@ -216,6 +227,8 @@ interface Props {
   onSelect: (player: number | null) => void
   // the heat map instead of the players
   layer: HeatLayer | undefined
+  // a window of the past instead of now
+  replay: Replay | undefined
   // why there is nothing to draw
   error: string | undefined
   notice: ReactNode
@@ -234,6 +247,7 @@ export const MapView = ({
   mates,
   onSelect,
   layer,
+  replay,
   error,
   notice,
   bar,
@@ -244,8 +258,13 @@ export const MapView = ({
   const scene = useRef<Scene>(null)
   const overlay = useRef<Overlay>(null)
   const glide = useRef<Glide>(null)
-  const view = useRef<Omit<OverlayView, 'shown'>>(null)
+  const view = useRef<
+    Omit<OverlayView, 'encounters' | 'from' | 'shown'> & {
+      replay: Replay | undefined
+    }
+  >(null)
   const redraw = useRef(true)
+  const drawn = useRef(0)
   const pressed = useRef<{ x: number; y: number }>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [tilted, setTilted] = useState(false)
@@ -278,6 +297,7 @@ export const MapView = ({
       mates: layers.team ? mates : [],
       deaths,
       layers,
+      replay,
     }
     redraw.current = true
   })
@@ -308,13 +328,27 @@ export const MapView = ({
         box.current,
         token('--map-backdrop'),
         (now, moved) => {
-          const { current } = glide
-          const shown = current ? shownAt(current, now) : Date.now()
-          const gliding = current !== null && shown < current.to
-          if (!view.current || !(moved || gliding || redraw.current)) return
-          // once more after the last step, so the dots end on the frame
-          redraw.current = gliding
-          overlay.current?.draw({ ...view.current, shown })
+          if (!view.current) return
+          const { replay: past, ...live } = view.current
+          const moving = past ?? glide.current
+          let shown = Date.now()
+          if (past) shown = past.timeAt(now)
+          else if (glide.current) shown = shownAt(glide.current, now)
+          const passed = moving !== null && shown !== drawn.current
+          if (!(moved || passed || redraw.current)) return
+          redraw.current = false
+          drawn.current = shown
+          overlay.current?.draw({
+            ...live,
+            ...(past && {
+              online: past.playersAt(shown),
+              // the ones after the playhead have not happened yet
+              deaths: live.deaths.slice(0, lastAt(live.deaths, shown) + 1),
+            }),
+            encounters: past?.encounters ?? [],
+            from: past?.from ?? shown - WINDOW_MS,
+            shown,
+          })
         }
       )
       overlay.current = createOverlay(marks.current, world, scene.current)
@@ -386,7 +420,7 @@ export const MapView = ({
   })
 
   return (
-    <div className="relative isolate min-h-0 min-w-0 overflow-hidden bg-[var(--map-backdrop)]">
+    <div className="relative isolate min-h-0 min-w-0 flex-1 overflow-hidden bg-[var(--map-backdrop)]">
       <section
         ref={box}
         aria-label={m.map_label()}
@@ -434,11 +468,15 @@ export const MapView = ({
             {'death' in hit && (
               <>
                 <span>{deathLine(hit.death, names)}</span>
-                <span>{timeAgo(new Date(hit.death.at).toISOString())}</span>
+                <span>
+                  {replay
+                    ? clock(hit.death.at, true)
+                    : timeAgo(new Date(hit.death.at).toISOString())}
+                </span>
               </>
             )}
             {'player' in hit && hit.player !== selected && (
-              <span>{m.map_trail_hint()}</span>
+              <span>{replay ? m.map_timeline_hint() : m.map_trail_hint()}</span>
             )}
           </Tooltip>
         )}

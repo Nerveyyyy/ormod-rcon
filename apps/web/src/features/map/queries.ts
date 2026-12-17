@@ -20,7 +20,7 @@ import { openMap } from './world'
 const MAP_KEY = ['map'] as const
 
 // a week of positions takes the database a while
-const HEAT_TIMEOUT_MS = 60_000
+const LONG_TIMEOUT_MS = 60_000
 const HOUR_MS = 3_600_000
 const RANGE_MS: Record<HeatRange, number> = {
   '1h': HOUR_MS,
@@ -76,6 +76,28 @@ export const movementQueryOptions = (serverId: string) => {
   })
 }
 
+// one window of the past, as it came. Six hours of a full server are large, so
+// one that is out of sight goes soon.
+export const windowQueryOptions = (
+  serverId: string,
+  window: { from: number; to: number } | undefined
+) => {
+  return queryOptions({
+    queryKey: [...MAP_KEY, 'window', serverId, window],
+    queryFn: window
+      ? () => {
+          return api<MovementResponse>(
+            `/api/servers/${encodeURIComponent(serverId)}/movement`,
+            { query: { ...window }, timeoutMs: LONG_TIMEOUT_MS }
+          )
+        }
+      : skipToken,
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: 60_000,
+    structuralSharing: false,
+  })
+}
+
 export interface HeatFilters {
   // every server of the community when left out
   serverId: string | undefined
@@ -106,7 +128,7 @@ export const heatQueryOptions = (filters: HeatFilters | undefined) => {
               longestStays: kind === 'time' ? !hideStays : undefined,
               by,
             },
-            timeoutMs: HEAT_TIMEOUT_MS,
+            timeoutMs: LONG_TIMEOUT_MS,
           })
           return openHeat(answer, kind)
         }

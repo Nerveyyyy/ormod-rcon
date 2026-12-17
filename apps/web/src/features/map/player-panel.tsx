@@ -2,7 +2,7 @@ import { IconX } from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { JSX, ReactNode } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { SearchInput } from '@/components/data-table/search-input'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -23,48 +23,61 @@ export interface PlacedPlayer {
 // one who left a while ago has no number on the map
 export type Teammate = Omit<PlacedPlayer, 'index'> & { index?: number }
 
-interface TeamProps {
-  mates: Teammate[]
-  onSelect: (player: number) => void
+interface CardListProps {
+  title: string
+  children: ReactNode
 }
 
-const TeamList = ({ mates, onSelect }: TeamProps): JSX.Element => {
+export const CardList = ({ title, children }: CardListProps): JSX.Element => {
+  const id = useId()
   return (
-    <section aria-labelledby="map-team" className="mb-3">
-      <h4 id="map-team" className="text-[14.5px] text-muted">
-        {m.map_card_team()}
+    <section aria-labelledby={id} className="mb-3">
+      <h4 id={id} className="text-[14.5px] text-muted">
+        {title}
       </h4>
-      <ul className="-mx-2">
-        {mates.map(({ index, steamId, name, place }) => {
-          return (
-            <li key={steamId}>
-              <button
-                type="button"
-                disabled={index === undefined}
-                onClick={() => {
-                  if (index !== undefined) onSelect(index)
-                }}
-                className="flex w-full items-center gap-2 rounded-[7px] px-2 py-1 text-left text-[14.5px] transition-colors duration-150 enabled:hover:bg-fg/4"
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'size-2 shrink-0 rounded-full',
-                    place === undefined ? 'bg-offline' : 'bg-(--map-mate)'
-                  )}
-                />
-                <span className="max-w-[60%] shrink-0 truncate font-medium">
-                  {name}
-                </span>
-                <span className="ml-auto truncate text-[13px] text-dim">
-                  {place ?? m.map_card_offline()}
-                </span>
-              </button>
-            </li>
-          )
-        })}
-      </ul>
+      {children}
     </section>
+  )
+}
+
+const DOTS = {
+  mate: 'bg-(--map-mate)',
+  player: 'bg-(--map-player)',
+  offline: 'bg-offline',
+}
+
+interface PersonProps {
+  name: string
+  dot: keyof typeof DOTS
+  detail: string
+  // nothing to select for one the map never showed
+  onSelect: (() => void) | undefined
+}
+
+export const CardPerson = ({
+  name,
+  dot,
+  detail,
+  onSelect,
+}: PersonProps): JSX.Element => {
+  return (
+    <li>
+      <button
+        type="button"
+        disabled={!onSelect}
+        onClick={onSelect}
+        className="flex w-full items-center gap-2 rounded-[7px] px-2 py-1 text-left text-[14.5px] transition-colors duration-150 enabled:hover:bg-fg/4"
+      >
+        <span
+          aria-hidden="true"
+          className={cn('size-2 shrink-0 rounded-full', DOTS[dot])}
+        />
+        <span className="max-w-[60%] shrink-0 truncate font-medium">
+          {name}
+        </span>
+        <span className="ml-auto truncate text-[13px] text-dim">{detail}</span>
+      </button>
+    </li>
   )
 }
 
@@ -74,6 +87,8 @@ interface CardProps {
   // nothing until the answer is there
   mates: Teammate[] | undefined
   onSelect: (player: number | null) => void
+  // the timeline's kills and deaths, and who was near
+  past: { encounters: ReactNode; nearby: ReactNode } | undefined
 }
 
 const PlayerCard = ({
@@ -81,6 +96,7 @@ const PlayerCard = ({
   player,
   mates,
   onSelect,
+  past,
 }: CardProps): JSX.Element => {
   const card = useRef<HTMLElement>(null)
   const { data: sessions } = useQuery(onlinePlayersQueryOptions(serverId))
@@ -118,7 +134,7 @@ const PlayerCard = ({
       <dl className="mt-2 mb-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-[5px] text-[14.5px] [&_dd]:text-right [&_dd]:font-medium [&_dt]:text-muted">
         <dt>{m.map_card_where()}</dt>
         <dd>{player.place ?? m.map_card_offline()}</dd>
-        {player.place !== undefined && joinedAt && (
+        {!past && player.place !== undefined && joinedAt && (
           <>
             <dt>{m.map_card_since()}</dt>
             <dd>{dateTime(joinedAt)}</dd>
@@ -131,9 +147,31 @@ const PlayerCard = ({
           </>
         )}
       </dl>
+      {past?.encounters}
       {mates && mates.length > 0 && (
-        <TeamList mates={mates} onSelect={onSelect} />
+        <CardList title={m.map_card_team()}>
+          <ul className="-mx-2">
+            {mates.map(({ index, steamId, name, place }) => {
+              return (
+                <CardPerson
+                  key={steamId}
+                  name={name}
+                  dot={place === undefined ? 'offline' : 'mate'}
+                  detail={place ?? m.map_card_offline()}
+                  onSelect={
+                    index === undefined
+                      ? undefined
+                      : () => {
+                          onSelect(index)
+                        }
+                  }
+                />
+              )
+            })}
+          </ul>
+        </CardList>
       )}
+      {past?.nearby}
       <Button asChild size="sm" className="w-full">
         <Link to="/players/$steamId" params={{ steamId: player.steamId }}>
           {m.map_card_profile()}
@@ -143,8 +181,9 @@ const PlayerCard = ({
   )
 }
 
-interface Props {
+interface Props extends Pick<CardProps, 'past'> {
   serverId: string
+  title: string
   online: PlacedPlayer[]
   selected: PlacedPlayer | undefined
   // the team of the selected one
@@ -158,12 +197,14 @@ interface Props {
 
 export const PlayerPanel = ({
   serverId,
+  title,
   online,
   selected,
   mates,
   onSelect,
   empty,
   status,
+  past,
 }: Props): JSX.Element => {
   const [find, setFind] = useState('')
   const needle = find.trim().toLowerCase()
@@ -177,9 +218,9 @@ export const PlayerPanel = ({
     >
       <SectionHeading
         id="map-online"
-        title={m.map_online()}
+        title={title}
         count={online.length}
-        className="px-5 pt-3 pb-1.5 max-nav:px-4 max-nav:pt-1.5 max-nav:pb-0.5"
+        className="shrink-0 px-5 pt-3 pb-1.5 max-nav:px-4 max-nav:pt-1.5 max-nav:pb-0.5"
       />
       {status && (
         <p className="px-5 pb-3 text-sm text-muted max-nav:px-4">{status}</p>
@@ -189,7 +230,7 @@ export const PlayerPanel = ({
         onChange={setFind}
         label={m.map_search()}
         placeholder={m.map_search()}
-        className="mx-5 mb-2.5 max-nav:mx-4 max-nav:mb-2"
+        className="mx-5 mb-2.5 shrink-0 max-nav:mx-4 max-nav:mb-2"
       />
       {selected && (
         <PlayerCard
@@ -197,6 +238,7 @@ export const PlayerPanel = ({
           player={selected}
           mates={mates}
           onSelect={onSelect}
+          past={past}
         />
       )}
       {shown.length === 0 ? (

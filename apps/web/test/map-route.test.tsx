@@ -95,6 +95,36 @@ vi.stubGlobal(
 afterEach(cleanup)
 
 describe('/map', () => {
+  it('opens the timeline from the url', async () => {
+    const history = open(
+      '/map?view=timeline&player=%221%22&from=1797530000000&span=3h&at=1797531000000'
+    )
+    await options()
+    expect(playerMap).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        steamId: '1',
+        filters: undefined,
+        past: { from: 1_797_530_000_000, span: '3h', at: 1_797_531_000_000 },
+      })
+    )
+    act(() => {
+      playerMap.mock.lastCall![0].onPastChange({ from: undefined, span: '1h' })
+    })
+    await waitFor(() => {
+      expect(history.location.search).toBe('?view=timeline&player=%221%22')
+    })
+  })
+
+  it('drops what is not a moment or a span', async () => {
+    open('/map?view=timeline&from=-5&span=9h&at=9e99')
+    await options()
+    expect(playerMap).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        past: { from: undefined, span: '1h', at: undefined },
+      })
+    )
+  })
+
   it('offers all servers in the heat map only', async () => {
     const history = open('/map')
     expect(await options()).toEqual(['Alpha', 'Bravo'])

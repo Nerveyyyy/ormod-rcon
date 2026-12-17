@@ -1,9 +1,13 @@
+import { m } from '@/paraglide/messages.js'
 import type { Death, Track } from './movement'
-import { positionAt, WINDOW_MS } from './movement'
+import { lastAt, positionAt, WINDOW_MS } from './movement'
 import type { Projected, Scene } from './scene'
+import type { Encounter } from './timeline'
 import type { World } from './world'
 
 const TAIL_MS = 2 * 60_000
+// how long before and after a kill the line between the two is there
+const ENCOUNTER_MS = 30_000
 const GRID_STEP = 250
 // camera distances in metres at which detail comes in
 const NAMES_WITHIN = 3_400
@@ -24,6 +28,10 @@ export interface OverlayView {
   mates: number[]
   deaths: Death[]
   layers: { towns: boolean; places: boolean; names: boolean; deaths: boolean }
+  // kills and deaths of the selected one, in the timeline
+  encounters: Encounter[]
+  // where the way of the selected one starts
+  from: number
   // the moment the dots stand at
   shown: number
 }
@@ -93,6 +101,8 @@ export const createOverlay = (
 
   let hits: Hit[] = []
   let taken: Box[] = []
+  // where the names start in it, after the dots
+  let firstName = 0
   let radius = 0
   let width = 0
   let height = 0
@@ -100,9 +110,10 @@ export const createOverlay = (
   const inView = ({ x, y, visible }: Projected): boolean => {
     return visible && x > -30 && y > -30 && x < width + 30 && y < height + 30
   }
-  const covered = (box: Box): number => {
-    return taken.filter((other) => {
+  const covered = (box: Box, first = 0): number => {
+    return taken.filter((other, i) => {
       return (
+        i >= first &&
         box[0] < other[2] &&
         box[2] > other[0] &&
         box[1] < other[3] &&
@@ -139,11 +150,11 @@ export const createOverlay = (
     ctx.lineTo(x - size, y + size)
     ctx.stroke()
   }
-  const drawDeaths = (deaths: Death[], now: number): void => {
+  const drawDeaths = (deaths: Death[], from: number, now: number): void => {
     for (const death of deaths) {
       const p = scene.project(death.x, death.z, 1)
       if (!inView(p)) continue
-      const age = Math.max(0, Math.min(1, (now - death.at) / WINDOW_MS))
+      const age = Math.max(0, Math.min(1, (now - death.at) / (now - from)))
       ctx.globalAlpha = 0.35 + 0.65 * (1 - age)
       ctx.lineWidth = 5
       ctx.strokeStyle = color.halo
@@ -162,21 +173,21 @@ export const createOverlay = (
     to: number,
     stroke: string,
     lineWidth: number,
-    strength = 1
+    // how strong it is at either end
+    [oldest, newest]: [oldest: number, newest: number]
   ): void => {
     ctx.lineWidth = lineWidth
     ctx.strokeStyle = stroke
     let last: Projected | null = null
-    for (const point of track) {
-      if (point.at < from) continue
+    for (let i = Math.max(0, lastAt(track, from)); i < track.length; i++) {
+      const point = track[i]!
       const end = point.at >= to
       const at = end ? positionAt(track, to) : point
       if (!at) return
       const p = scene.project(at.x, at.z, 2)
       if (last && point.linked) {
-        // older parts of a trail fade out
-        const age = (Math.min(point.at, to) - from) / (to - from)
-        ctx.globalAlpha = (0.12 + 0.88 * age) * strength
+        const age = Math.max(0, (Math.min(point.at, to) - from) / (to - from))
+        ctx.globalAlpha = oldest + (newest - oldest) * age
         ctx.beginPath()
         ctx.moveTo(last.x, last.y)
         ctx.lineTo(p.x, p.y)
@@ -188,19 +199,70 @@ export const createOverlay = (
     ctx.globalAlpha = 1
   }
 
-  // how far up or down a name goes to stay clear of the ones beside it
+  // how far up or down a name goes to stay clear of other names
   const freeRow = (text: string, { x, y }: Projected, gap: number): number => {
     ctx.font = `600 13px ${family}`
     const left = x + gap - 4
     const right = left + ctx.measureText(text).width + 8
     let row = 0
     let least = Number.POSITIVE_INFINITY
-    for (const option of [0, 19, -19, 38, -38]) {
+    for (const option of [0, 12, -12, 24, -24, 36, -36, 48, -48]) {
       const top = y + option - 10
-      const blocked = covered([left, top, right, top + 19])
+      const blocked = covered([left, top, right, top + 19], firstName)
       if (blocked < least) [row, least] = [option, blocked]
     }
     return row
+  }
+
+  // The line between the two of a kill. The game says where the victim fell,
+  // the killer stood somewhere near the ring.
+  const drawEncounter = (
+    { death, kill, killer }: Encounter,
+    names: string[]
+  ): void => {
+    const fell = scene.project(death.x, death.z, 2)
+    const stood = killer && scene.project(killer.x, killer.z, 2)
+    const ring = radius + 8
+    for (const [lineWidth, stroke] of [
+      [5, color.halo],
+      [2.2, color.death],
+    ] as const) {
+      ctx.lineWidth = lineWidth
+      ctx.strokeStyle = stroke
+      ctx.beginPath()
+      ctx.arc(fell.x, fell.y, ring, 0, 7)
+      ctx.stroke()
+      if (!stood) continue
+      const long = Math.hypot(stood.x - fell.x, stood.y - fell.y)
+      ctx.setLineDash([6, 6])
+      ctx.beginPath()
+      ctx.arc(stood.x, stood.y, ring, 0, 7)
+      if (long > 2 * ring) {
+        const x = ((stood.x - fell.x) / long) * ring
+        const y = ((stood.y - fell.y) / long) * ring
+        ctx.moveTo(fell.x + x, fell.y + y)
+        ctx.lineTo(stood.x - x, stood.y - y)
+      }
+      ctx.stroke()
+      ctx.setLineDash([])
+    }
+    const at = kill ? fell : stood
+    const other = names[(kill ? death.player : death.killer) ?? -1]
+    if (!at || !other) return
+    const text = kill ? other : m.map_timeline_about({ name: other })
+    const gap = ring + 5
+    label(
+      text,
+      { x: at.x, y: at.y + freeRow(text, at, gap) },
+      {
+        weight: 600,
+        size: 13,
+        color: color.name,
+        gap,
+        beside: true,
+        force: true,
+      }
+    )
   }
 
   // town names move out of the way of dots, and give up and cover them when
@@ -279,13 +341,13 @@ export const createOverlay = (
     ctx.lineCap = 'round'
     hits = []
     taken = []
-    const { tracks, selected, mates, layers, shown } = view
+    const { tracks, selected, mates, layers, from, shown } = view
     const far = scene.distance()
     const [small, large] = DOT_RADIUS
     const close = (DOT_FAR - far) / (DOT_FAR - DOT_NEAR)
     radius = small + (large - small) * Math.max(0, Math.min(1, close))
 
-    if (layers.deaths) drawDeaths(view.deaths, shown)
+    if (layers.deaths) drawDeaths(view.deaths, from, shown)
 
     const dots = view.online.flatMap((player) => {
       const at = positionAt(tracks[player] ?? [], shown)
@@ -296,17 +358,20 @@ export const createOverlay = (
       for (const { player } of dots) {
         if (player === selected || mates.includes(player)) continue
         const track = tracks[player] ?? []
-        drawTrail(track, shown - TAIL_MS, shown, color.trail, 1.6)
+        drawTrail(track, shown - TAIL_MS, shown, color.trail, 1.6, [0.12, 1])
       }
     }
     for (const player of mates) {
       const track = tracks[player] ?? []
-      drawTrail(track, shown - WINDOW_MS, shown, color.mate, 2, 0.7)
+      drawTrail(track, shown - WINDOW_MS, shown, color.mate, 2, [0.1, 0.7])
     }
     if (selected !== null) {
       const track = tracks[selected] ?? []
-      drawTrail(track, shown - WINDOW_MS, shown, color.selected, 3)
+      drawTrail(track, from, shown, color.selected, 3, [0.35, 1])
     }
+    const encounters = view.encounters.filter(({ death }) => {
+      return Math.abs(shown - death.at) <= ENCOUNTER_MS
+    })
     // the chosen one is named first and its dot is drawn last, on top, with
     // its team next
     const rank = (player: number): number => {
@@ -331,6 +396,8 @@ export const createOverlay = (
       hits.push({ x: p.x, y: p.y, player })
     }
 
+    firstName = taken.length
+    for (const encounter of encounters) drawEncounter(encounter, view.names)
     if (layers.towns) drawTowns(far)
     for (const { player, p } of dots) {
       const text = view.names[player] ?? ''

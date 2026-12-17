@@ -35,6 +35,25 @@ export const dateTime = (iso: string): string => {
   }).format(new Date(iso))
 }
 
+// "03:26:41", or "Oct 7, 03:26:41" with the day
+export const clock = (ms: number, day = false): string => {
+  return new Intl.DateTimeFormat(getLocale(), {
+    month: day ? 'short' : undefined,
+    day: day ? 'numeric' : undefined,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).format(ms)
+}
+
+// the local "2026-12-14T18:00" a datetime-local input holds
+export const toLocalInput = (time: string | number): string => {
+  const date = new Date(time)
+  const offset = date.getTimezoneOffset() * MINUTE
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16)
+}
+
 // "4h 48m", "12m", "3d 2h"
 export const duration = (ms: number): string => {
   const total = Math.max(0, Math.floor(ms / MINUTE))

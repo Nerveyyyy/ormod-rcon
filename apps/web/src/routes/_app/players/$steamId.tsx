@@ -1,4 +1,4 @@
-import { IconBrandSteam } from '@tabler/icons-react'
+import { IconBrandSteam, IconTimeline } from '@tabler/icons-react'
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import {
   createFileRoute,
@@ -18,6 +18,7 @@ import { StateDot } from '@/components/ui/state-dot'
 import { Tabs } from '@/components/ui/tabs'
 import { TitleStrip } from '@/components/ui/title-strip'
 import { canAnyInRoute, useAccess } from '@/features/auth/permissions'
+import { SPAN_MS } from '@/features/map/timeline'
 import type { ProfileAction } from '@/features/players/player-actions'
 import { ActiveBans } from '@/features/players/profile/active-bans'
 import { Activity } from '@/features/players/profile/activity'
@@ -72,6 +73,9 @@ const PlayerPage = (): JSX.Element => {
   // the commands run on that one server, so they go with its snapshots only
   const operable =
     commandServerId !== undefined && commandServerId === scope?.serverId
+  const leftAt = profile.sessions.find((item) => {
+    return item.serverId === scope?.serverId
+  })?.leftAt
   const names = useMemo(() => {
     return profile.names.map((entry) => {
       return entry.name
@@ -106,6 +110,28 @@ const PlayerPage = (): JSX.Element => {
         }
         actions={
           <>
+            {scope && (
+              <Button asChild className="max-nav:w-10 max-nav:px-0">
+                <Link
+                  to="/map"
+                  search={{
+                    view: 'timeline',
+                    server: scope.serverId,
+                    player: steamId,
+                    // the last hour before they left
+                    from: leftAt
+                      ? Date.parse(leftAt) - SPAN_MS['1h']
+                      : undefined,
+                  }}
+                  title={m.map_timeline_open()}
+                >
+                  <IconTimeline aria-hidden="true" />
+                  <span className="max-nav:sr-only">
+                    {m.map_view_timeline()}
+                  </span>
+                </Link>
+              </Button>
+            )}
             <Button asChild className="max-nav:w-10 max-nav:px-0">
               <a
                 href={`https://steamcommunity.com/profiles/${steamId}`}

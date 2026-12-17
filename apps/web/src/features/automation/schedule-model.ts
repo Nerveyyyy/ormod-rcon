@@ -1,7 +1,7 @@
 import type { ScheduleJob } from '@ormod/api/schemas/schedules'
 import { weatherLabel } from '@/features/servers/overview/server-dialogs'
 import type { Weather } from '@/features/servers/queries'
-import { dateTime } from '@/lib/time'
+import { dateTime, toLocalInput } from '@/lib/time'
 import { m } from '@/paraglide/messages.js'
 import { getLocale } from '@/paraglide/runtime.js'
 import type { Schedule, ScheduleAction, ScheduleBody } from './queries'
@@ -294,12 +294,6 @@ const browserZone = (): string => {
 
 export const timeZones = (): string[] => {
   return ['UTC', ...Intl.supportedValuesOf('timeZone')]
-}
-
-// an ISO instant as the local "2026-12-14T18:00" a datetime-local input holds
-const toLocalInput = (iso: string): string => {
-  const date = new Date(iso)
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
 export const emptyValues = (): ScheduleValues => {

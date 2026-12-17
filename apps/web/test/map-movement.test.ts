@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest'
 import type { Death, Movement } from '@/features/map/movement'
 import {
   glideTo,
+  lastAt,
   mergeMovement,
   POLL_MS,
+  playersAt,
+  pollOf,
   positionAt,
   shownAt,
   tracksOf,
@@ -108,8 +111,73 @@ describe('positionAt', () => {
     expect(positionAt(gap!, 15)).toMatchObject({ x: 0, z: 0 })
   })
 
+  it('does not glide over minutes without a frame', () => {
+    const [track] = tracksOf({
+      seed: '42',
+      players: [player('a')],
+      frames: [0, 10, 20, 100].map((at) => {
+        return { at, players: [0], x: [at], z: [0] }
+      }),
+      deaths: [],
+    })
+    expect(positionAt(track!, 15)).toMatchObject({ x: 15 })
+    expect(positionAt(track!, 60)).toMatchObject({ x: 20 })
+  })
+
   it('has no place for someone never seen', () => {
     expect(positionAt([], 5)).toBeNull()
+  })
+})
+
+describe('lastAt', () => {
+  it('finds the last one at or before a moment', () => {
+    const items = [{ at: 10 }, { at: 20 }, { at: 30 }]
+    expect(lastAt(items, 9)).toBe(-1)
+    expect(lastAt(items, 10)).toBe(0)
+    expect(lastAt(items, 29)).toBe(1)
+    expect(lastAt(items, 99)).toBe(2)
+    expect(lastAt([], 5)).toBe(-1)
+  })
+})
+
+describe('playersAt', () => {
+  const frame = (at: number, ...players: number[]) => {
+    return { at, players, x: players, z: players }
+  }
+  // player 1 joins late and leaves again, then nothing for a while
+  const frames = [
+    frame(100, 0),
+    frame(110, 0),
+    frame(120, 0, 1),
+    frame(130, 0, 1),
+    frame(140, 0),
+    frame(400, 0, 1),
+  ]
+  const poll = pollOf(frames)
+
+  it('takes the poll from the frames', () => {
+    expect(poll).toBe(10)
+    expect(pollOf([frame(0), frame(60), frame(120)])).toBe(60)
+    expect(pollOf([])).toBe(POLL_MS)
+  })
+
+  it('leaves out who has not joined yet and who left', () => {
+    expect(playersAt(frames, poll, 115)).toEqual([0])
+    expect(playersAt(frames, poll, 125)).toEqual([0, 1])
+    expect(playersAt(frames, poll, 139)).toEqual([0, 1])
+    expect(playersAt(frames, poll, 140)).toEqual([0])
+  })
+
+  it('has nobody once the last frame is too old', () => {
+    expect(playersAt(frames, poll, 170)).toEqual([0])
+    expect(playersAt(frames, poll, 200)).toEqual([])
+    expect(playersAt(frames, poll, 900)).toEqual([])
+    expect(playersAt([], poll, 100)).toEqual([])
+  })
+
+  it('counts the first frame for the moments right before it only', () => {
+    expect(playersAt(frames, poll, 92)).toEqual([0])
+    expect(playersAt(frames, poll, 20)).toEqual([])
   })
 })
 

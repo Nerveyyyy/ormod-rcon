@@ -13,12 +13,15 @@ import { canAnyInRoute, useAccess } from '@/features/auth/permissions'
 import { DEATH_BY, HEAT_KINDS, HEAT_RANGES } from '@/features/map/heat'
 import { Picker } from '@/features/map/picker'
 import { PlayerMap } from '@/features/map/player-map'
+import { SPANS } from '@/features/map/timeline'
 import { CommunityCrumb } from '@/features/servers/crumbs'
 import { pageTitle } from '@/lib/page-title'
 import { m } from '@/paraglide/messages.js'
 
-const VIEWS = ['live', 'heat'] as const
+const VIEWS = ['live', 'timeline', 'heat'] as const
 const ALL = 'all'
+// milliseconds, as far as a Date goes
+const Moment = z.int().min(0).max(8e15).optional().catch(undefined)
 
 const MapPage = (): JSX.Element => {
   const search = Route.useSearch()
@@ -59,6 +62,7 @@ const MapPage = (): JSX.Element => {
               label={m.nav_map()}
               tabs={[
                 { id: 'live', label: m.map_view_live() },
+                { id: 'timeline', label: m.map_view_timeline() },
                 { id: 'heat', label: m.map_view_heat() },
               ]}
               value={view}
@@ -70,7 +74,7 @@ const MapPage = (): JSX.Element => {
                 })
               }}
               // the line under the open one sits on the strip's lower edge
-              className="-mb-[22px] self-end border-transparent nav:-mt-4 nav:ml-3 nav:[&>button]:h-16"
+              className="-mb-[22px] self-end max-nav:gap-4 border-transparent nav:-mt-4 nav:ml-3 nav:[&>button]:h-16"
             />
           )
         }
@@ -128,6 +132,20 @@ const MapPage = (): JSX.Element => {
               replace: true,
             })
           }}
+          past={
+            view === 'timeline'
+              ? { from: search.from, span: search.span, at: search.at }
+              : undefined
+          }
+          onPastChange={(next) => {
+            void navigate({
+              search: (prev) => {
+                return { ...prev, at: undefined, ...next }
+              },
+              replace: true,
+            })
+          }}
+          steamId={steamId}
           servers={servers.length}
         />
       ) : (
@@ -151,10 +169,18 @@ export const Route = createFileRoute('/_app/map')({
     player: z.string().optional().catch(undefined),
     stays: z.enum(['show', 'hide']).optional().catch(undefined),
     by: z.enum(DEATH_BY).optional().catch(undefined),
+    from: Moment,
+    span: z.enum(SPANS).default('1h').catch('1h'),
+    at: Moment,
   }),
   search: {
     middlewares: [
-      stripSearchParams({ view: 'live', kind: 'deaths', range: '24h' }),
+      stripSearchParams({
+        view: 'live',
+        kind: 'deaths',
+        range: '24h',
+        span: '1h',
+      }),
     ],
   },
   component: MapPage,
