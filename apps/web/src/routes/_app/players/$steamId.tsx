@@ -1,3 +1,4 @@
+import { IconBrandSteam } from '@tabler/icons-react'
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import {
   createFileRoute,
@@ -10,6 +11,7 @@ import {
 import type { JSX } from 'react'
 import { useMemo, useState } from 'react'
 import { z } from 'zod'
+import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
 import { StateDot } from '@/components/ui/state-dot'
@@ -103,13 +105,28 @@ const PlayerPage = (): JSX.Element => {
           )
         }
         actions={
-          <ProfileActions
-            profile={profile}
-            serverId={commandServerId}
-            watch={watch ?? undefined}
-            action={action}
-            onAction={setAction}
-          />
+          <>
+            <Button asChild className="max-nav:w-10 max-nav:px-0">
+              <a
+                href={`https://steamcommunity.com/profiles/${steamId}`}
+                target="_blank"
+                rel="noreferrer"
+                title={m.players_steam_title()}
+              >
+                <IconBrandSteam aria-hidden="true" />
+                <span className="max-nav:sr-only">
+                  {m.players_steam_title()}
+                </span>
+              </a>
+            </Button>
+            <ProfileActions
+              profile={profile}
+              serverId={commandServerId}
+              watch={watch ?? undefined}
+              action={action}
+              onAction={setAction}
+            />
+          </>
         }
       />
       <div className="space-y-6 px-5 pt-3 pb-12 nav:px-10">
