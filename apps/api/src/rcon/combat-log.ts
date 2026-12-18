@@ -239,6 +239,8 @@ export const backfillHits = async (
         counts.snapshots++
         const lines = (snapshot.data as { lines?: unknown }).lines
         const owner = names.get(snapshot.steamId) ?? []
+        // a line repeated in one snapshot is a second hit, not a copy
+        const used = new Set<Entry>()
         for (const line of Array.isArray(lines) ? lines : []) {
           if (typeof line !== 'string') continue
           counts.lines++
@@ -263,7 +265,7 @@ export const backfillHits = async (
           )
           const bucket = index.get(key) ?? []
           const match = bucket.find((entry) => {
-            return Math.abs(entry.at - at) <= SAME_HIT_MS
+            return !used.has(entry) && Math.abs(entry.at - at) <= SAME_HIT_MS
           })
           if (!match) {
             const entry: Entry = {
@@ -277,8 +279,10 @@ export const backfillHits = async (
             }
             index.set(key, [...bucket, entry])
             created.push(entry)
+            used.add(entry)
             continue
           }
+          used.add(match)
           match.touched = true
           if (match.id === null) match.at = Math.min(match.at, at)
           if (!match.shooterSteamId && shooterSteamId) {

@@ -86,28 +86,21 @@ describe('backfillHits', () => {
     )
     // the long player's log was read at +0s, the short player's at +10s, so the
     // same hit has ages 20 and 30 in them and happened at NOW - 20s
-    await db
-      .insert(playerSnapshot)
-      .values([
-        snapshot(LONG, 0, [
-          line(20, LONG_NAME, 'rifle', 'Rook', 'Head', HIT_A),
-          line(5, 'Rook', 'fists', LONG_NAME, 'Thorax', HIT_B),
-          line(
-            2,
-            LONG_NAME,
-            'rifle',
-            'Rook',
-            'Head',
-            '1\t\tprojectile invalid'
-          ),
-          'awaiting event in last 10 seconds',
-          'garbage',
-        ]),
-        snapshot(SHORT, 10, [
-          line(30, LONG_NAME, 'rifle', 'Rook', 'Head', HIT_A),
-          line(15, 'Rook', 'fists', LONG_NAME, 'Thorax', HIT_B),
-        ]),
-      ])
+    await db.insert(playerSnapshot).values([
+      snapshot(LONG, 0, [
+        line(20, LONG_NAME, 'rifle', 'Rook', 'Head', HIT_A),
+        line(5, 'Rook', 'fists', LONG_NAME, 'Thorax', HIT_B),
+        line(2, LONG_NAME, 'rifle', 'Rook', 'Head', '1\t\tprojectile invalid'),
+        // a second shot with the same result, not a copy of the first
+        line(2, LONG_NAME, 'rifle', 'Rook', 'Head', '1\t\tprojectile invalid'),
+        'awaiting event in last 10 seconds',
+        'garbage',
+      ]),
+      snapshot(SHORT, 10, [
+        line(30, LONG_NAME, 'rifle', 'Rook', 'Head', HIT_A),
+        line(15, 'Rook', 'fists', LONG_NAME, 'Thorax', HIT_B),
+      ]),
+    ])
   })
 
   afterAll(async () => {
@@ -118,16 +111,16 @@ describe('backfillHits', () => {
     const first = await backfillHits(handle.db)
     expect(first).toEqual({
       snapshots: 2,
-      lines: 7,
+      lines: 8,
       unknown: 1,
-      inserted: 3,
+      inserted: 4,
       updated: 0,
       alreadyPresent: 0,
       insertedWithoutSteamIds: 0,
     })
 
     const rows = await handle.db.select().from(playerHit)
-    expect(rows).toHaveLength(3)
+    expect(rows).toHaveLength(4)
     const dealt = rows.find((row) => {
       return row.oldHp === 100
     })
@@ -151,10 +144,11 @@ describe('backfillHits', () => {
       return row.oldHp === 80
     })
     expect(taken).toMatchObject({ shooterSteamId: SHORT, targetSteamId: LONG })
-    const invalid = rows.find((row) => {
+    const invalid = rows.filter((row) => {
       return row.oldHp === -1
     })
-    expect(invalid).toMatchObject({
+    expect(invalid).toHaveLength(2)
+    expect(invalid[0]).toMatchObject({
       shooterSteamId: LONG,
       targetSteamId: null,
       penetration: -1,
@@ -165,7 +159,7 @@ describe('backfillHits', () => {
     expect(second).toMatchObject({
       inserted: 0,
       updated: 0,
-      alreadyPresent: 3,
+      alreadyPresent: 4,
     })
     expect(await handle.db.select().from(playerHit)).toEqual(rows)
   })
