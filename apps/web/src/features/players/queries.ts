@@ -6,6 +6,11 @@ import type {
 } from '@ormod/api/schemas/players'
 import type { PlayerHit as PlayerHitSchema } from '@ormod/api/schemas/players/_steamId/hits'
 import type {
+  MuteBody,
+  MuteList,
+  UnmuteBody,
+} from '@ormod/api/schemas/players/_steamId/mutes'
+import type {
   NoteList,
   Note as NoteSchema,
 } from '@ormod/api/schemas/players/_steamId/notes'
@@ -156,6 +161,15 @@ export const watchQueryOptions = (steamId: string) => {
   })
 }
 
+export const mutesQueryOptions = (steamId: string) => {
+  return queryOptions({
+    queryKey: [...PLAYERS_KEY, 'mutes', steamId],
+    queryFn: () => {
+      return api<z.output<typeof MuteList>>(`${playerPath(steamId)}/mutes`)
+    },
+  })
+}
+
 const useInvalidatePlayers = () => {
   const queryClient = useQueryClient()
   return (): Promise<void> => {
@@ -196,6 +210,32 @@ export const useDeleteNote = (steamId: string) => {
       return api<undefined>(
         `${playerPath(steamId)}/notes/${encodeURIComponent(id)}`,
         { method: 'DELETE' }
+      )
+    },
+    onSuccess: invalidate,
+  })
+}
+
+export const useMutePlayer = (steamId: string) => {
+  const invalidate = useInvalidatePlayers()
+  return useMutation({
+    mutationFn: (body: z.input<typeof MuteBody>) => {
+      return api<z.output<typeof MuteList>>(`${playerPath(steamId)}/mutes`, {
+        method: 'POST',
+        body,
+      })
+    },
+    onSuccess: invalidate,
+  })
+}
+
+export const useUnmutePlayer = (steamId: string) => {
+  const invalidate = useInvalidatePlayers()
+  return useMutation({
+    mutationFn: (body: z.input<typeof UnmuteBody>) => {
+      return api<z.output<typeof MuteList>>(
+        `${playerPath(steamId)}/mutes/lift`,
+        { method: 'POST', body }
       )
     },
     onSuccess: invalidate,

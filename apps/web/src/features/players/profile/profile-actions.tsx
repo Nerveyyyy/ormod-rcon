@@ -1,4 +1,5 @@
 import { IconChevronDown } from '@tabler/icons-react'
+import { useQuery } from '@tanstack/react-query'
 import type { JSX } from 'react'
 import { Menu } from '@/components/ui/menu'
 import { useAccess } from '@/features/auth/permissions'
@@ -6,6 +7,7 @@ import { m } from '@/paraglide/messages.js'
 import type { ProfileAction } from '../player-actions'
 import { PlayerDialogs, playerMenuItems } from '../player-actions'
 import type { PlayerProfile, Watched } from '../queries'
+import { mutesQueryOptions } from '../queries'
 
 interface Props {
   profile: PlayerProfile
@@ -30,6 +32,7 @@ export const ProfileActions = ({
   const canWatch = watched
     ? watch !== undefined && access.canEvery(watch.serverIds, operate)
     : access.canAny(operate)
+  const { data: mutes } = useQuery(mutesQueryOptions(profile.steamId))
   const items = playerMenuItems(
     {
       online: serverId !== undefined,
@@ -37,6 +40,8 @@ export const ProfileActions = ({
       canOperate: serverId !== undefined,
       canWatch,
       canBan: access.canAny({ ban: ['create'] }),
+      canMute: access.canAny(operate),
+      muted: (mutes?.items.length ?? 0) > 0,
     },
     onAction
   )

@@ -27,6 +27,7 @@ import { FlagList } from '@/features/players/profile/flag-list'
 import { Ips, Names, Sessions } from '@/features/players/profile/history'
 import { Identity } from '@/features/players/profile/identity'
 import { InventoryTab } from '@/features/players/profile/inventory'
+import { MutedChip } from '@/features/players/profile/muted-chip'
 import { Notes } from '@/features/players/profile/notes'
 import { ProfileActions } from '@/features/players/profile/profile-actions'
 import { RightNow } from '@/features/players/profile/right-now'
@@ -92,16 +93,19 @@ const PlayerPage = (): JSX.Element => {
           </span>,
         ]}
         chip={
-          profile.online && (
-            <Chip className="max-w-full min-w-0 bg-shade/40">
-              <StateDot tone="ok" label={m.players_online()} live />
-              {session && (
-                <span className="min-w-0 truncate text-muted">
-                  {session.serverName}
-                </span>
-              )}
-            </Chip>
-          )
+          <>
+            {profile.online && (
+              <Chip className="max-w-full min-w-0 bg-shade/40">
+                <StateDot tone="ok" label={m.players_online()} live />
+                {session && (
+                  <span className="min-w-0 truncate text-muted">
+                    {session.serverName}
+                  </span>
+                )}
+              </Chip>
+            )}
+            <MutedChip steamId={steamId} />
+          </>
         }
         actions={
           <>

@@ -16,6 +16,12 @@ export class StubRcon extends Rcon {
       },
     ],
     [
+      'getmutes',
+      () => {
+        return { mutes: [] }
+      },
+    ],
+    [
       'playerparty',
       () => {
         return { parties: [] }

@@ -2,6 +2,7 @@ import type { GameEvent } from 'ormod-rcon'
 import { syncAdmins } from '../admins.js'
 import { recordGameBan, recordGameUnban, syncBans } from '../bans.js'
 import type { RconHandlers } from '../manager.js'
+import { syncMutes } from '../mutes.js'
 import { writeSave } from '../timeseries.js'
 import { activityHandlers } from './activity.js'
 import { gameAuditHandlers } from './game-audit.js'
@@ -17,6 +18,8 @@ type AnyHandler = (
   at: Date,
   id: string
 ) => Promise<void> | void
+
+const MUTE_SYNC_MS = 300_000
 
 export const createIngest = (deps: IngestDeps): RconHandlers => {
   const { db, redis, log, live } = deps
@@ -54,6 +57,7 @@ export const createIngest = (deps: IngestDeps): RconHandlers => {
 
   const warned = new Set<string>()
   const lastUptime = new Map<string, number>()
+  const lastMuteSync = new Map<string, number>()
 
   return {
     onEvent: async (ctx, event, timestamp, id) => {
@@ -83,6 +87,14 @@ export const createIngest = (deps: IngestDeps): RconHandlers => {
       syncAdmins(db, ctx).catch((err: unknown) => {
         log.warn({ err, serverId: ctx.serverId }, 'could not sync admins')
       })
+      // inside the write chain: a reconcile tick in between would close the
+      // panel mutes the game lost in a restart
+      lastMuteSync.set(ctx.serverId, Date.now())
+      try {
+        await syncMutes(db, ctx, { reapply: true })
+      } catch (err) {
+        log.warn({ err, serverId: ctx.serverId }, 'could not sync mutes')
+      }
     },
 
     onPlayers: async (ctx, players) => {
@@ -104,6 +116,15 @@ export const createIngest = (deps: IngestDeps): RconHandlers => {
       lastUptime.set(ctx.serverId, info.uptimeMs)
       if (last !== undefined && info.uptimeMs < last) {
         await audit.record(ctx, new Date(), null, { kind: 'restart' })
+      }
+      const syncedAt = lastMuteSync.get(ctx.serverId)
+      if (syncedAt !== undefined && Date.now() - syncedAt >= MUTE_SYNC_MS) {
+        lastMuteSync.set(ctx.serverId, Date.now())
+        try {
+          await syncMutes(db, ctx, { reapply: false })
+        } catch (err) {
+          log.warn({ err, serverId: ctx.serverId }, 'could not sync mutes')
+        }
       }
     },
   }

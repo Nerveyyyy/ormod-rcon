@@ -6,6 +6,8 @@ import {
   IconEye,
   IconEyeOff,
   IconMessage,
+  IconMessageCheck,
+  IconMessageOff,
   IconPencil,
   IconUser,
 } from '@tabler/icons-react'
@@ -26,8 +28,14 @@ import {
 import { PlayerActionDialogs as ServerPlayerDialogs } from '@/features/servers/player-dialogs'
 import { onlinePlayersQueryOptions } from '@/features/servers/queries'
 import { m } from '@/paraglide/messages.js'
+import { MuteDialog } from './mute-dialog'
 import type { Watched } from './queries'
-import { useUnwatchPlayer, useWatchPlayer, watchQueryOptions } from './queries'
+import {
+  useUnmutePlayer,
+  useUnwatchPlayer,
+  useWatchPlayer,
+  watchQueryOptions,
+} from './queries'
 
 export type ProfileAction =
   | 'profile'
@@ -38,6 +46,8 @@ export type ProfileAction =
   | 'watch'
   | 'unwatch'
   | 'ban'
+  | 'mute'
+  | 'unmute'
 
 interface MenuOptions {
   // on a server right now, so the game commands apply
@@ -47,6 +57,9 @@ interface MenuOptions {
   canOperate: boolean
   canWatch: boolean
   canBan: boolean
+  // a profile only: the mute actions, and whether they are muted anywhere
+  canMute?: boolean
+  muted?: boolean
   // a list row links to the profile from its menu
   withProfile?: boolean
 }
@@ -58,6 +71,8 @@ export const playerMenuItems = (
     canOperate,
     canWatch,
     canBan,
+    canMute = false,
+    muted = false,
     withProfile = false,
   }: MenuOptions,
   onSelect: (action: ProfileAction) => void
@@ -96,6 +111,12 @@ export const playerMenuItems = (
         item('unwatch', m.players_action_unwatch(), IconEyeOff)
       )
     } else items.push(item('watch', m.players_action_watch(), IconEye))
+  }
+  if (canMute) {
+    items.push(item('mute', m.players_action_mute(), IconMessageOff))
+    if (muted) {
+      items.push(item('unmute', m.players_action_unmute(), IconMessageCheck))
+    }
   }
   if (canBan) items.push(item('ban', m.overview_action_ban(), IconBan, true))
   return items
@@ -291,6 +312,7 @@ export const PlayerDialogs = ({
   onClose,
 }: Props): JSX.Element => {
   const unwatch = useUnwatchPlayer()
+  const unmute = useUnmutePlayer(player.steamId)
   const game =
     action === 'message' ||
     action === 'kick' ||
@@ -350,6 +372,33 @@ export const PlayerDialogs = ({
               onClose()
             },
           })
+        }}
+      />
+      <MuteDialog
+        player={action === 'mute' ? player : null}
+        onClose={onClose}
+      />
+      <ConfirmDialog
+        open={action === 'unmute'}
+        onClose={() => {
+          onClose()
+          unmute.reset()
+        }}
+        title={m.players_unmute_title({ name: player.name })}
+        description={m.players_unmute_description()}
+        confirmLabel={m.players_action_unmute()}
+        pending={unmute.isPending}
+        error={unmute.error}
+        onConfirm={() => {
+          unmute.mutate(
+            {},
+            {
+              onSuccess: (): void => {
+                toast.success(m.players_unmuted({ name: player.name }))
+                onClose()
+              },
+            }
+          )
         }}
       />
       <BanDialog player={action === 'ban' ? player : null} onClose={onClose} />
