@@ -85,6 +85,13 @@
       "when": 1797612647297,
       "tag": "0011_lumpy_red_wolf",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797612737676,
+      "tag": "0012_opposite_blob",
+      "breakpoints": true
     }
   ]
 }

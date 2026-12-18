@@ -2,6 +2,7 @@ import { randomUUIDv7 } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import {
   boolean,
+  index,
   integer,
   pgEnum,
   pgTable,
@@ -109,5 +110,31 @@ export const serverAccess = pgTable(
   },
   (table) => {
     return [unique().on(table.memberId, table.serverId).nullsNotDistinct()]
+  }
+)
+
+// a row only when the game day, weather or version differs from the last one
+export const serverState = pgTable(
+  'server_state',
+  {
+    id: text('id').primaryKey().$defaultFn(randomUUIDv7),
+    serverId: text('server_id')
+      .notNull()
+      .references(
+        () => {
+          return server.id
+        },
+        { onDelete: 'cascade' }
+      ),
+    recordedAt: timestamp('recorded_at', { precision: 3 }).notNull(),
+    // null from a game build that does not send it
+    day: integer('day'),
+    weather: text('weather'),
+    version: text('version'),
+  },
+  (table) => {
+    return [
+      index('server_state_server_idx').on(table.serverId, table.recordedAt),
+    ]
   }
 )

@@ -8,6 +8,7 @@ import { activityHandlers } from './activity.js'
 import { gameAuditHandlers } from './game-audit.js'
 import { hitHandlers } from './hits.js'
 import { positionHandlers } from './positions.js'
+import { serverStateHandler } from './server-state.js'
 import { sessionHandlers } from './sessions.js'
 import { teamHandlers } from './teams.js'
 import type { EventHandlers, IngestDeps } from './types.js'
@@ -27,6 +28,7 @@ export const createIngest = (deps: IngestDeps): RconHandlers => {
   const audit = gameAuditHandlers(deps)
   const positions = positionHandlers(deps)
   const teams = teamHandlers(deps)
+  const recordState = serverStateHandler(deps)
 
   const handlers: EventHandlers = {
     ...activityHandlers(deps),
@@ -126,6 +128,7 @@ export const createIngest = (deps: IngestDeps): RconHandlers => {
           log.warn({ err, serverId: ctx.serverId }, 'could not sync mutes')
         }
       }
+      await recordState(ctx, info)
     },
   }
 }

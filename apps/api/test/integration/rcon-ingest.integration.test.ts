@@ -11,6 +11,7 @@ import {
   playerDeath,
   playerSession,
   server,
+  serverState,
 } from '@ormod/database'
 import { createRedisClient } from '@ormod/redis'
 import type { FastifyInstance } from 'fastify'
@@ -47,6 +48,8 @@ const INFO = {
   networkObjects: 300,
   robots: 4,
   vehicles: 2,
+  day: 3,
+  weather: 'clear',
 }
 
 describe('rcon ingest', () => {
@@ -429,6 +432,37 @@ describe('rcon ingest', () => {
     const rows = await audits(id)
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ kind: 'restart', eventId: null })
+  })
+
+  it('stores day, weather and version only when one changes', async () => {
+    const { id, stub } = await makeServer()
+    let info = { ...INFO }
+    stub.handlers.set('serverinfo', () => {
+      return info
+    })
+    const states = () => {
+      return app.db
+        .select()
+        .from(serverState)
+        .where(eq(serverState.serverId, id))
+        .orderBy(serverState.recordedAt)
+    }
+    stub.becomeReady()
+    await vi.waitFor(async () => {
+      expect(await states()).toHaveLength(1)
+    })
+    await sleep(150)
+    expect(await states()).toHaveLength(1)
+
+    info = { ...INFO, day: 4, weather: '' }
+    await vi.waitFor(async () => {
+      expect(await states()).toHaveLength(2)
+    })
+    await sleep(150)
+    expect(await states()).toMatchObject([
+      { day: 3, weather: 'clear', version: '1.0.0' },
+      { day: 4, weather: null, version: '1.0.0' },
+    ])
   })
 
   it('writes server.save to the save series', async () => {
