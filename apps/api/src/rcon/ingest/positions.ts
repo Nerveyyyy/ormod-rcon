@@ -69,6 +69,13 @@ export const positionHandlers = (deps: IngestDeps) => {
         }
       }
 
+      // a game build from before look and vehicleId sends neither
+      const looks = ready.every((entry) => {
+        return entry.look !== undefined
+      })
+      const vehicles = ready.every((entry) => {
+        return entry.vehicleId !== undefined
+      })
       await db
         .insert(playerPosition)
         .values({
@@ -96,18 +103,26 @@ export const positionHandlers = (deps: IngestDeps) => {
           pz: ready.map((entry) => {
             return entry.location.z
           }),
-          lookX: ready.map((entry) => {
-            return entry.look.x
-          }),
-          lookY: ready.map((entry) => {
-            return entry.look.y
-          }),
-          lookZ: ready.map((entry) => {
-            return entry.look.z
-          }),
-          vehicleIds: ready.map((entry) => {
-            return entry.vehicleId
-          }),
+          lookX: looks
+            ? ready.map((entry) => {
+                return entry.look.x
+              })
+            : null,
+          lookY: looks
+            ? ready.map((entry) => {
+                return entry.look.y
+              })
+            : null,
+          lookZ: looks
+            ? ready.map((entry) => {
+                return entry.look.z
+              })
+            : null,
+          vehicleIds: vehicles
+            ? ready.map((entry) => {
+                return entry.vehicleId
+              })
+            : null,
         })
         .onConflictDoNothing()
     },

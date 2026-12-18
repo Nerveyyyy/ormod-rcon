@@ -82,14 +82,15 @@ const addMembers = async (
     .onConflictDoNothing()
 }
 
-// the game sends the radio frequency of the event's player, empty when offline
+// the game sends the radio frequency of the event's player, empty when
+// offline, and an older build sends none
 const setFrequency = async (
   tx: DbTransaction,
   teamId: string,
   steamId: string,
   frequency: string
 ) => {
-  if (frequency === '') return
+  if (!frequency) return
   await tx
     .update(playerTeamMember)
     .set({ frequency })

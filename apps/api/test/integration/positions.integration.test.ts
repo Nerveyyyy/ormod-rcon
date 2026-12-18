@@ -199,6 +199,22 @@ describe('player positions', () => {
     })
   })
 
+  it('saves positions from a game build without look and vehicle', async () => {
+    const { id, stub } = await makeServer()
+    const { look: _look, vehicleId: _vehicleId, ...old } = entry(STEAM)
+    stub.handlers.set('getplayers', () => {
+      return { players: [old] }
+    })
+    stub.becomeReady()
+    await vi.waitFor(async () => {
+      const [row] = await positions(id)
+      expect(row?.steamIds).toEqual([BigInt(STEAM)])
+      expect(row?.px).toEqual([1])
+      expect(row?.lookX).toBeNull()
+      expect(row?.vehicleIds).toBeNull()
+    })
+  })
+
   it('clamps a coordinate outside the smallint range', async () => {
     const { id, stub } = await makeServer()
     stub.handlers.set('getplayers', () => {

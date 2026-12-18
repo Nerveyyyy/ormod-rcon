@@ -162,6 +162,23 @@ describe('player teams', () => {
       expect(bo).toMatchObject({ frequency: null })
     })
 
+    it('stores a team event from a game build without frequency', async () => {
+      const { id, stub } = await makeServer()
+      stub.gameEvent(
+        { name: 'team.create', steamId: LEADER, leaderSteamId: LEADER },
+        'c1'
+      )
+      stub.gameEvent(
+        { name: 'team.join', steamId: ALEX, leaderSteamId: LEADER },
+        'j1'
+      )
+      await settle(app, stub)
+      expect(await members(id)).toMatchObject([
+        { steamId: LEADER, frequency: null, leftAt: null },
+        { steamId: ALEX, frequency: null, leftAt: null },
+      ])
+    })
+
     it('closes every member when the leader leaves', async () => {
       const { id, stub } = await makeServer()
       send(stub, 'team.create', LEADER, 'c1')
