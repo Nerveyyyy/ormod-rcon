@@ -1,6 +1,10 @@
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod'
-import { getPlayerSchema, listPlayersSchema } from './schemas.js'
-import { getPlayer, listPlayers } from './service.js'
+import {
+  countPlayersSchema,
+  getPlayerSchema,
+  listPlayersSchema,
+} from './schemas.js'
+import { countPlayers, getPlayer, listPlayers } from './service.js'
 
 const players: FastifyPluginAsyncZod = async (fastify) => {
   fastify.get(
@@ -15,6 +19,20 @@ const players: FastifyPluginAsyncZod = async (fastify) => {
       },
     },
     listPlayers
+  )
+
+  fastify.get(
+    '/count',
+    {
+      config: { permissions: { player: ['read'] } },
+      schema: {
+        operationId: 'countPlayers',
+        tags: ['players'],
+        summary: 'Count the players the community has seen',
+        ...countPlayersSchema,
+      },
+    },
+    countPlayers
   )
 
   fastify.get(

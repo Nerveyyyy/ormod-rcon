@@ -1,4 +1,9 @@
-import { IconActivity, IconServer, IconUsers } from '@tabler/icons-react'
+import {
+  IconActivity,
+  IconFingerprint,
+  IconServer,
+  IconUsers,
+} from '@tabler/icons-react'
 import { useQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import type { JSX } from 'react'
@@ -18,6 +23,7 @@ import {
 } from '@/features/home/server-list'
 import type { ServerRow } from '@/features/home/server-rows'
 import { playersOnline, toRows } from '@/features/home/server-rows'
+import { playerCountQueryOptions } from '@/features/players/queries'
 import { STATE_LABEL, STATE_TONE } from '@/features/servers/connection-state'
 import { frameHealth } from '@/features/servers/frame-health'
 import {
@@ -86,7 +92,12 @@ const HomePage = (): JSX.Element => {
   const single = rows.length === 1 ? rows[0] : undefined
   const dense = rows.length >= DENSE_FROM
   // a member with no server role would only get 403s from the sections
-  const seesServers = useAccess().canAny({ server: ['read'] })
+  const access = useAccess()
+  const seesServers = access.canAny({ server: ['read'] })
+  const { data: seen } = useQuery({
+    ...playerCountQueryOptions,
+    enabled: access.canAny({ player: ['read'] }),
+  })
 
   return (
     <>
@@ -95,25 +106,32 @@ const HomePage = (): JSX.Element => {
         title={community?.name ?? m.common_brand()}
         crumbs={[m.nav_community()]}
         meta={
-          single ? (
-            <ServerMeta row={single} />
-          ) : (
-            <>
-              <MetaItem icon={IconServer}>
-                {m.home_meta_servers({
-                  live: connected,
-                  count: rows.filter((row) => {
-                    return row.state !== 'disabled'
-                  }).length,
-                })}
-              </MetaItem>
-              {reporting && (
-                <MetaItem icon={IconUsers}>
-                  {m.home_meta_online({ count: online })}
+          <>
+            {single ? (
+              <ServerMeta row={single} />
+            ) : (
+              <>
+                <MetaItem icon={IconServer}>
+                  {m.home_meta_servers({
+                    live: connected,
+                    count: rows.filter((row) => {
+                      return row.state !== 'disabled'
+                    }).length,
+                  })}
                 </MetaItem>
-              )}
-            </>
-          )
+                {reporting && (
+                  <MetaItem icon={IconUsers}>
+                    {m.home_meta_online({ count: online })}
+                  </MetaItem>
+                )}
+              </>
+            )}
+            {seen && (
+              <MetaItem icon={IconFingerprint}>
+                {m.home_meta_seen({ count: seen.count })}
+              </MetaItem>
+            )}
+          </>
         }
       />
       {seesServers ? (

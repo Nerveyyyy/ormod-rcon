@@ -218,6 +218,11 @@ describe('players, notes, logs and audit', () => {
       ).toEqual([])
     })
 
+    it("counts the community's players and no other", async () => {
+      const res = await call(app, member, 'GET', '/api/players/count')
+      expect(res.json()).toEqual({ count: 3 })
+    })
+
     it('reports online and flags on each row', async () => {
       const res = await call(app, member, 'GET', '/api/players?limit=100')
       const body = res.json()

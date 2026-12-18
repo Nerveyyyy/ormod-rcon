@@ -33,7 +33,11 @@ import {
 import { hasPublicIp } from '#lib/public-ip.js'
 import type { Handler } from '#lib/server.js'
 import { toWire } from '#lib/wire.js'
-import type { getPlayerSchema, listPlayersSchema } from './schemas.js'
+import type {
+  countPlayersSchema,
+  getPlayerSchema,
+  listPlayersSchema,
+} from './schemas.js'
 
 const toSteamProfile = (row: typeof steamProfile.$inferSelect) => {
   return {
@@ -209,6 +213,16 @@ export const listPlayers: Handler<typeof listPlayersSchema> = async (
       }
     }),
     nextCursor: page.nextCursor,
+  }
+}
+
+export const countPlayers: Handler<typeof countPlayersSchema> = async (
+  request
+) => {
+  const { db } = request.server
+  const { organizationId } = request.member
+  return {
+    count: await db.$count(player, eq(player.organizationId, organizationId)),
   }
 }
 

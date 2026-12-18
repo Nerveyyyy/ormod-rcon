@@ -507,6 +507,20 @@
       }
     }
   ],
+  "home_meta_seen": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{countText} player seen",
+        "countPlural=other": "{countText} players seen"
+      }
+    }
+  ],
   "home_no_access": "You have no servers yet. An owner or admin can give you access.",
   "home_online_title": "Online now",
   "home_online_empty": "Nobody is online.",

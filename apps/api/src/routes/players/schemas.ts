@@ -118,6 +118,12 @@ export const listPlayersSchema = {
   response: { 200: PlayerPage },
 }
 
+export const PlayerCount = z.object({ count: z.int() })
+
+export const countPlayersSchema = {
+  response: { 200: PlayerCount },
+}
+
 export const getPlayerSchema = {
   params: SteamIdParams,
   response: { 200: PlayerProfile },

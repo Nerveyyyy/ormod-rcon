@@ -1,5 +1,6 @@
 import type {
   ListPlayersQuery,
+  PlayerCount as PlayerCountSchema,
   PlayerPage as PlayerPageSchema,
   PlayerProfile as PlayerProfileSchema,
 } from '@ormod/api/schemas/players'
@@ -40,6 +41,7 @@ export type PlayerPage = z.output<typeof PlayerPageSchema>
 export type Player = PlayerPage['items'][number]
 export type PlayerFlag = Player['flags'][number]
 export type PlayerProfile = z.output<typeof PlayerProfileSchema>
+type PlayerCount = z.output<typeof PlayerCountSchema>
 export type Note = z.output<typeof NoteSchema>
 export type Watched = z.output<typeof WatchedPlayer>
 export type PlayerTeam = z.output<typeof PlayerTeamSchema>
@@ -65,6 +67,13 @@ export const newestPlayersQueryOptions = (limit: number) => {
     },
   })
 }
+
+export const playerCountQueryOptions = queryOptions({
+  queryKey: [...PLAYERS_KEY, 'count'],
+  queryFn: () => {
+    return api<PlayerCount>('/api/players/count')
+  },
+})
 
 export const playersQueryOptions = (search: PlayersSearch) => {
   return infiniteQueryOptions({
