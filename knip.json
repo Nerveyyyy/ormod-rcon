@@ -2,7 +2,11 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     "apps/api": {
-      "entry": ["src/plugins/**/*.ts", "src/routes/**/*.ts"],
+      "entry": [
+        "src/plugins/**/*.ts",
+        "src/routes/**/*.ts",
+        "src/scripts/*.ts"
+      ],
       "ignoreDependencies": ["pino-pretty"]
     },
     "apps/web": {
