@@ -78,6 +78,13 @@
       "when": 1797612279491,
       "tag": "0010_lying_jack_power",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797612647297,
+      "tag": "0011_lumpy_red_wolf",
+      "breakpoints": true
     }
   ]
 }

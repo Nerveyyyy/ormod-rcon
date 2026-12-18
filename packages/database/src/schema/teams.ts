@@ -54,6 +54,8 @@ export const playerTeamMember = pgTable(
     steamId: text('steam_id').notNull(),
     // only known from a reconcile
     name: text('name'),
+    // the member's radio frequency from the last team event that carried one
+    frequency: text('frequency'),
     joinedAt: timestamp('joined_at', { precision: 3 }).notNull(),
     leftAt: timestamp('left_at', { precision: 3 }),
     inferred: boolean('inferred').default(false).notNull(),

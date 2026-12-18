@@ -1,0 +1,1 @@
+ALTER TABLE "player_team_member" ADD COLUMN "frequency" text;

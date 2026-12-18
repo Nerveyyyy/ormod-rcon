@@ -101,13 +101,10 @@ describe('player teams', () => {
     steamId: string,
     id: string,
     leaderSteamId = LEADER,
-    timestamp?: string
+    timestamp?: string,
+    frequency = ''
   ) => {
-    stub.gameEvent(
-      { name, steamId, leaderSteamId, frequency: '' },
-      id,
-      timestamp
-    )
+    stub.gameEvent({ name, steamId, leaderSteamId, frequency }, id, timestamp)
   }
 
   beforeAll(async () => {
@@ -142,6 +139,27 @@ describe('player teams', () => {
       expect(alex?.leftAt).toBeInstanceOf(Date)
       expect(alex?.inferred).toBe(false)
       expect((await teams(id))[0]?.disbandedAt).toBeNull()
+    })
+
+    it('keeps the radio frequency of each member and ignores an empty one', async () => {
+      const { id, stub } = await makeServer()
+      send(stub, 'team.create', LEADER, 'c1', LEADER, undefined, '101.5')
+      send(stub, 'team.join', ALEX, 'j1', LEADER, undefined, '101.5')
+      send(stub, 'team.join', BO, 'j2')
+      await settle(app, stub)
+      expect(await members(id)).toMatchObject([
+        { steamId: LEADER, frequency: '101.5' },
+        { steamId: ALEX, frequency: '101.5' },
+        { steamId: BO, frequency: null },
+      ])
+
+      send(stub, 'team.leave', ALEX, 'l1', LEADER, undefined, '99.1')
+      send(stub, 'team.leave', BO, 'l2')
+      await settle(app, stub)
+      const [, alex, bo] = await members(id)
+      expect(alex).toMatchObject({ frequency: '99.1' })
+      expect(alex?.leftAt).toBeInstanceOf(Date)
+      expect(bo).toMatchObject({ frequency: null })
     })
 
     it('closes every member when the leader leaves', async () => {

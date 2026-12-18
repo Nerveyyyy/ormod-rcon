@@ -82,6 +82,26 @@ const addMembers = async (
     .onConflictDoNothing()
 }
 
+// the game sends the radio frequency of the event's player, empty when offline
+const setFrequency = async (
+  tx: DbTransaction,
+  teamId: string,
+  steamId: string,
+  frequency: string
+) => {
+  if (frequency === '') return
+  await tx
+    .update(playerTeamMember)
+    .set({ frequency })
+    .where(
+      and(
+        eq(playerTeamMember.teamId, teamId),
+        eq(playerTeamMember.steamId, steamId),
+        isNull(playerTeamMember.leftAt)
+      )
+    )
+}
+
 const closeTeams = async (
   tx: DbTransaction,
   teamIds: string[],
@@ -147,6 +167,7 @@ export const teamHandlers = ({
         await addMembers(tx, team.id, at, [
           { steamId: leaderSteamId, inferred: false },
         ])
+        await setFrequency(tx, team.id, leaderSteamId, event.frequency)
       })
     },
 
@@ -165,6 +186,7 @@ export const teamHandlers = ({
           { steamId: leaderSteamId, inferred: team.opened },
           { steamId, inferred: false },
         ])
+        await setFrequency(tx, team.id, steamId, event.frequency)
       })
     },
 
@@ -173,6 +195,7 @@ export const teamHandlers = ({
       await db.transaction(async (tx) => {
         const [team] = await openTeamOf(tx, ctx.serverId, leaderSteamId)
         if (!team) return
+        await setFrequency(tx, team.id, steamId, event.frequency)
         if (steamId === leaderSteamId) {
           await closeTeams(tx, [team.id], at, false)
           return
