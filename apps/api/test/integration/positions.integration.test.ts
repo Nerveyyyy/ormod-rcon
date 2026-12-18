@@ -316,32 +316,33 @@ describe('player positions', () => {
     expect(await worlds(id)).toHaveLength(0)
   })
 
-  it('opens a session for a missed join only after two polls', async () => {
+  it('opens a session for a missed join only after ten seconds', async () => {
     const { id, stub } = await makeServer()
     stub.becomeReady()
     await settle(app, stub)
-    let release = () => {}
-    const gate = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    const calls = script(stub, async (call) => {
-      if (call === 1) await gate
-      return [entry(STEAM)]
-    })
-    await vi.waitFor(() => {
-      expect(calls()).toBe(2)
-    })
-    await settle(app, stub)
-    expect(await sessions(id)).toHaveLength(0)
-    release()
-    await vi.waitFor(async () => {
-      const [session] = await sessions(id)
-      expect(session).toMatchObject({ steamId: STEAM, inferred: true })
-      expect(session?.leftAt).toBeNull()
-    })
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const start = Date.now()
+      const calls = script(stub, () => {
+        return [entry(STEAM)]
+      })
+      await vi.waitFor(() => {
+        expect(calls()).toBeGreaterThan(3)
+      })
+      expect(await sessions(id)).toHaveLength(0)
+      vi.setSystemTime(start + 11_000)
+      await vi.waitFor(async () => {
+        const [session] = await sessions(id)
+        expect(session).toMatchObject({ steamId: STEAM, inferred: true })
+        expect(session?.leftAt).toBeNull()
+        expect(session!.joinedAt.getTime()).toBeLessThan(start + 11_000)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
-  it('closes a session for a missed leave only after two polls', async () => {
+  it('closes a session for a missed leave only after ten seconds', async () => {
     const { id, stub } = await makeServer()
     stub.becomeReady()
     await settle(app, stub)
@@ -352,28 +353,29 @@ describe('player positions', () => {
     await vi.waitFor(async () => {
       expect(await sessions(id)).toHaveLength(1)
     })
-    let release = () => {}
-    const gate = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    const calls = script(stub, async (call) => {
-      if (call === 1) await gate
-      return []
-    })
-    await vi.waitFor(() => {
-      expect(calls()).toBe(2)
-    })
-    await settle(app, stub)
-    expect((await sessions(id))[0]?.leftAt).toBeNull()
-    release()
-    await vi.waitFor(async () => {
-      const [session] = await sessions(id)
-      expect(session?.leftAt).toBeInstanceOf(Date)
-      expect(session?.inferred).toBe(true)
-      expect(session!.leftAt!.getTime()).toBeGreaterThanOrEqual(
-        session!.joinedAt.getTime()
-      )
-    })
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const start = Date.now()
+      const calls = script(stub, () => {
+        return []
+      })
+      await vi.waitFor(() => {
+        expect(calls()).toBeGreaterThan(3)
+      })
+      expect((await sessions(id))[0]?.leftAt).toBeNull()
+      vi.setSystemTime(start + 11_000)
+      await vi.waitFor(async () => {
+        const [session] = await sessions(id)
+        expect(session?.leftAt).toBeInstanceOf(Date)
+        expect(session?.inferred).toBe(true)
+        expect(session!.leftAt!.getTime()).toBeGreaterThanOrEqual(
+          session!.joinedAt.getTime()
+        )
+        expect(session!.leftAt!.getTime()).toBeLessThan(start + 11_000)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('changes nothing for a single poll blip', async () => {

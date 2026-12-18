@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  count,
   desc,
   eq,
   gt,
@@ -12,6 +13,7 @@ import {
   playerDeath,
   playerPosition,
   serverWorld,
+  sql,
 } from '@ormod/database'
 import { assertServer } from '#lib/assert-server.js'
 import type { Handler } from '#lib/server.js'
@@ -39,44 +41,43 @@ export const getServerMovement: Handler<
   const fromDate = new Date(from)
   const toDate = new Date(to)
 
-  const rows = await db
-    .select({
-      at: playerPosition.recordedAt,
-      steamIds: playerPosition.steamIds,
-      x: playerPosition.x,
-      z: playerPosition.z,
-    })
+  const inSpan = and(
+    eq(playerPosition.serverId, serverId),
+    gt(playerPosition.recordedAt, fromDate),
+    lte(playerPosition.recordedAt, toDate),
+    or(
+      isNull(playerPosition.worldId),
+      seed === null ? undefined : eq(serverWorld.seed, seed)
+    )
+  )
+  const [counted] = await db
+    .select({ total: count() })
     .from(playerPosition)
     .leftJoin(serverWorld, eq(serverWorld.id, playerPosition.worldId))
-    .where(
-      and(
-        eq(playerPosition.serverId, serverId),
-        gt(playerPosition.recordedAt, fromDate),
-        lte(playerPosition.recordedAt, toDate),
-        or(
-          isNull(playerPosition.worldId),
-          seed === null ? undefined : eq(serverWorld.seed, seed)
-        )
-      )
-    )
-    .orderBy(asc(playerPosition.recordedAt))
+    .where(inSpan)
 
-  // the first row of each of MAX_FRAMES equal parts of the span
-  const kept: typeof rows = []
-  if (rows.length <= MAX_FRAMES) {
-    kept.push(...rows)
-  } else {
-    let last = -1
-    for (const row of rows) {
-      const part = Math.min(
-        MAX_FRAMES - 1,
-        Math.floor(((row.at.getTime() - from) * MAX_FRAMES) / (to - from))
-      )
-      if (part === last) continue
-      last = part
-      kept.push(row)
-    }
+  const columns = {
+    at: playerPosition.recordedAt,
+    steamIds: playerPosition.steamIds,
+    x: playerPosition.x,
+    z: playerPosition.z,
   }
+  // past MAX_FRAMES, the first row of each of MAX_FRAMES equal parts of the span
+  const part = sql`least(${sql.raw(String(MAX_FRAMES - 1))}, floor((extract(epoch from ${playerPosition.recordedAt}) * 1000 - ${sql.raw(String(from))}::float8) * ${sql.raw(String(MAX_FRAMES))} / ${sql.raw(String(to - from))}::float8))`
+  const kept =
+    counted!.total <= MAX_FRAMES
+      ? await db
+          .select(columns)
+          .from(playerPosition)
+          .leftJoin(serverWorld, eq(serverWorld.id, playerPosition.worldId))
+          .where(inSpan)
+          .orderBy(asc(playerPosition.recordedAt))
+      : await db
+          .selectDistinctOn([part], columns)
+          .from(playerPosition)
+          .leftJoin(serverWorld, eq(serverWorld.id, playerPosition.worldId))
+          .where(inSpan)
+          .orderBy(part, asc(playerPosition.recordedAt))
 
   const deathRows = await db
     .select()

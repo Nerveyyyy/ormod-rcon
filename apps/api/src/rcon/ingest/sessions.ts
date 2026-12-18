@@ -9,6 +9,9 @@ export const isReadyPlayer = (entry: PlayerEntry): boolean => {
   return entry.ready && entry.steamId !== '' && entry.steamId !== '0'
 }
 
+// long enough for a late player.join or player.leave event to arrive first
+const REPAIR_AFTER_MS = 10_000
+
 interface Pending {
   // open session id -> when it first went missing from getplayers
   gone: Map<string, Date>
@@ -60,8 +63,8 @@ export const sessionHandlers = (
     }
   }
 
-  // on ready a mismatch is fixed at once. A poll fixes it when two polls in a
-  // row show it, dated from the first one.
+  // on ready a mismatch is fixed at once. A poll fixes it once it has shown
+  // for REPAIR_AFTER_MS, dated from the first sighting.
   const repair = async (
     ctx: RconContext,
     players: PlayerEntry[],
@@ -94,9 +97,9 @@ export const sessionHandlers = (
 
     for (const session of open) {
       if (listed.has(session.steamId)) continue
-      const first = immediate ? now : before?.gone.get(session.id)
-      if (!first) {
-        next.gone.set(session.id, now)
+      const first = immediate ? now : (before?.gone.get(session.id) ?? now)
+      if (!immediate && now.getTime() - first.getTime() < REPAIR_AFTER_MS) {
+        next.gone.set(session.id, first)
         continue
       }
       await closeSessions(ctx, eq(playerSession.id, session.id), {
@@ -107,9 +110,9 @@ export const sessionHandlers = (
 
     for (const entry of players.filter(isReadyPlayer)) {
       if (openIds.has(entry.steamId)) continue
-      const first = immediate ? now : before?.joined.get(entry.steamId)
-      if (!first) {
-        next.joined.set(entry.steamId, now)
+      const first = immediate ? now : (before?.joined.get(entry.steamId) ?? now)
+      if (!immediate && now.getTime() - first.getTime() < REPAIR_AFTER_MS) {
+        next.joined.set(entry.steamId, first)
         continue
       }
       await touchPlayer(

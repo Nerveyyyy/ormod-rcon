@@ -36,7 +36,7 @@ export const FlagSettings = z.object({
   positionIntervalSeconds: z
     .int()
     .refine((seconds) => {
-      return seconds === 0 || (seconds >= 5 && seconds <= 300)
+      return seconds === 0 || (seconds >= 1 && seconds <= 300)
     })
     .default(10),
 })

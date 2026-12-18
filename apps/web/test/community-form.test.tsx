@@ -89,15 +89,15 @@ describe('CommunityForm', () => {
     })
   })
 
-  it('rejects a save interval of 3', async () => {
+  it('rejects a save interval of 301', async () => {
     render(
       wrap(<CommunityForm community={community} canEditIdentity canEdit />)
     )
     fireEvent.change(screen.getByLabelText(/save interval/i), {
-      target: { value: '3' },
+      target: { value: '301' },
     })
     expect(
-      await screen.findByText('Enter 0, or a number from 5 to 300.')
+      await screen.findByText('Enter 0, or a number from 1 to 300.')
     ).toBeTruthy()
   })
 })

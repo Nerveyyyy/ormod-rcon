@@ -49,7 +49,7 @@ const validPositionInterval = ({
   value: string
 }): string | undefined => {
   const number = Number(value)
-  return /^\d+$/.test(value) && (number === 0 || (number >= 5 && number <= 300))
+  return /^\d+$/.test(value) && (number === 0 || (number >= 1 && number <= 300))
     ? undefined
     : m.communitysettings_error_position_interval()
 }
