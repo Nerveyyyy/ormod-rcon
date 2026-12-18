@@ -6,6 +6,7 @@ import {
   muteCommands,
   whitelistCommands,
 } from './commands/access.js'
+import { baseCommands } from './commands/bases.js'
 import { playerCommands } from './commands/players.js'
 import { serverCommands } from './commands/server.js'
 import type { DisconnectCode } from './errors.js'
@@ -61,6 +62,7 @@ export class Rcon extends EventEmitter<RconEvents> {
   readonly whitelist = whitelistCommands(this)
   readonly mutes = muteCommands(this)
   readonly admins = adminCommands(this)
+  readonly bases = baseCommands(this)
 
   private readonly url: string
   private readonly password: string

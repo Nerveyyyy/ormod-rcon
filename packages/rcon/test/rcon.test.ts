@@ -189,6 +189,7 @@ describe('commands', () => {
       cmd: 'mute',
       args: { steamId: '1' },
     })
+    expect(await rcon.bases.list()).toEqual({ cmd: 'getbases' })
   })
 
   it('rejects with RconError carrying the server code', async () => {

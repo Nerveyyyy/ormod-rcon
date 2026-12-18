@@ -8,6 +8,7 @@ export type {
   Whitelist,
 } from './commands/access.js'
 export { PERMISSION_LEVELS } from './commands/access.js'
+export type { BaseEntry, BaseList } from './commands/bases.js'
 export type {
   CombatLog,
   Inventory,

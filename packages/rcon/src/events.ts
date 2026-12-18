@@ -83,6 +83,26 @@ export interface Events {
   'team.create': TeamEvent<'team.create'>
   'team.join': TeamEvent<'team.join'>
   'team.leave': TeamEvent<'team.leave'>
+  // owner is true for the player who claimed the base, the first to enter
+  // its code
+  'base.auth': {
+    name: 'base.auth'
+    baseId: number
+    steamId: string
+    displayName: string
+    location: Vector3
+    owner: boolean
+    poi: boolean
+  }
+  // cleared wipes the authorized list, destroyed is the claim tile broken.
+  // Not sent for a base with no authorized players.
+  'base.clear': {
+    name: 'base.clear'
+    baseId: number
+    location: Vector3
+    reason: 'cleared' | 'destroyed'
+    poi: boolean
+  }
   'anticheat.alert': {
     name: 'anticheat.alert'
     steamId: string
