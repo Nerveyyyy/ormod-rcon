@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.0](https://github.com/Nerveyyyy/ormod-rcon/compare/ormod-rcon-v0.3.0...ormod-rcon-v0.4.0) (2026-12-18)
+
+
+### Features
+
+* **rcon:** add base events and the bases command ([1caa657](https://github.com/Nerveyyyy/ormod-rcon/commit/1caa6579c9f1a54b5159326ba15083a39b3074d6))
+* **rcon:** add hit, mute and new player fields to the client ([b026d62](https://github.com/Nerveyyyy/ormod-rcon/commit/b026d62c2eb5e148b2cade8ebdfdc8eacec521d4))
+* **rcon:** add team create, join and leave events ([6e8444d](https://github.com/Nerveyyyy/ormod-rcon/commit/6e8444d05f58f0264d50f9641e93223285675852))
+
 ## [0.3.0](https://github.com/Nerveyyyy/ormod-rcon/compare/ormod-rcon-v0.2.0...ormod-rcon-v0.3.0) (2026-12-15)
 
 
