@@ -16,6 +16,12 @@ export class StubRcon extends Rcon {
       },
     ],
     [
+      'getbases',
+      () => {
+        return { bases: [] }
+      },
+    ],
+    [
       'getmutes',
       () => {
         return { mutes: [] }

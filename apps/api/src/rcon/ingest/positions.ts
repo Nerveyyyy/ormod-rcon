@@ -50,23 +50,31 @@ export const positionHandlers = (deps: IngestDeps) => {
     return row?.id ?? null
   }
 
+  // throws when the settings read fails, and caches nothing then
+  const world = async (ctx: RconContext): Promise<string | null> => {
+    const cached = worlds.get(ctx.serverId)
+    if (cached !== undefined) return cached
+    const found = await findWorld(ctx)
+    worlds.set(ctx.serverId, found)
+    return found
+  }
+
   return {
     reset: (serverId: string) => {
       worlds.delete(serverId)
     },
 
+    world,
+
     save: async (ctx: RconContext, players: PlayerEntry[]) => {
       const ready = players.filter(isReadyPlayer)
       if (ready.length === 0) return
 
-      let world = worlds.get(ctx.serverId)
-      if (world === undefined) {
-        try {
-          world = await findWorld(ctx)
-          worlds.set(ctx.serverId, world)
-        } catch (err) {
-          log.warn({ err, serverId: ctx.serverId }, 'could not read the world')
-        }
+      let worldId: string | null = null
+      try {
+        worldId = await world(ctx)
+      } catch (err) {
+        log.warn({ err, serverId: ctx.serverId }, 'could not read the world')
       }
 
       // a game build from before look and vehicleId sends neither
@@ -81,7 +89,7 @@ export const positionHandlers = (deps: IngestDeps) => {
         .values({
           serverId: ctx.serverId,
           recordedAt: new Date(),
-          worldId: world ?? null,
+          worldId,
           steamIds: ready.map((entry) => {
             return BigInt(entry.steamId)
           }),

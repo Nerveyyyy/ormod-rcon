@@ -5,6 +5,7 @@ import type { RconContext, RconHandlers } from '../manager.js'
 import { syncMutes } from '../mutes.js'
 import { writeSave } from '../timeseries.js'
 import { activityHandlers } from './activity.js'
+import { baseHandlers } from './bases.js'
 import { gameAuditHandlers } from './game-audit.js'
 import { hitHandlers } from './hits.js'
 import { positionHandlers } from './positions.js'
@@ -20,7 +21,7 @@ type AnyHandler = (
   id: string
 ) => Promise<void> | void
 
-const MUTE_SYNC_MS = 300_000
+const SYNC_MS = 300_000
 
 export const createIngest = (deps: IngestDeps): RconHandlers => {
   const { db, redis, log, live } = deps
@@ -28,11 +29,14 @@ export const createIngest = (deps: IngestDeps): RconHandlers => {
   const audit = gameAuditHandlers(deps)
   const positions = positionHandlers(deps)
   const teams = teamHandlers(deps)
+  const bases = baseHandlers(deps, positions.world)
   const recordState = serverStateHandler(deps)
 
   const handlers: EventHandlers = {
     ...activityHandlers(deps),
     ...hitHandlers(deps),
+    'base.auth': bases['base.auth'],
+    'base.clear': bases['base.clear'],
     'team.create': teams['team.create'],
     'team.join': teams['team.join'],
     'team.leave': teams['team.leave'],
@@ -59,18 +63,26 @@ export const createIngest = (deps: IngestDeps): RconHandlers => {
 
   const warned = new Set<string>()
   const lastUptime = new Map<string, number>()
-  const lastMuteSync = new Map<string, number>()
+  const lastSync = new Map<string, number>()
   // servers whose panel mutes have not been sent back since the last ready
   const reapplyDue = new Set<string>()
 
   const muteSync = async (ctx: RconContext) => {
-    lastMuteSync.set(ctx.serverId, Date.now())
+    lastSync.set(ctx.serverId, Date.now())
     const reapply = reapplyDue.has(ctx.serverId)
     try {
       await syncMutes(db, ctx, { reapply })
       reapplyDue.delete(ctx.serverId)
     } catch (err) {
       log.warn({ err, serverId: ctx.serverId }, 'could not sync mutes')
+    }
+  }
+
+  const baseSync = async (ctx: RconContext) => {
+    try {
+      await bases.reconcile(ctx)
+    } catch (err) {
+      log.warn({ err, serverId: ctx.serverId }, 'could not sync bases')
     }
   }
 
@@ -107,6 +119,7 @@ export const createIngest = (deps: IngestDeps): RconHandlers => {
       // by the next sync, so a reconcile never runs before it succeeds.
       reapplyDue.add(ctx.serverId)
       await muteSync(ctx)
+      await baseSync(ctx)
     },
 
     onPlayers: async (ctx, players) => {
@@ -129,9 +142,10 @@ export const createIngest = (deps: IngestDeps): RconHandlers => {
       if (last !== undefined && info.uptimeMs < last) {
         await audit.record(ctx, new Date(), null, { kind: 'restart' })
       }
-      const syncedAt = lastMuteSync.get(ctx.serverId)
-      if (syncedAt !== undefined && Date.now() - syncedAt >= MUTE_SYNC_MS) {
+      const syncedAt = lastSync.get(ctx.serverId)
+      if (syncedAt !== undefined && Date.now() - syncedAt >= SYNC_MS) {
         await muteSync(ctx)
+        await baseSync(ctx)
       }
       await recordState(ctx, info)
     },
