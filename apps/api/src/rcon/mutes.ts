@@ -64,7 +64,13 @@ export const applyMute = async (
       source: 'panel',
       mutedByUserId: by.userId,
     })
-    .onConflictDoNothing()
+    // a mute the game already had becomes the panel's, so a restart keeps it
+    .onConflictDoUpdate({
+      target: [playerMute.serverId, playerMute.steamId],
+      targetWhere: isNull(playerMute.unmutedAt),
+      set: { source: 'panel', reason: by.reason, mutedByUserId: by.userId },
+      setWhere: eq(playerMute.source, 'game'),
+    })
 }
 
 export const liftMute = async (

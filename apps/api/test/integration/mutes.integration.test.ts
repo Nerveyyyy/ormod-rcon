@@ -10,6 +10,7 @@ import {
   it,
   vi,
 } from 'vitest'
+import { createIngest } from '#rcon/ingest/index.js'
 import { syncMutes } from '#rcon/mutes.js'
 import {
   asMember,
@@ -255,6 +256,61 @@ describe('/api/players/:steamId/mutes', () => {
         { serverId: only.id, source: 'game', reason: null },
       ])
     })
+    expect((await open(steamId))[0]!.unmutedAt).toBeNull()
+  })
+
+  it('turns an open game mute into a panel mute', async () => {
+    const steamId = steam()
+    const only = await makeServer()
+    await app.db
+      .insert(playerMute)
+      .values({ serverId: only.id, steamId, source: 'game' })
+    await mute(steamId, { reason: 'spam' })
+    expect(await open(steamId)).toMatchObject([
+      { source: 'panel', reason: 'spam', unmutedAt: null },
+    ])
+  })
+
+  it('retries a failed reapply before it reconciles', async () => {
+    const steamId = steam()
+    const only = await makeServer()
+    await mute(steamId)
+    const [row] = await app.db.select().from(server)
+    const ctx = {
+      serverId: row!.id,
+      organizationId: row!.organizationId,
+      rcon: only.stub,
+    }
+    const ingest = createIngest({
+      db: app.db,
+      redis: app.redis,
+      log: app.log,
+      live: app.live,
+    })
+    // the game restarted and lost the mute, and the first resend times out
+    only.stub.handlers.set('getmutes', () => {
+      return { mutes: [] }
+    })
+    only.stub.handlers.set('mute', () => {
+      throw new RconError('TIMEOUT', 'timed out')
+    })
+    await ingest.onReady(ctx)
+    expect((await open(steamId))[0]!.unmutedAt).toBeNull()
+
+    only.stub.handlers.set('mute', () => {
+      return undefined
+    })
+    only.stub.sent.length = 0
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(Date.now() + 301_000)
+      await ingest.onInfo(ctx, { uptimeMs: 1 } as never)
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(sent(only.stub, 'mute')).toEqual([
+      { cmd: 'mute', data: { steamId } },
+    ])
     expect((await open(steamId))[0]!.unmutedAt).toBeNull()
   })
 

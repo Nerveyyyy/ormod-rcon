@@ -1,7 +1,7 @@
 import type { GameEvent } from 'ormod-rcon'
 import { syncAdmins } from '../admins.js'
 import { recordGameBan, recordGameUnban, syncBans } from '../bans.js'
-import type { RconHandlers } from '../manager.js'
+import type { RconContext, RconHandlers } from '../manager.js'
 import { syncMutes } from '../mutes.js'
 import { writeSave } from '../timeseries.js'
 import { activityHandlers } from './activity.js'
@@ -60,6 +60,19 @@ export const createIngest = (deps: IngestDeps): RconHandlers => {
   const warned = new Set<string>()
   const lastUptime = new Map<string, number>()
   const lastMuteSync = new Map<string, number>()
+  // servers whose panel mutes have not been sent back since the last ready
+  const reapplyDue = new Set<string>()
+
+  const muteSync = async (ctx: RconContext) => {
+    lastMuteSync.set(ctx.serverId, Date.now())
+    const reapply = reapplyDue.has(ctx.serverId)
+    try {
+      await syncMutes(db, ctx, { reapply })
+      reapplyDue.delete(ctx.serverId)
+    } catch (err) {
+      log.warn({ err, serverId: ctx.serverId }, 'could not sync mutes')
+    }
+  }
 
   return {
     onEvent: async (ctx, event, timestamp, id) => {
@@ -90,13 +103,10 @@ export const createIngest = (deps: IngestDeps): RconHandlers => {
         log.warn({ err, serverId: ctx.serverId }, 'could not sync admins')
       })
       // inside the write chain: a reconcile tick in between would close the
-      // panel mutes the game lost in a restart
-      lastMuteSync.set(ctx.serverId, Date.now())
-      try {
-        await syncMutes(db, ctx, { reapply: true })
-      } catch (err) {
-        log.warn({ err, serverId: ctx.serverId }, 'could not sync mutes')
-      }
+      // panel mutes the game lost in a restart. A failed reapply is retried
+      // by the next sync, so a reconcile never runs before it succeeds.
+      reapplyDue.add(ctx.serverId)
+      await muteSync(ctx)
     },
 
     onPlayers: async (ctx, players) => {
@@ -121,12 +131,7 @@ export const createIngest = (deps: IngestDeps): RconHandlers => {
       }
       const syncedAt = lastMuteSync.get(ctx.serverId)
       if (syncedAt !== undefined && Date.now() - syncedAt >= MUTE_SYNC_MS) {
-        lastMuteSync.set(ctx.serverId, Date.now())
-        try {
-          await syncMutes(db, ctx, { reapply: false })
-        } catch (err) {
-          log.warn({ err, serverId: ctx.serverId }, 'could not sync mutes')
-        }
+        await muteSync(ctx)
       }
       await recordState(ctx, info)
     },
