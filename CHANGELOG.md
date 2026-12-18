@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.7.0](https://github.com/Nerveyyyy/ormod-rcon/compare/v0.6.0...v0.7.0) (2026-12-18)
+
+
+### Features
+
+* allow a 1 second position poll ([bd6a208](https://github.com/Nerveyyyy/ormod-rcon/commit/bd6a2083a8c61930226cf6e4a49f35cb9c9c5574))
+* **api:** backfill hits from old combat log snapshots ([a818407](https://github.com/Nerveyyyy/ormod-rcon/commit/a8184071c8f65c543aa215954750e5698cff9536))
+* **api:** record day, weather and version changes ([6ddf9e8](https://github.com/Nerveyyyy/ormod-rcon/commit/6ddf9e8b661dce54fefe8a7f0fddb621e2e75bac))
+* **api:** store bases ([fa9b521](https://github.com/Nerveyyyy/ormod-rcon/commit/fa9b5216b4e88261fc6d9bdad78844c4e9ea002c))
+* **api:** store family-share owner and look and vehicle per poll ([59f715d](https://github.com/Nerveyyyy/ormod-rcon/commit/59f715d94e3283019644375def69a54de8299c10))
+* **api:** store hits ([3b1d6c2](https://github.com/Nerveyyyy/ormod-rcon/commit/3b1d6c23eadb4aca2688e0f0f77c2beb2109b96e))
+* **api:** store team radio frequency ([23dab24](https://github.com/Nerveyyyy/ormod-rcon/commit/23dab247d5a38e44148be28af9c4d74c1d05e489))
+* base routes and the player page ([cd26534](https://github.com/Nerveyyyy/ormod-rcon/commit/cd265346d7abc48209f518cba20183daefe9fa49))
+* flag players who share a base with a banned player ([f3e4694](https://github.com/Nerveyyyy/ormod-rcon/commit/f3e469411a7bd5e11e9f06f8aed2da0a96c970c3))
+* mutes ([cf6f909](https://github.com/Nerveyyyy/ormod-rcon/commit/cf6f90971beb632e79e4218d3f6171c35560abfe))
+* **rcon:** add base events and the bases command ([1caa657](https://github.com/Nerveyyyy/ormod-rcon/commit/1caa6579c9f1a54b5159326ba15083a39b3074d6))
+* **rcon:** add hit, mute and new player fields to the client ([b026d62](https://github.com/Nerveyyyy/ormod-rcon/commit/b026d62c2eb5e148b2cade8ebdfdc8eacec521d4))
+* replace the combat log snapshot with hits ([9780332](https://github.com/Nerveyyyy/ormod-rcon/commit/9780332b8e3177ba72da1da95ae4ae323cefc303))
+* show base events in the timeline ([84c52ea](https://github.com/Nerveyyyy/ormod-rcon/commit/84c52ea77cfa7a99f592beab240861d2d9edd46e))
+* show how many players the community has seen on the home page ([3a03f9e](https://github.com/Nerveyyyy/ormod-rcon/commit/3a03f9e5ff10bd67f2ad731c70328f9fbb9e06aa))
+* show players still loading ([a8dd6ec](https://github.com/Nerveyyyy/ormod-rcon/commit/a8dd6ec99dfa788a4ac85e1e9d33e919b95edbaa))
+* **web:** add a timeline to the player map ([fd6fa95](https://github.com/Nerveyyyy/ormod-rcon/commit/fd6fa95a50e32ac8378723c08f6ff001060724f2))
+* **web:** bases layer on the map ([f7f0d68](https://github.com/Nerveyyyy/ormod-rcon/commit/f7f0d6893bd99737635aa4263d0a5593e3e65ab9))
+* **web:** draw players larger on the map ([3c59f2c](https://github.com/Nerveyyyy/ormod-rcon/commit/3c59f2c7dd2d538445cf06eeb9a19f80260d6f9f))
+* **web:** highlight the team of the selected player on the live map ([134343b](https://github.com/Nerveyyyy/ormod-rcon/commit/134343b4a8794d64f2c85bdc80046c151582a8a2))
+* **web:** open a player's Steam profile from their page ([7aedfe8](https://github.com/Nerveyyyy/ormod-rcon/commit/7aedfe890b979314bfc3dcc2b076af33a79bb0c5))
+
+
+### Bug Fixes
+
+* **api:** keep an unmute on an offline server ([8519951](https://github.com/Nerveyyyy/ormod-rcon/commit/851995128a1dc08c4ab8101764a364b1bcb5d4fe))
+* **api:** keep panel mutes when the reapply fails or the game had the mute first ([fe7f609](https://github.com/Nerveyyyy/ormod-rcon/commit/fe7f609cad8d53ecdfca4cafc3d39f817db04cab))
+* **api:** keep repeated identical lines in one combat log snapshot as separate hits ([061476d](https://github.com/Nerveyyyy/ormod-rcon/commit/061476d49ad0fc4bce8b723b7c886321b10d721b))
+* **api:** keep storing positions and team events from older game builds ([8071175](https://github.com/Nerveyyyy/ormod-rcon/commit/8071175875afb6edd603f4355e259634a70b6d17))
+* **api:** store unknown hit positions as null ([c537ea8](https://github.com/Nerveyyyy/ormod-rcon/commit/c537ea873145ee33d6fbfbf553d977925a170c3f))
+
 ## [0.6.0](https://github.com/Nerveyyyy/ormod-rcon/compare/v0.5.0...v0.6.0) (2026-12-17)
 
 
