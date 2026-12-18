@@ -38,7 +38,7 @@ export const OnlinePlayers = ({ serverId, connected }: Props): JSX.Element => {
 
   const rowItems = (player: OnlinePlayer): MenuItem[] => {
     const items: MenuItem[] = []
-    if (canOperate) {
+    if (canOperate && !player.joining) {
       items.push(
         {
           label: m.overview_action_message(),
@@ -118,6 +118,11 @@ export const OnlinePlayers = ({ serverId, connected }: Props): JSX.Element => {
                     >
                       {player.name}
                     </Link>
+                    {player.joining && (
+                      <span className="ml-2 text-muted">
+                        {m.players_joining()}
+                      </span>
+                    )}
                   </td>
                   <td className={cn(TD, DROP)}>
                     <SteamId steamId={player.steamId} />
@@ -143,7 +148,9 @@ export const OnlinePlayers = ({ serverId, connected }: Props): JSX.Element => {
       <PlayerActionDialogs
         serverId={serverId}
         target={target}
-        online={players}
+        online={players.filter((player) => {
+          return !player.joining
+        })}
         onClose={close}
       />
     </section>

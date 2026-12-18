@@ -78,10 +78,56 @@ export const listOnlinePlayers: Handler<
       return [steamId, ip]
     })
   )
+  const open = new Set(
+    rows.map(({ steamId }) => {
+      return steamId
+    })
+  )
+  const joining = request.server.rcon
+    .joining(serverId)
+    .filter(({ steamId }) => {
+      return !open.has(steamId)
+    })
+  const known = joining.length
+    ? await db
+        .select({ steamId: player.steamId, name: player.name })
+        .from(player)
+        .where(
+          and(
+            eq(player.organizationId, organizationId),
+            inArray(
+              player.steamId,
+              joining.map(({ steamId }) => {
+                return steamId
+              })
+            )
+          )
+        )
+    : []
+  const nameOf = new Map(
+    known.map(({ steamId, name }) => {
+      return [steamId, name]
+    })
+  )
   return {
-    items: rows.map((row) => {
-      return { ...toWire(row), ip: ipOf.get(row.steamId) ?? null }
-    }),
+    items: [
+      ...rows.map((row) => {
+        return {
+          ...toWire(row),
+          ip: ipOf.get(row.steamId) ?? null,
+          joining: false,
+        }
+      }),
+      ...joining.map(({ steamId, since }) => {
+        return {
+          steamId,
+          name: nameOf.get(steamId) ?? steamId,
+          ip: null,
+          joinedAt: since.toISOString(),
+          joining: true,
+        }
+      }),
+    ],
   }
 }
 

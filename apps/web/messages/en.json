@@ -974,6 +974,7 @@
   "players_seen_label": "Players seen on this server",
   "players_seen_empty": "No player has joined this server yet.",
   "players_column_ip": "IP address",
+  "players_joining": "Joining",
   "players_column_flags": "Flags",
   "players_column_last_seen": "Last seen",
   "players_select_all": "Select all players",

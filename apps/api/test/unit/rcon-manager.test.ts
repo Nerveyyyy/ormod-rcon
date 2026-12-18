@@ -194,6 +194,42 @@ describe('RconManager', () => {
       manager.close()
     })
 
+    it('tracks players still loading from their first poll', async () => {
+      const LOADING = { ...PLAYER, steamId: '76561198000000002', ready: false }
+      const onPlayers = vi.fn()
+      const { manager, addServer } = setup({ onPlayers }, 10)
+      const stub = addServer('server-1')
+      let players: object[] = [PLAYER, LOADING, { ...LOADING, steamId: '0' }]
+      stub.handlers.set('getplayers', () => {
+        return { players }
+      })
+      stub.becomeReady()
+      await vi.waitFor(() => {
+        expect(manager.joining('server-1')).toHaveLength(1)
+      })
+      const [first] = manager.joining('server-1')
+      expect(first?.steamId).toBe(LOADING.steamId)
+
+      const polls = onPlayers.mock.calls.length
+      await vi.waitFor(() => {
+        expect(onPlayers.mock.calls.length).toBeGreaterThan(polls + 1)
+      })
+      expect(manager.joining('server-1')[0]?.since).toEqual(first?.since)
+
+      players = [PLAYER, { ...LOADING, ready: true }]
+      await vi.waitFor(() => {
+        expect(manager.joining('server-1')).toHaveLength(0)
+      })
+
+      players = [LOADING]
+      await vi.waitFor(() => {
+        expect(manager.joining('server-1')).toHaveLength(1)
+      })
+      stub.drop()
+      expect(manager.joining('server-1')).toHaveLength(0)
+      manager.close()
+    })
+
     it('drops the result of a client that was replaced', async () => {
       const onPlayers = vi.fn()
       const { manager, addServer } = setup({ onPlayers }, 10)

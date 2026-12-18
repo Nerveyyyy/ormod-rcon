@@ -296,9 +296,12 @@ export const PlayerDialogs = ({
     action === 'kick' ||
     action === 'teleport' ||
     action === 'unstick'
-  const { data: online = [] } = useQuery({
+  const { data: everyone = [] } = useQuery({
     ...onlinePlayersQueryOptions(serverId ?? ''),
     enabled: action === 'teleport' && serverId !== undefined,
+  })
+  const online = everyone.filter((entry) => {
+    return !entry.joining
   })
 
   return (

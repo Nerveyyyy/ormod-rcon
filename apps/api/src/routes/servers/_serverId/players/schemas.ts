@@ -121,6 +121,7 @@ export const OnlinePlayers = z.object({
       name: z.string(),
       ip: z.string().nullable(),
       joinedAt: z.iso.datetime(),
+      joining: z.boolean(),
     })
   ),
 })

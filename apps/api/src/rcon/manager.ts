@@ -74,6 +74,8 @@ interface Connection {
   playersRunning: boolean
   // the last serverinfo read, gone when the connection drops
   info?: ServerInfo
+  // players getplayers lists as still loading, with when each first showed up
+  joining: Map<string, Date>
   shutdownSeen: boolean
   // name, version and max players as last stored, so serverinfo only writes changes
   reported: string
@@ -152,6 +154,7 @@ export class RconManager extends EventEmitter<ManagerEvents> {
       status: { state: 'disabled', lastError: null },
       infoRunning: false,
       playersRunning: false,
+      joining: new Map(),
       shutdownSeen: false,
       reported: reportedOf(
         row.reportedName,
@@ -229,6 +232,13 @@ export class RconManager extends EventEmitter<ManagerEvents> {
     return this.connections.get(serverId)?.info
   }
 
+  joining(serverId: string): { steamId: string; since: Date }[] {
+    const joining = this.connections.get(serverId)?.joining
+    return [...(joining ?? [])].map(([steamId, since]) => {
+      return { steamId, since }
+    })
+  }
+
   statuses(): Map<string, ConnectionStatus> {
     return new Map(
       [...this.connections].map(([id, conn]) => {
@@ -281,6 +291,7 @@ export class RconManager extends EventEmitter<ManagerEvents> {
     const rcon = conn.rcon
     conn.rcon = undefined
     conn.info = undefined
+    conn.joining.clear()
     clearInterval(conn.infoTimer)
     clearInterval(conn.playersTimer)
     rcon?.disconnect()
@@ -357,6 +368,7 @@ export class RconManager extends EventEmitter<ManagerEvents> {
     const { db, log } = this.deps
     const wasOnline = conn.status.state === 'online'
     conn.info = undefined
+    conn.joining.clear()
     clearInterval(conn.infoTimer)
     clearInterval(conn.playersTimer)
     log.info({ serverId: conn.id, code }, 'rcon connection dropped')
@@ -492,6 +504,16 @@ export class RconManager extends EventEmitter<ManagerEvents> {
     try {
       const { players } = await rcon.players.list()
       if (conn.rcon !== rcon || conn.status.state !== 'online') return
+      const now = new Date()
+      conn.joining = new Map(
+        players
+          .filter((entry) => {
+            return !entry.ready && entry.steamId !== '' && entry.steamId !== '0'
+          })
+          .map((entry) => {
+            return [entry.steamId, conn.joining.get(entry.steamId) ?? now]
+          })
+      )
       this.queueWrite(conn, 'players', () => {
         return this.deps.handlers.onPlayers(this.contextOf(conn, rcon), players)
       })
