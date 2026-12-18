@@ -4,6 +4,7 @@ import type {
   PlayerPage as PlayerPageSchema,
   PlayerProfile as PlayerProfileSchema,
 } from '@ormod/api/schemas/players'
+import type { PlayerBase as PlayerBaseSchema } from '@ormod/api/schemas/players/_steamId/bases'
 import type { PlayerHit as PlayerHitSchema } from '@ormod/api/schemas/players/_steamId/hits'
 import type {
   MuteBody,
@@ -51,6 +52,7 @@ export type Note = z.output<typeof NoteSchema>
 export type Watched = z.output<typeof WatchedPlayer>
 export type PlayerTeam = z.output<typeof PlayerTeamSchema>
 export type PlayerHit = z.output<typeof PlayerHitSchema>
+export type PlayerBase = z.output<typeof PlayerBaseSchema>
 
 const playerPath = (steamId: string): string => {
   return `/api/players/${encodeURIComponent(steamId)}`
@@ -337,6 +339,22 @@ export const hitsQueryOptions = (serverId: string, steamId: string) => {
       return api<{ items: PlayerHit[]; nextCursor: string | null }>(
         `${playerPath(steamId)}/hits`,
         { query: { serverId, limit: 100, cursor: pageParam } }
+      )
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => {
+      return page.nextCursor ?? undefined
+    },
+  })
+}
+
+export const basesQueryOptions = (steamId: string) => {
+  return infiniteQueryOptions({
+    queryKey: [...PLAYERS_KEY, 'bases', steamId],
+    queryFn: ({ pageParam }) => {
+      return api<{ items: PlayerBase[]; nextCursor: string | null }>(
+        `${playerPath(steamId)}/bases`,
+        { query: { limit: 25, cursor: pageParam } }
       )
     },
     initialPageParam: undefined as string | undefined,

@@ -22,6 +22,7 @@ import { SPAN_MS } from '@/features/map/timeline'
 import type { ProfileAction } from '@/features/players/player-actions'
 import { ActiveBans } from '@/features/players/profile/active-bans'
 import { Activity } from '@/features/players/profile/activity'
+import { BasesTab } from '@/features/players/profile/bases'
 import { CombatLogTab } from '@/features/players/profile/combat-log'
 import { FlagList } from '@/features/players/profile/flag-list'
 import { Ips, Names, Sessions } from '@/features/players/profile/history'
@@ -43,13 +44,14 @@ import { ApiError } from '@/lib/api'
 import { pageTitle } from '@/lib/page-title'
 import { m } from '@/paraglide/messages.js'
 
-const TABS = ['overview', 'inventory', 'combat', 'team'] as const
+const TABS = ['overview', 'inventory', 'combat', 'team', 'bases'] as const
 
 const TAB_LABEL = {
   overview: m.players_tab_overview,
   inventory: m.players_tab_inventory,
   combat: m.players_tab_combat,
   team: m.players_tab_team,
+  bases: m.players_tab_bases,
 } satisfies Record<(typeof TABS)[number], () => string>
 
 const PlayerPage = (): JSX.Element => {
@@ -233,6 +235,7 @@ const PlayerPage = (): JSX.Element => {
           ))}
         {tab === 'team' &&
           (scope ? <TeamTab key={scope.serverId} scope={scope} /> : noServer)}
+        {tab === 'bases' && <BasesTab steamId={steamId} />}
       </div>
     </>
   )
