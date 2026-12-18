@@ -5,6 +5,7 @@ import type { RconHandlers } from '../manager.js'
 import { writeSave } from '../timeseries.js'
 import { activityHandlers } from './activity.js'
 import { gameAuditHandlers } from './game-audit.js'
+import { hitHandlers } from './hits.js'
 import { positionHandlers } from './positions.js'
 import { sessionHandlers } from './sessions.js'
 import { teamHandlers } from './teams.js'
@@ -26,6 +27,7 @@ export const createIngest = (deps: IngestDeps): RconHandlers => {
 
   const handlers: EventHandlers = {
     ...activityHandlers(deps),
+    ...hitHandlers(deps),
     'team.create': teams['team.create'],
     'team.join': teams['team.join'],
     'team.leave': teams['team.leave'],

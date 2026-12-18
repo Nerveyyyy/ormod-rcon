@@ -57,6 +57,13 @@
       "when": 1797520080832,
       "tag": "0007_fresh_black_tarantula",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797610962974,
+      "tag": "0008_opposite_blink",
+      "breakpoints": true
     }
   ]
 }
