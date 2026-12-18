@@ -10,6 +10,7 @@ import { liveQueryOptions } from '@/features/servers/queries'
 import { errorMessage } from '@/lib/errors'
 import { timeAgo } from '@/lib/time'
 import { m } from '@/paraglide/messages.js'
+import { BaseCard } from './base-card'
 import { heatAt, heatText, reasonLines } from './heat'
 import { HeatBar, HeatLegend } from './heat-bar'
 import { HeatPanel } from './heat-panel'
@@ -24,6 +25,7 @@ import {
   heatQueryOptions,
   mapsQueryOptions,
   movementQueryOptions,
+  serverBasesQueryOptions,
   windowQueryOptions,
   worldQueryOptions,
 } from './queries'
@@ -64,6 +66,8 @@ interface Props {
   steamId: string | undefined
   // how many servers the caller may read
   servers: number
+  // the bases layer is on when the map opens
+  basesFirst: boolean
 }
 
 // One map for all views, so going from one to another keeps the 3D scene
@@ -75,6 +79,7 @@ export const PlayerMap = ({
   onPastChange,
   steamId,
   servers,
+  basesFirst,
 }: Props): JSX.Element => {
   const map = useRef<MapHandle>(null)
   const timeline = useTimeline(past, onPastChange)
@@ -91,6 +96,14 @@ export const PlayerMap = ({
   const movement = timeline ? then : live
   const heatQuery = useQuery(heatQueryOptions(filters))
   const maps = useQuery(mapsQueryOptions)
+  const [basesOn, setBasesOn] = useState(basesFirst)
+  const [baseId, setBaseId] = useState<string | null>(null)
+  const { data: bases } = useQuery(serverBasesQueryOptions(serverId, basesOn))
+  const base = basesOn
+    ? bases?.find(({ id }) => {
+        return id === baseId
+      })
+    : undefined
   const data = filters ? undefined : movement.data
   // the world drawn last, and whose it is
   const [last, setLast] = useState<{ seed: string | null; world: World }>()
@@ -210,6 +223,7 @@ export const PlayerMap = ({
   }, [replayed, tracks, poll, index])
 
   const select = (player: number | null): void => {
+    if (player !== null) setBaseId(null)
     onFiltersChange({
       steamId: player === null ? undefined : data?.players[player]?.steamId,
     })
@@ -299,6 +313,14 @@ export const PlayerMap = ({
           selected={known ? index : null}
           mates={known ? mateIndexes : []}
           onSelect={select}
+          bases={basesOn ? bases : undefined}
+          basesOn={basesOn}
+          onBasesOn={setBasesOn}
+          steamId={known ? steamId : undefined}
+          base={base?.id ?? null}
+          onBase={(id) => {
+            setBaseId(id)
+          }}
           layer={
             filters && {
               heat,
@@ -369,6 +391,16 @@ export const PlayerMap = ({
           onSelect={showPlayer}
           empty={empty}
           status={status}
+          base={
+            base && (
+              <BaseCard
+                base={base}
+                onClose={() => {
+                  setBaseId(null)
+                }}
+              />
+            )
+          }
           past={
             timeline &&
             data && {

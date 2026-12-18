@@ -1,5 +1,6 @@
 import type { HeatResponse } from '@ormod/api/schemas/heat'
 import type { listMapsSchema, MapFile, WorldMap } from '@ormod/api/schemas/maps'
+import type { listServerBasesSchema } from '@ormod/api/schemas/servers/_serverId/bases'
 import type { MovementResponse } from '@ormod/api/schemas/servers/_serverId/movement'
 import {
   keepPreviousData,
@@ -57,6 +58,22 @@ export const worldQueryOptions = (stored: WorldMap | undefined) => {
       : skipToken,
     staleTime: Number.POSITIVE_INFINITY,
     structuralSharing: false,
+  })
+}
+
+const BASES_POLL_MS = 60_000
+
+export const serverBasesQueryOptions = (serverId: string, enabled: boolean) => {
+  return queryOptions({
+    queryKey: [...MAP_KEY, 'bases', serverId],
+    queryFn: async () => {
+      const { items } = await api<
+        z.output<(typeof listServerBasesSchema.response)[200]>
+      >(`/api/servers/${encodeURIComponent(serverId)}/bases`)
+      return items
+    },
+    enabled,
+    refetchInterval: BASES_POLL_MS,
   })
 }
 

@@ -147,6 +147,7 @@ const MapPage = (): JSX.Element => {
           }}
           steamId={steamId}
           servers={servers.length}
+          basesFirst={search.bases}
         />
       ) : (
         <EmptyState className="px-5 nav:px-10">{m.map_no_servers()}</EmptyState>
@@ -172,6 +173,7 @@ export const Route = createFileRoute('/_app/map')({
     from: Moment,
     span: z.enum(SPANS).default('1h').catch('1h'),
     at: Moment,
+    bases: z.boolean().default(false).catch(false),
   }),
   search: {
     middlewares: [
@@ -180,6 +182,7 @@ export const Route = createFileRoute('/_app/map')({
         kind: 'deaths',
         range: '24h',
         span: '1h',
+        bases: false,
       }),
     ],
   },

@@ -9,6 +9,7 @@ import { useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
 import { clock, timeAgo } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
+import type { ServerBase } from './bases'
 import type { Heat } from './heat'
 import { heatTokens } from './heat'
 import type { Death, Glide, Movement, Track } from './movement'
@@ -28,12 +29,15 @@ const LAYERS = {
   names: m.map_layer_names,
   team: m.map_layer_team,
   deaths: m.map_layer_deaths,
+  bases: m.map_layer_bases,
   buildings: m.map_layer_buildings,
   trees: m.map_layer_trees,
   contours: m.map_layer_contours,
 }
 type Layer = keyof typeof LAYERS
 type Layers = Record<Layer, boolean>
+// the others are kept here, bases are up in the map's owner, who fetches them
+type OwnLayers = Omit<Layers, 'bases'>
 const ALL_LAYERS = Object.keys(LAYERS) as Layer[]
 const LIVE_LAYERS: Layer[] = ['names', 'team', 'deaths']
 const STALE_HEAT = 0.4
@@ -225,6 +229,15 @@ interface Props {
   // who to mark as the team of the selected one
   mates: number[]
   onSelect: (player: number | null) => void
+  // the bases of the server, nothing until the layer is on
+  bases: ServerBase[] | undefined
+  basesOn: boolean
+  onBasesOn: (on: boolean) => void
+  // the steamId of the selected one
+  steamId: string | undefined
+  // the base with its card open
+  base: string | null
+  onBase: (base: string | null) => void
   // the heat map instead of the players
   layer: HeatLayer | undefined
   // a window of the past instead of now
@@ -246,6 +259,12 @@ export const MapView = ({
   selected,
   mates,
   onSelect,
+  bases,
+  basesOn,
+  onBasesOn,
+  steamId,
+  base,
+  onBase,
   layer,
   replay,
   error,
@@ -269,7 +288,7 @@ export const MapView = ({
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [tilted, setTilted] = useState(false)
   const [pointer, setPointer] = useState<Pointer | null>(null)
-  const [layers, setLayers] = useState<Layers>({
+  const [own, setOwn] = useState<OwnLayers>({
     towns: true,
     places: true,
     names: true,
@@ -279,6 +298,7 @@ export const MapView = ({
     trees: true,
     contours: true,
   })
+  const layers: Layers = { ...own, bases: basesOn }
 
   const names =
     movement?.players.map((player) => {
@@ -297,6 +317,9 @@ export const MapView = ({
       mates: layers.team ? mates : [],
       deaths,
       layers,
+      bases: bases ?? [],
+      steamId,
+      base,
       replay,
     }
     redraw.current = true
@@ -372,9 +395,9 @@ export const MapView = ({
   useEffect(() => {
     if (state !== 'ready' || world?.grid) return
     for (const layer of SCENE_LAYERS) {
-      scene.current?.setLayer(layer, layers[layer])
+      scene.current?.setLayer(layer, own[layer])
     }
-  }, [state, world, layers])
+  }, [state, world, own])
 
   const heat = layer?.heat
   let strength: number | null = null
@@ -416,6 +439,7 @@ export const MapView = ({
   const heatTip =
     ground && !pointer?.pressed ? layer?.tipAt(ground.x, ground.z) : undefined
   const shownLayers = ALL_LAYERS.filter((name) => {
+    if (name === 'bases') return true
     return LIVE_LAYERS.includes(name) ? !layer : !world?.grid
   })
 
@@ -447,8 +471,11 @@ export const MapView = ({
           }
           const next = pointAt(event)
           setPointer(next)
-          if (!next.hit) onSelect(null)
-          else if ('player' in next.hit) onSelect(next.hit.player)
+          if (!next.hit) {
+            onSelect(null)
+            onBase(null)
+          } else if ('player' in next.hit) onSelect(next.hit.player)
+          else if ('base' in next.hit) onBase(next.hit.base)
         }}
         className={cn(
           'absolute inset-0 -outline-offset-2 [&>canvas]:absolute [&>canvas]:inset-0 [&>canvas]:block',
@@ -460,11 +487,25 @@ export const MapView = ({
           <Tooltip
             x={pointer.x}
             y={pointer.y}
-            title={names['death' in hit ? hit.death.player : hit.player]}
+            title={
+              'base' in hit
+                ? m.map_base()
+                : names['death' in hit ? hit.death.player : hit.player]
+            }
             width={box.current?.clientWidth ?? 0}
             height={box.current?.clientHeight ?? 0}
             lines={2}
           >
+            {'base' in hit && (
+              <span>
+                {m.map_base_tip({
+                  count:
+                    bases?.find(({ id }) => {
+                      return id === hit.base
+                    })?.authorized.length ?? 0,
+                })}
+              </span>
+            )}
             {'death' in hit && (
               <>
                 <span>{deathLine(hit.death, names)}</span>
@@ -543,7 +584,10 @@ export const MapView = ({
           <LayersMenu
             shown={shownLayers}
             layers={layers}
-            onChange={setLayers}
+            onChange={({ bases: on, ...rest }) => {
+              setOwn(rest)
+              onBasesOn(on)
+            }}
           />
         )}
       </div>

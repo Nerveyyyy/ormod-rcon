@@ -24,9 +24,14 @@ const REASON = {
 interface BaseCardProps {
   base: PlayerBase
   serverName: string
+  steamId: string
 }
 
-const BaseCard = ({ base, serverName }: BaseCardProps): JSX.Element => {
+const BaseCard = ({
+  base,
+  serverName,
+  steamId,
+}: BaseCardProps): JSX.Element => {
   return (
     <div className="pt-6">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-line-2 pb-2 text-[13.5px] text-muted">
@@ -49,6 +54,15 @@ const BaseCard = ({ base, serverName }: BaseCardProps): JSX.Element => {
           </span>
         )}
         {base.teamAllowed && <span>{m.players_bases_team_allowed()}</span>}
+        {!base.clearedAt && (
+          <Link
+            to="/map"
+            search={{ server: base.serverId, bases: true, player: steamId }}
+            className="font-medium text-fg underline underline-offset-4"
+          >
+            {m.players_bases_on_map()}
+          </Link>
+        )}
         {base.clearedAt && base.clearReason && (
           <span className="font-medium text-bad">
             {REASON[base.clearReason]()} <When iso={base.clearedAt} short />
@@ -145,6 +159,7 @@ export const BasesTab = ({ steamId }: Props): JSX.Element => {
           <BaseCard
             key={base.id}
             base={base}
+            steamId={steamId}
             serverName={
               servers.find((server) => {
                 return server.id === base.serverId

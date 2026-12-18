@@ -193,6 +193,8 @@ interface Props extends Pick<CardProps, 'past'> {
   empty: string
   // how far the positions can be trusted
   status: ReactNode
+  // the card of a clicked base
+  base: ReactNode
 }
 
 export const PlayerPanel = ({
@@ -204,6 +206,7 @@ export const PlayerPanel = ({
   onSelect,
   empty,
   status,
+  base,
   past,
 }: Props): JSX.Element => {
   const [find, setFind] = useState('')
@@ -232,6 +235,7 @@ export const PlayerPanel = ({
         placeholder={m.map_search()}
         className="mx-5 mb-2.5 shrink-0 max-nav:mx-4 max-nav:mb-2"
       />
+      {base}
       {selected && (
         <PlayerCard
           serverId={serverId}

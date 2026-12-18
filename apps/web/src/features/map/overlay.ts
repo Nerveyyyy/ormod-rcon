@@ -1,4 +1,6 @@
 import { m } from '@/paraglide/messages.js'
+import type { BaseState, ServerBase } from './bases'
+import { baseState } from './bases'
 import type { Death, Track } from './movement'
 import { lastAt, positionAt, WINDOW_MS } from './movement'
 import type { Projected, Scene } from './scene'
@@ -27,7 +29,18 @@ export interface OverlayView {
   // the team of the selected one
   mates: number[]
   deaths: Death[]
-  layers: { towns: boolean; places: boolean; names: boolean; deaths: boolean }
+  layers: {
+    towns: boolean
+    places: boolean
+    names: boolean
+    deaths: boolean
+    bases: boolean
+  }
+  bases: ServerBase[]
+  // the steamId of the selected one, whose bases stand out
+  steamId: string | undefined
+  // the base whose card is open
+  base: string | null
   // kills and deaths of the selected one, in the timeline
   encounters: Encounter[]
   // where the way of the selected one starts
@@ -39,6 +52,7 @@ export interface OverlayView {
 export type Hit =
   | { x: number; y: number; player: number }
   | { x: number; y: number; death: Death }
+  | { x: number; y: number; base: string }
 
 export interface Overlay {
   draw: (view: OverlayView) => void
@@ -74,6 +88,7 @@ export const createOverlay = (
     halo: token('--map-halo'),
     player: token('--map-player'),
     mate: token('--map-mate'),
+    base: token('--map-base'),
     trail: token('--map-trail'),
     selected: token('--map-selected'),
     selectedDot: token('--map-selected-dot'),
@@ -163,6 +178,39 @@ export const createOverlay = (
       ctx.strokeStyle = color.death
       drawCross(p, 4.5)
       hits.push({ x: p.x, y: p.y, death })
+    }
+    ctx.globalAlpha = 1
+  }
+
+  const drawBases = (
+    bases: ServerBase[],
+    steamId: string | undefined,
+    open: string | null
+  ): void => {
+    const half = radius * 0.85
+    for (const base of bases) {
+      const p = scene.project(base.x, base.z, 1)
+      if (!inView(p)) continue
+      const state: BaseState = baseState(base, steamId)
+      const chosen = base.id === open
+      ctx.globalAlpha = state === 'other' ? 0.35 : 1
+      ctx.lineJoin = 'round'
+      ctx.lineWidth = state === 'mine' || chosen ? 5 : 3
+      ctx.strokeStyle = state === 'mine' || chosen ? color.selected : color.halo
+      ctx.fillStyle = color.base
+      ctx.beginPath()
+      if (base.poi) {
+        ctx.moveTo(p.x, p.y - half * 1.3)
+        ctx.lineTo(p.x + half * 1.3, p.y)
+        ctx.lineTo(p.x, p.y + half * 1.3)
+        ctx.lineTo(p.x - half * 1.3, p.y)
+        ctx.closePath()
+      } else {
+        ctx.rect(p.x - half, p.y - half, half * 2, half * 2)
+      }
+      ctx.stroke()
+      ctx.fill()
+      hits.push({ x: p.x, y: p.y, base: base.id })
     }
     ctx.globalAlpha = 1
   }
@@ -348,6 +396,7 @@ export const createOverlay = (
     radius = small + (large - small) * Math.max(0, Math.min(1, close))
 
     if (layers.deaths) drawDeaths(view.deaths, from, shown)
+    if (layers.bases) drawBases(view.bases, view.steamId, view.base)
 
     const dots = view.online.flatMap((player) => {
       const at = positionAt(tracks[player] ?? [], shown)
@@ -432,7 +481,7 @@ export const createOverlay = (
       let best: Hit | null = null
       let least = 13
       for (const hit of hits) {
-        const reach = 'player' in hit ? radius - 2 : 0
+        const reach = 'death' in hit ? 0 : radius - 2
         const distance = Math.hypot(hit.x - x, hit.y - y) - reach
         if (distance < least) [best, least] = [hit, distance]
       }
