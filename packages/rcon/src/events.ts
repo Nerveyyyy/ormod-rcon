@@ -24,6 +24,8 @@ export interface Events {
     steamId: string
     displayName: string
     ip: string
+    // the account that owns the game when it is family shared, else empty
+    ownerSteamId: string
   }
   'player.leave': {
     name: 'player.leave'
@@ -49,6 +51,26 @@ export interface Events {
     displayName: string
     channel: string
     message: string
+  }
+  // a hit with a player on either side. Empty strings mean unknown, and
+  // oldHP and newHP are -1 when the server never confirmed a client's hit.
+  'player.hit': {
+    name: 'player.hit'
+    bulletId: number
+    shooterSteamId: string
+    shooter: string
+    weapon: string
+    shooterLocation: Vector3
+    shooterLook: Vector3
+    targetSteamId: string
+    target: string
+    targetLocation: Vector3
+    hitLocation: string
+    bulletType: string
+    distance: number
+    penetration: number
+    oldHP: number
+    newHP: number
   }
   'player.kick': { name: 'player.kick'; steamId: string; reason: string }
   'player.ban': { name: 'player.ban'; steamId: string; reason: string }

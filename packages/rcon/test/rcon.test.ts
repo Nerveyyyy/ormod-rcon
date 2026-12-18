@@ -184,6 +184,11 @@ describe('commands', () => {
       cmd: 'kick',
       args: { steamId: '1', reason: 'AFK' },
     })
+    expect(await rcon.mutes.list()).toEqual({ cmd: 'getmutes' })
+    expect(await rcon.mutes.add('1')).toEqual({
+      cmd: 'mute',
+      args: { steamId: '1' },
+    })
   })
 
   it('rejects with RconError carrying the server code', async () => {

@@ -13,7 +13,7 @@ export interface IngestDeps {
 }
 
 // server.frames goes straight to TimeSeries in the manager
-type IngestEventName = Exclude<keyof Events, 'server.frames'>
+type IngestEventName = Exclude<keyof Events, 'server.frames' | 'player.hit'>
 
 export type EventHandlers = {
   [K in IngestEventName]: (

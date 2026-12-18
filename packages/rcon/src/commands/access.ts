@@ -17,6 +17,10 @@ export interface Whitelist {
   whitelist: string[]
 }
 
+export interface Mutelist {
+  mutes: string[]
+}
+
 export interface Admin {
   steamId: string
   permission: PermissionLevel
@@ -50,6 +54,21 @@ export const whitelistCommands = (rcon: Pick<Rcon, 'send'>) => {
     },
     remove: (steamId: string) => {
       return rcon.send<void>('removewhitelist', { steamId })
+    },
+  }
+}
+
+// the game keeps mutes in memory, so a restart clears them
+export const muteCommands = (rcon: Pick<Rcon, 'send'>) => {
+  return {
+    list: () => {
+      return rcon.send<Mutelist>('getmutes')
+    },
+    add: (steamId: string) => {
+      return rcon.send<void>('mute', { steamId })
+    },
+    remove: (steamId: string) => {
+      return rcon.send<void>('unmute', { steamId })
     },
   }
 }

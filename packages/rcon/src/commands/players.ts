@@ -13,6 +13,10 @@ export interface PlayerEntry {
   displayName: string
   ip: string
   location: Vector3
+  look: Vector3
+  // 0 when on foot
+  vehicleId: number
+  // false while loading, with no name, ip or look yet
   ready: boolean
 }
 

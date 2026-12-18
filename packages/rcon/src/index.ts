@@ -3,6 +3,7 @@ export type {
   AdminList,
   Ban,
   BanList,
+  Mutelist,
   PermissionLevel,
   Whitelist,
 } from './commands/access.js'

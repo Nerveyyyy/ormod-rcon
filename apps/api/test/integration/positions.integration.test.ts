@@ -37,7 +37,15 @@ const entry = (
   location = { x: 1, y: 2, z: 3 },
   ready = true
 ): PlayerEntry => {
-  return { steamId, displayName: 'Alex', ip: '1.2.3.4', location, ready }
+  return {
+    steamId,
+    displayName: 'Alex',
+    ip: '1.2.3.4',
+    location,
+    look: { x: 0, y: 0, z: 1 },
+    vehicleId: 0,
+    ready,
+  }
 }
 
 describe('player positions', () => {

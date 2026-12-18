@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events'
 import {
   adminCommands,
   banCommands,
+  muteCommands,
   whitelistCommands,
 } from './commands/access.js'
 import { playerCommands } from './commands/players.js'
@@ -58,6 +59,7 @@ export class Rcon extends EventEmitter<RconEvents> {
   readonly players = playerCommands(this)
   readonly bans = banCommands(this)
   readonly whitelist = whitelistCommands(this)
+  readonly mutes = muteCommands(this)
   readonly admins = adminCommands(this)
 
   private readonly url: string

@@ -63,6 +63,7 @@ The game queues up to 256 commands, shared by every RCON connection, so keep `ma
 | `rcon.players`   | `list`, `get`, `inventory`, `party`, `combatLog`, `message`, `kick`, `teleport`                                 |
 | `rcon.bans`      | `list`, `add`, `remove`                                                                                         |
 | `rcon.whitelist` | `list`, `add`, `remove`                                                                                         |
+| `rcon.mutes`     | `list`, `add`, `remove`                                                                                         |
 | `rcon.admins`    | `list`, `set`, `remove`                                                                                         |
 
 For a command without a helper, use `send<T>(cmd, data)`. It resolves with the reply data, typed as `T`:
