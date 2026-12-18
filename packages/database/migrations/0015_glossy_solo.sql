@@ -1,0 +1,1 @@
+ALTER TABLE "player_mute" ADD COLUMN "unmute_pending" boolean DEFAULT false NOT NULL;

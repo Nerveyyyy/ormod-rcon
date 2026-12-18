@@ -83,7 +83,11 @@ export const liftMute = async (
   if (rcon) await sendUnmute(rcon, steamId)
   await db
     .update(playerMute)
-    .set({ unmutedAt: new Date(), unmutedByUserId: userId })
+    .set({
+      unmutedAt: new Date(),
+      unmutedByUserId: userId,
+      unmutePending: !rcon,
+    })
     .where(and(open(serverId), eq(playerMute.steamId, steamId)))
 }
 
@@ -96,6 +100,24 @@ export const syncMutes = async (
   { reapply }: { reapply: boolean }
 ): Promise<void> => {
   const { serverId, rcon } = ctx
+  // an unmute made while the server was offline never reached the game
+  const pending = await db
+    .select()
+    .from(playerMute)
+    .where(
+      and(eq(playerMute.serverId, serverId), eq(playerMute.unmutePending, true))
+    )
+  for (const row of pending) {
+    const [remuted] = await db
+      .select({ id: playerMute.id })
+      .from(playerMute)
+      .where(and(open(serverId), eq(playerMute.steamId, row.steamId)))
+    if (!remuted) await sendUnmute(rcon, row.steamId)
+    await db
+      .update(playerMute)
+      .set({ unmutePending: false })
+      .where(eq(playerMute.id, row.id))
+  }
   const rows = await db.select().from(playerMute).where(open(serverId))
   const resent = new Set<string>()
   if (reapply) {

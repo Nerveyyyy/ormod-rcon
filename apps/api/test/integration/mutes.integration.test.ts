@@ -314,6 +314,80 @@ describe('/api/players/:steamId/mutes', () => {
     expect((await open(steamId))[0]!.unmutedAt).toBeNull()
   })
 
+  describe('an unmute made while the server is offline', () => {
+    const gameMutes = (stub: StubRcon, held: Set<string>) => {
+      stub.handlers.set('getmutes', () => {
+        return { mutes: [...held] }
+      })
+      stub.handlers.set('unmute', (data) => {
+        held.delete((data as { steamId: string }).steamId)
+      })
+    }
+
+    const offlineUnmute = async (steamId: string) => {
+      const only = await makeServer({ online: false })
+      await mute(steamId)
+      await unmute(steamId)
+      expect(await open(steamId)).toMatchObject([
+        { unmutedAt: expect.any(Date), unmutePending: true },
+      ])
+      return only
+    }
+
+    it('is sent before getmutes on the next ready and reopens nothing', async () => {
+      const steamId = steam()
+      const only = await offlineUnmute(steamId)
+      const held = new Set([steamId])
+      gameMutes(only.stub, held)
+
+      await goOnline(only.id, only.stub)
+
+      const cmds = only.stub.sent.map((c) => {
+        return c.cmd
+      })
+      expect(cmds.indexOf('unmute')).toBeGreaterThanOrEqual(0)
+      expect(cmds.indexOf('unmute')).toBeLessThan(cmds.indexOf('getmutes'))
+      expect(await open(steamId)).toMatchObject([
+        { unmutePending: false, unmutedAt: expect.any(Date) },
+      ])
+    })
+
+    it('sends nothing and clears the marker when the player was muted again', async () => {
+      const steamId = steam()
+      const only = await offlineUnmute(steamId)
+      await mute(steamId)
+      gameMutes(only.stub, new Set([steamId]))
+
+      await goOnline(only.id, only.stub)
+
+      expect(sent(only.stub, 'unmute')).toHaveLength(0)
+      const rows = await open(steamId)
+      expect(
+        rows.map((row) => {
+          return row.unmutePending
+        })
+      ).toEqual([false, false])
+      expect(rows[1]!.unmutedAt).toBeNull()
+    })
+
+    it('keeps the marker and opens no game row when the send fails', async () => {
+      const steamId = steam()
+      const only = await offlineUnmute(steamId)
+      gameMutes(only.stub, new Set([steamId]))
+      only.stub.handlers.set('unmute', () => {
+        throw new RconError('TIMEOUT', 'timed out')
+      })
+
+      only.stub.becomeReady()
+      await vi.waitFor(() => {
+        expect(sent(only.stub, 'unmute').length).toBeGreaterThan(0)
+      })
+
+      expect(sent(only.stub, 'getmutes')).toHaveLength(0)
+      expect(await open(steamId)).toMatchObject([{ unmutePending: true }])
+    })
+  })
+
   it('closes a row whose player the game no longer lists', async () => {
     const steamId = steam()
     const only = await makeServer()

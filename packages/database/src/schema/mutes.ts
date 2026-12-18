@@ -1,6 +1,7 @@
 import { randomUUIDv7 } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import {
+  boolean,
   index,
   pgEnum,
   pgTable,
@@ -29,6 +30,7 @@ export const playerMute = pgTable(
     mutedAt: timestamp('muted_at', { precision: 3 }).defaultNow().notNull(),
     unmutedAt: timestamp('unmuted_at', { precision: 3 }),
     reason: text('reason'),
+    unmutePending: boolean('unmute_pending').notNull().default(false),
     source: muteSourceEnum('source').notNull(),
     mutedByUserId: text('muted_by_user_id').references(
       () => {
