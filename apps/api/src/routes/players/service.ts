@@ -307,6 +307,7 @@ export const getPlayer: Handler<typeof getPlayerSchema> = async (request) => {
           joinedAt: playerSession.joinedAt,
           leftAt: playerSession.leftAt,
           leaveReason: playerSession.leaveReason,
+          ownerSteamId: playerSession.ownerSteamId,
           inferred: playerSession.inferred,
         })
         .from(playerSession)

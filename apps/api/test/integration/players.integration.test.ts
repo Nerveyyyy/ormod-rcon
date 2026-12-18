@@ -86,10 +86,12 @@ describe('players, notes, logs and audit', () => {
     name: string,
     ip: string | null,
     joinedMinutesAgo: number,
-    open = false
+    open = false,
+    ownerSteamId: string | null = null
   ) => {
     return app.db.insert(playerSession).values({
       serverId,
+      ownerSteamId,
       steamId,
       name,
       ip,
@@ -140,7 +142,7 @@ describe('players, notes, logs and audit', () => {
     await seen(organizationId, CY, 'Cy', at(300), at(80))
     await seen(otherOrganizationId, FOREIGN, 'Alex', at(300), at(80))
     await session(serverA, ALEX, 'OldAlex', '2.2.2.2', 500)
-    await session(serverA, ALEX, 'Alex', '1.1.1.1', 100)
+    await session(serverA, ALEX, 'Alex', '1.1.1.1', 100, false, BO)
     await session(serverB, ALEX, 'Alex', '1.1.1.1', 1, true)
     await session(serverA, BO, 'Bo', '3.3.3.3', 50)
     await session(serverA, CY, 'Cy', '4.4.4.4', 80)
@@ -375,6 +377,11 @@ describe('players, notes, logs and audit', () => {
         steamProfile: { profileVisibility: 'private' },
       })
       expect(body.sessions).toHaveLength(3)
+      expect(
+        body.sessions.map((s: { ownerSteamId: string | null }) => {
+          return s.ownerSteamId
+        })
+      ).toEqual([null, BO, null])
       expect(body.sessions[0]).toMatchObject({
         serverId: serverB,
         leftAt: null,

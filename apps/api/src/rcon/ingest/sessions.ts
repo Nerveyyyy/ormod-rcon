@@ -175,6 +175,7 @@ export const sessionHandlers = (
           joinedAt: at,
           name: event.displayName,
           ip: event.ip,
+          ownerSteamId: event.ownerSteamId || null,
         })
         .onConflictDoNothing({
           target: [playerSession.serverId, playerSession.eventId],

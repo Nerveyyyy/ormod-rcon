@@ -64,6 +64,13 @@
       "when": 1797610962974,
       "tag": "0008_opposite_blink",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797611735132,
+      "tag": "0009_late_jack_power",
+      "breakpoints": true
     }
   ]
 }

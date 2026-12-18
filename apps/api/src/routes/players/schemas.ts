@@ -58,6 +58,7 @@ export const PlayerProfile = Player.extend({
       joinedAt: z.iso.datetime(),
       leftAt: z.iso.datetime().nullable(),
       leaveReason: z.string().nullable(),
+      ownerSteamId: z.string().nullable(),
       inferred: z.boolean(),
     })
   ),

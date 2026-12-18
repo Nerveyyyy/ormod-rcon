@@ -90,6 +90,7 @@ describe('lookups', () => {
         name: 'Alex',
         ip,
         leaveReason: null,
+        ownerSteamId: null,
         inferred: false,
       } satisfies typeof playerSession.$inferSelect,
     })

@@ -4,6 +4,7 @@ import {
   index,
   pgTable,
   primaryKey,
+  real,
   smallint,
   text,
   timestamp,
@@ -55,6 +56,13 @@ export const playerPosition = pgTable(
     x: smallint('x').array().notNull(),
     y: smallint('y').array().notNull(),
     z: smallint('z').array().notNull(),
+    px: real('px').array(),
+    py: real('py').array(),
+    pz: real('pz').array(),
+    lookX: real('look_x').array(),
+    lookY: real('look_y').array(),
+    lookZ: real('look_z').array(),
+    vehicleIds: bigint('vehicle_ids', { mode: 'number' }).array(),
   },
   (table) => {
     return [

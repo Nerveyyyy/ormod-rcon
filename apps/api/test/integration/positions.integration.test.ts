@@ -35,7 +35,8 @@ const ticksOf = (ms: number) => {
 const entry = (
   steamId: string,
   location = { x: 1, y: 2, z: 3 },
-  ready = true
+  ready = true,
+  vehicleId = 0
 ): PlayerEntry => {
   return {
     steamId,
@@ -43,7 +44,7 @@ const entry = (
     ip: '1.2.3.4',
     location,
     look: { x: 0, y: 0, z: 1 },
-    vehicleId: 0,
+    vehicleId,
     ready,
   }
 }
@@ -177,7 +178,7 @@ describe('player positions', () => {
     stub.handlers.set('getplayers', () => {
       return {
         players: [
-          entry(STEAM, { x: 10.4, y: -2.6, z: 3 }),
+          entry(STEAM, { x: 10.4, y: -2.6, z: 3 }, true, 7),
           entry(OTHER, { x: 0, y: 0, z: 0 }),
         ],
       }
@@ -189,6 +190,12 @@ describe('player positions', () => {
       expect(row?.x).toEqual([10, 0])
       expect(row?.y).toEqual([-3, 0])
       expect(row?.z).toEqual([3, 0])
+      expect(row?.px).toEqual([10.4, 0])
+      expect(row?.py).toEqual([-2.6, 0])
+      expect(row?.pz).toEqual([3, 0])
+      expect(row?.lookX).toEqual([0, 0])
+      expect(row?.lookZ).toEqual([1, 1])
+      expect(row?.vehicleIds).toEqual([7, 0])
     })
   })
 

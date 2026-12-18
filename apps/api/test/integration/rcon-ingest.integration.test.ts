@@ -100,9 +100,20 @@ describe('rcon ingest', () => {
       return r.serverId === serverId && r.topic === topic
     })
   }
-  const join = (stub: StubRcon, id: string, steamId = STEAM) => {
+  const join = (
+    stub: StubRcon,
+    id: string,
+    steamId = STEAM,
+    ownerSteamId = ''
+  ) => {
     stub.gameEvent(
-      { name: 'player.join', steamId, displayName: 'Alex', ip: '1.2.3.4' },
+      {
+        name: 'player.join',
+        steamId,
+        displayName: 'Alex',
+        ip: '1.2.3.4',
+        ownerSteamId,
+      },
       id
     )
   }
@@ -306,6 +317,24 @@ describe('rcon ingest', () => {
         row!.firstSeenAt.getTime()
       )
     })
+  })
+
+  it('stores the family share owner and nulls an empty one', async () => {
+    const { id, stub } = await makeServer()
+    join(stub, 'join-own', STEAM, OTHER)
+    join(stub, 'join-solo', OTHER)
+    await settle(app, stub)
+    const rows = await sessions(id)
+    expect(
+      rows.find((row) => {
+        return row.steamId === STEAM
+      })?.ownerSteamId
+    ).toBe(OTHER)
+    expect(
+      rows.find((row) => {
+        return row.steamId === OTHER
+      })?.ownerSteamId
+    ).toBeNull()
   })
 
   it('ignores a leave with no open session', async () => {

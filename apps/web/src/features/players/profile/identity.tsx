@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import type { JSX, ReactNode } from 'react'
 import { EmptyState } from '@/components/ui/empty-state'
 import { KeyValue } from '@/components/ui/key-value'
@@ -57,6 +58,24 @@ export const Identity = ({ profile }: Props): JSX.Element => {
       ),
     },
   ]
+
+  const owner = profile.sessions.find((session) => {
+    return session.ownerSteamId
+  })?.ownerSteamId
+  if (owner) {
+    items.splice(1, 0, {
+      label: m.players_family_share_owner(),
+      value: (
+        <Link
+          to="/players/$steamId"
+          params={{ steamId: owner }}
+          className="hover:underline"
+        >
+          {owner}
+        </Link>
+      ),
+    })
+  }
 
   const steamItems: { label: string; value: ReactNode }[] = []
   if (steam?.accountCreatedAt) {

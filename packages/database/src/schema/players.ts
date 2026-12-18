@@ -64,6 +64,7 @@ export const playerSession = pgTable(
     name: text('name').notNull(),
     ip: text('ip'),
     leaveReason: text('leave_reason'),
+    ownerSteamId: text('owner_steam_id'),
     inferred: boolean('inferred').default(false).notNull(),
   },
   (table) => {

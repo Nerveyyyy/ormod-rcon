@@ -87,6 +87,27 @@ export const positionHandlers = (deps: IngestDeps) => {
           z: ready.map((entry) => {
             return metres(entry.location.z)
           }),
+          px: ready.map((entry) => {
+            return entry.location.x
+          }),
+          py: ready.map((entry) => {
+            return entry.location.y
+          }),
+          pz: ready.map((entry) => {
+            return entry.location.z
+          }),
+          lookX: ready.map((entry) => {
+            return entry.look.x
+          }),
+          lookY: ready.map((entry) => {
+            return entry.look.y
+          }),
+          lookZ: ready.map((entry) => {
+            return entry.look.z
+          }),
+          vehicleIds: ready.map((entry) => {
+            return entry.vehicleId
+          }),
         })
         .onConflictDoNothing()
     },

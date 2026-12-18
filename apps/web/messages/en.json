@@ -588,6 +588,7 @@
   "players_watch_since": "Since",
   "players_identity": "Identity",
   "players_steam_id": "Steam ID",
+  "players_family_share_owner": "Family share owner",
   "players_count_sessions": "Sessions",
   "players_count_kills": "Kills",
   "players_count_deaths": "Deaths",
