@@ -5,6 +5,9 @@ import {
   auditLog,
   ban,
   banServer,
+  base,
+  baseAuth,
+  baseClear,
   chatMessage,
   connectionGap,
   createDatabase,
@@ -243,6 +246,58 @@ describe('rcon schema', () => {
         return row.kind
       })
     ).toEqual(['anticheat', 'join', 'chat', 'audit'])
+  })
+
+  it('lists base events and skips inferred auth rows', async () => {
+    const serverId = await addServer()
+    const at = (seconds: number) => {
+      return new Date(Date.UTC(2026, 11, 2, 0, 0, seconds))
+    }
+    const [first, second] = await handle.db
+      .insert(base)
+      .values(
+        [1, 2].map((gameBaseId) => {
+          return {
+            serverId,
+            gameBaseId,
+            x: 0,
+            y: 0,
+            z: 0,
+            poi: false,
+            firstSeenAt: at(0),
+            lastSeenAt: at(0),
+          }
+        })
+      )
+      .returning({ id: base.id })
+    await handle.db.insert(baseAuth).values([
+      { baseId: first?.id ?? '', steamId: '1', authorizedAt: at(1) },
+      {
+        baseId: first?.id ?? '',
+        steamId: '2',
+        authorizedAt: at(2),
+        inferred: true,
+      },
+    ])
+    await handle.db.insert(baseClear).values([
+      { baseId: first?.id ?? '', clearedAt: at(3), reason: 'destroyed' },
+      { baseId: second?.id ?? '', clearedAt: at(4), reason: 'cleared' },
+    ])
+
+    const rows = await handle.db
+      .select()
+      .from(serverTimeline)
+      .where(eq(serverTimeline.serverId, serverId))
+      .orderBy(serverTimeline.occurredAt)
+    expect(
+      rows.map((row) => {
+        return [row.kind, row.steamId]
+      })
+    ).toEqual([
+      ['base_auth', '1'],
+      ['base_raid', null],
+      ['base_clear', null],
+    ])
   })
 
   it('searches chat messages by substring', async () => {

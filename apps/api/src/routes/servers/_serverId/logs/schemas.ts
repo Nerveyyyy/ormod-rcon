@@ -107,7 +107,16 @@ export const TimelineEntry = z.object({
   id: z.string(),
   serverId: z.string(),
   occurredAt: z.iso.datetime(),
-  kind: z.enum(['chat', 'death', 'anticheat', 'audit', 'join']),
+  kind: z.enum([
+    'chat',
+    'death',
+    'anticheat',
+    'audit',
+    'join',
+    'base_auth',
+    'base_clear',
+    'base_raid',
+  ]),
   steamId: z.string().nullable(),
 })
 

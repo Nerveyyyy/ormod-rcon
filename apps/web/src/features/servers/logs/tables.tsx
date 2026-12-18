@@ -67,6 +67,9 @@ const TIMELINE_LABEL = {
   anticheat: m.logs_tab_anticheat,
   audit: m.logs_timeline_audit,
   join: m.logs_timeline_join,
+  base_auth: m.logs_timeline_base_auth,
+  base_clear: m.logs_timeline_base_clear,
+  base_raid: m.logs_timeline_base_raid,
 } satisfies Record<TimelineRow['kind'], () => string>
 
 const CAUSE_LABEL = {
