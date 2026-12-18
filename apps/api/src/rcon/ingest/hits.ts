@@ -1,8 +1,14 @@
 import { playerHit } from '@ormod/database'
+import type { Vector3 } from 'ormod-rcon'
 import type { EventHandlers, IngestDeps } from './types.js'
 
 const orNull = (value: string): string | null => {
   return value === '' ? null : value
+}
+
+// the game sends 0,0,0 for a position it could not resolve
+const known = (vector: Vector3): Vector3 | null => {
+  return vector.x === 0 && vector.y === 0 && vector.z === 0 ? null : vector
 }
 
 export const hitHandlers = ({
@@ -10,6 +16,9 @@ export const hitHandlers = ({
 }: IngestDeps): Pick<EventHandlers, 'player.hit'> => {
   return {
     'player.hit': async (ctx, event, at, id) => {
+      const shooterAt = known(event.shooterLocation)
+      const look = known(event.shooterLook)
+      const targetAt = known(event.targetLocation)
       await db
         .insert(playerHit)
         .values({
@@ -20,17 +29,17 @@ export const hitHandlers = ({
           shooterSteamId: orNull(event.shooterSteamId),
           shooter: orNull(event.shooter),
           weapon: orNull(event.weapon),
-          shooterX: event.shooterLocation.x,
-          shooterY: event.shooterLocation.y,
-          shooterZ: event.shooterLocation.z,
-          shooterLookX: event.shooterLook.x,
-          shooterLookY: event.shooterLook.y,
-          shooterLookZ: event.shooterLook.z,
+          shooterX: shooterAt?.x ?? null,
+          shooterY: shooterAt?.y ?? null,
+          shooterZ: shooterAt?.z ?? null,
+          shooterLookX: look?.x ?? null,
+          shooterLookY: look?.y ?? null,
+          shooterLookZ: look?.z ?? null,
           targetSteamId: orNull(event.targetSteamId),
           target: orNull(event.target),
-          targetX: event.targetLocation.x,
-          targetY: event.targetLocation.y,
-          targetZ: event.targetLocation.z,
+          targetX: targetAt?.x ?? null,
+          targetY: targetAt?.y ?? null,
+          targetZ: targetAt?.z ?? null,
           hitLocation: orNull(event.hitLocation),
           bulletType: orNull(event.bulletType),
           distance: event.distance,

@@ -1,5 +1,12 @@
 import { randomUUIDv7 } from 'node:crypto'
-import { eq, organization, player, playerHit, server } from '@ormod/database'
+import {
+  eq,
+  inArray,
+  organization,
+  player,
+  playerHit,
+  server,
+} from '@ormod/database'
 import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
@@ -153,6 +160,54 @@ describe('player hits', () => {
         inferred: false,
       })
     })
+  })
+
+  it('stores a 0,0,0 position or look as null', async () => {
+    const zero = { x: 0, y: 0, z: 0 }
+    stub.gameEvent(
+      hitEvent({
+        shooterLocation: zero,
+        shooterLook: zero,
+        targetLocation: AT,
+      }),
+      'hit-zero-shooter'
+    )
+    stub.gameEvent(hitEvent({ targetLocation: zero }), 'hit-zero-target')
+    await settle(app, stub)
+
+    await vi.waitFor(async () => {
+      const [shooter] = await app.db
+        .select()
+        .from(playerHit)
+        .where(eq(playerHit.eventId, 'hit-zero-shooter'))
+      expect(shooter).toMatchObject({
+        shooterX: null,
+        shooterY: null,
+        shooterZ: null,
+        shooterLookX: null,
+        shooterLookY: null,
+        shooterLookZ: null,
+        targetX: 1,
+        targetY: 2,
+        targetZ: 3,
+      })
+      const [target] = await app.db
+        .select()
+        .from(playerHit)
+        .where(eq(playerHit.eventId, 'hit-zero-target'))
+      expect(target).toMatchObject({
+        shooterX: 1,
+        shooterLookZ: 1,
+        targetX: null,
+        targetY: null,
+        targetZ: null,
+      })
+    })
+    await app.db
+      .delete(playerHit)
+      .where(
+        inArray(playerHit.eventId, ['hit-zero-shooter', 'hit-zero-target'])
+      )
   })
 
   it('lists hits a player dealt and took, newest first', async () => {
