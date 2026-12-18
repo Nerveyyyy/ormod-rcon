@@ -1,4 +1,4 @@
-import type { CombatLog, Inventory, PlayerData, Vector3 } from 'ormod-rcon'
+import type { Inventory, PlayerData, Vector3 } from 'ormod-rcon'
 import { z } from 'zod'
 import { listQuery, NoContent, Page, PgText, SteamId } from '#lib/schemas.js'
 import { PlayerParams, ServerParams } from '#routes/servers/schemas.js'
@@ -38,11 +38,6 @@ const PlayerDataFields = z.object({
   blueprints: z.array(z.string()),
 }) satisfies z.ZodType<PlayerData>
 
-const CombatLogFields = z.object({
-  steamId: z.string(),
-  lines: z.array(z.string()),
-}) satisfies z.ZodType<CombatLog>
-
 const InventoryFields = z.object({
   steamId: z.string(),
   nodes: z.array(
@@ -61,14 +56,13 @@ const snapshot = <T extends z.ZodType>(data: T) => {
 }
 
 export const PlayerDataSnapshot = snapshot(PlayerDataFields)
-export const CombatLogSnapshot = snapshot(CombatLogFields)
 export const InventorySnapshot = snapshot(InventoryFields)
 
 export const ListPlayerSnapshotsQuery = listQuery({
   sort: ['createdAt'],
   defaultSort: 'createdAt',
   defaultOrder: 'desc',
-  filters: { kind: z.enum(['data', 'inventory', 'combat-log']) },
+  filters: { kind: z.enum(['data', 'inventory']) },
 }).omit({ q: true })
 
 const historyEntry = <K extends string, T extends z.ZodType>(
@@ -87,7 +81,6 @@ const historyEntry = <K extends string, T extends z.ZodType>(
 export const PlayerSnapshot = z.discriminatedUnion('kind', [
   historyEntry('data', PlayerDataFields),
   historyEntry('inventory', InventoryFields),
-  historyEntry('combat-log', CombatLogFields),
 ])
 
 export const PlayerSnapshotPage = Page(PlayerSnapshot)
@@ -159,12 +152,6 @@ export const getPlayerDataSchema = {
   params: PlayerParams,
   querystring: SnapshotQuery,
   response: { 200: PlayerDataSnapshot },
-}
-
-export const getPlayerCombatLogSchema = {
-  params: PlayerParams,
-  querystring: SnapshotQuery,
-  response: { 200: CombatLogSnapshot },
 }
 
 export const getPlayerInventorySchema = {

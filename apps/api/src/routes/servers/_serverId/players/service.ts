@@ -23,7 +23,6 @@ import { toWire } from '#lib/wire.js'
 import type { SnapshotKind } from '#rcon/snapshots.js'
 import { storeSnapshot } from '#rcon/snapshots.js'
 import type {
-  getPlayerCombatLogSchema,
   getPlayerDataSchema,
   getPlayerInventorySchema,
   kickPlayerSchema,
@@ -143,13 +142,11 @@ export const unstickPlayer: Handler<typeof unstickPlayerSchema> = async (
 const SNAPSHOT_KINDS = {
   data: 'playerdata',
   inventory: 'inventory',
-  'combat-log': 'combatlog',
 } as const
 
 const KIND_NAMES = {
   playerdata: 'data',
   inventory: 'inventory',
-  combatlog: 'combat-log',
 } as const
 
 export const listPlayerSnapshots: Handler<
@@ -333,24 +330,6 @@ export const getPlayerData: Handler<typeof getPlayerDataSchema> = async (
     refresh: request.query.refresh,
     fetch: () => {
       return players.get(steamId)
-    },
-  })
-}
-
-export const getPlayerCombatLog: Handler<
-  typeof getPlayerCombatLogSchema
-> = async (request) => {
-  const { db, redis } = request.server
-  const { players } = request.rcon
-  const { serverId, steamId } = request.params
-  return readOnDemand(db, redis, {
-    serverId,
-    steamId,
-    kind: 'combatlog',
-    userId: request.member.userId,
-    refresh: request.query.refresh,
-    fetch: () => {
-      return players.combatLog(steamId)
     },
   })
 }

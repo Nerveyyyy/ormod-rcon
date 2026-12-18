@@ -1,6 +1,5 @@
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod'
 import {
-  getPlayerCombatLogSchema,
   getPlayerDataSchema,
   getPlayerInventorySchema,
   kickPlayerSchema,
@@ -12,7 +11,6 @@ import {
   unstickPlayerSchema,
 } from './schemas.js'
 import {
-  getPlayerCombatLog,
   getPlayerData,
   getPlayerInventory,
   kickPlayer,
@@ -133,20 +131,6 @@ const players: FastifyPluginAsyncZod = async (fastify) => {
       },
     },
     getPlayerData
-  )
-
-  fastify.get(
-    '/:steamId/combat-log',
-    {
-      config: { permissions: { server: ['read'] } },
-      schema: {
-        operationId: 'getPlayerCombatLog',
-        tags: ['players'],
-        summary: 'Get a player combat log from the game',
-        ...getPlayerCombatLogSchema,
-      },
-    },
-    getPlayerCombatLog
   )
 
   fastify.get(

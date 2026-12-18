@@ -93,9 +93,6 @@ describe('watched players', () => {
     stub.handlers.set('playerdata', () => {
       return playerData(id, health)
     })
-    stub.handlers.set('servercombatlog', () => {
-      return { steamId: id, lines: ['hit'] }
-    })
     stub.handlers.set('playerinv', () => {
       return { steamId: id, nodes: [] }
     })
@@ -532,7 +529,7 @@ describe('watched players', () => {
   })
 
   describe('polling', () => {
-    it('snapshots all three kinds for an online watched player', async () => {
+    it('snapshots both kinds for an online watched player', async () => {
       const { id: serverId, stub } = await online()
       const id = steamId()
       answerPlayer(stub, id)
@@ -548,7 +545,7 @@ describe('watched players', () => {
             return row.kind
           })
           .sort()
-      ).toEqual(['combatlog', 'inventory', 'playerdata'])
+      ).toEqual(['inventory', 'playerdata'])
       for (const row of rows) {
         expect(row).toMatchObject({
           steamId: id,
@@ -598,7 +595,7 @@ describe('watched players', () => {
       const start = Date.now()
 
       await poll(start)
-      expect(await snapshots(serverId)).toHaveLength(3)
+      expect(await snapshots(serverId)).toHaveLength(2)
 
       const asked = () => {
         return stub.sent.filter((c) => {
@@ -610,12 +607,12 @@ describe('watched players', () => {
 
       await poll(start + 20 * MINUTE)
       expect(asked()).toBe(2)
-      expect(await snapshots(serverId)).toHaveLength(3)
+      expect(await snapshots(serverId)).toHaveLength(2)
 
       answerPlayer(stub, id, 40)
       await poll(start + 40 * MINUTE)
       const rows = await snapshots(serverId)
-      expect(rows).toHaveLength(4)
+      expect(rows).toHaveLength(3)
       expect(
         rows.filter((row) => {
           return row.kind === 'playerdata'

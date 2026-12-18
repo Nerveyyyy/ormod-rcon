@@ -20,7 +20,7 @@ import {
 import type { SnapshotEntry } from '../snapshot-entries'
 import { snapshotEntries } from '../snapshot-entries'
 
-const KINDS: SnapshotKind[] = ['data', 'inventory', 'combat-log']
+const KINDS: SnapshotKind[] = ['data', 'inventory']
 
 export interface SnapshotScope {
   steamId: string

@@ -4,6 +4,7 @@ import type {
   PlayerPage as PlayerPageSchema,
   PlayerProfile as PlayerProfileSchema,
 } from '@ormod/api/schemas/players'
+import type { PlayerHit as PlayerHitSchema } from '@ormod/api/schemas/players/_steamId/hits'
 import type {
   NoteList,
   Note as NoteSchema,
@@ -18,7 +19,6 @@ import type {
   DeathPage,
 } from '@ormod/api/schemas/servers/_serverId/logs'
 import type {
-  CombatLogSnapshot,
   InventorySnapshot,
   PlayerDataSnapshot,
   PlayerSnapshot,
@@ -45,6 +45,7 @@ type PlayerCount = z.output<typeof PlayerCountSchema>
 export type Note = z.output<typeof NoteSchema>
 export type Watched = z.output<typeof WatchedPlayer>
 export type PlayerTeam = z.output<typeof PlayerTeamSchema>
+export type PlayerHit = z.output<typeof PlayerHitSchema>
 
 const playerPath = (steamId: string): string => {
   return `/api/players/${encodeURIComponent(steamId)}`
@@ -239,7 +240,6 @@ export const useUnwatchPlayer = () => {
 export interface Snapshots {
   data: z.output<typeof PlayerDataSnapshot>
   inventory: z.output<typeof InventorySnapshot>
-  'combat-log': z.output<typeof CombatLogSnapshot>
 }
 
 export type SnapshotKind = keyof Snapshots
@@ -249,11 +249,9 @@ export interface SnapshotRow<K extends SnapshotKind>
   data: Snapshots[K]['data']
 }
 
-// a combat log row repeats the whole log, so a page holds fewer
 const HISTORY_LIMIT = {
   data: 20,
   inventory: 30,
-  'combat-log': 10,
 } satisfies Record<SnapshotKind, number>
 
 export const snapshotHistoryQueryOptions = <K extends SnapshotKind>(
@@ -283,6 +281,22 @@ export const teamsQueryOptions = (serverId: string, steamId: string) => {
       return api<{ items: PlayerTeam[]; nextCursor: string | null }>(
         `${serverPlayerPath(serverId, steamId)}/teams`,
         { query: { limit: 50, cursor: pageParam } }
+      )
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => {
+      return page.nextCursor ?? undefined
+    },
+  })
+}
+
+export const hitsQueryOptions = (serverId: string, steamId: string) => {
+  return infiniteQueryOptions({
+    queryKey: [...PLAYERS_KEY, 'hits', serverId, steamId],
+    queryFn: ({ pageParam }) => {
+      return api<{ items: PlayerHit[]; nextCursor: string | null }>(
+        `${playerPath(steamId)}/hits`,
+        { query: { serverId, limit: 100, cursor: pageParam } }
       )
     },
     initialPageParam: undefined as string | undefined,

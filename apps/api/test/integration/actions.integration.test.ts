@@ -174,12 +174,6 @@ const READS: Omit<Action, 'audit'>[] = [
     cmd: 'playerdata',
   },
   {
-    name: 'combat log',
-    method: 'GET',
-    path: `/players/${STEAM}/combat-log`,
-    cmd: 'servercombatlog',
-  },
-  {
     name: 'inventory',
     method: 'GET',
     path: `/players/${STEAM}/inventory`,
@@ -524,11 +518,6 @@ describe('/api/servers/:serverId', () => {
     it.each([
       { kind: 'playerdata', path: `/players/${STEAM}/data`, cmd: 'playerdata' },
       {
-        kind: 'combatlog',
-        path: `/players/${STEAM}/combat-log`,
-        cmd: 'servercombatlog',
-      },
-      {
         kind: 'inventory',
         path: `/players/${STEAM}/inventory`,
         cmd: 'playerinv',
@@ -541,9 +530,6 @@ describe('/api/servers/:serverId', () => {
         const answers = {
           playerdata: () => {
             return { ...PLAYER_DATA, health: 90 - calls }
-          },
-          combatlog: () => {
-            return { steamId: STEAM, lines: [`line ${calls}`] }
           },
           inventory: () => {
             return {

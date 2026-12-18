@@ -73,7 +73,7 @@ describe('player snapshots', () => {
     return { id, stub }
   }
 
-  const rows = (serverId: string, kind: 'playerdata' | 'combatlog') => {
+  const rows = (serverId: string, kind: 'playerdata') => {
     return app.db
       .select()
       .from(playerSnapshot)
@@ -162,10 +162,8 @@ describe('player snapshots', () => {
       expect(body.nextCursor).toBeNull()
     })
 
-    it('maps the url kind to the stored kind', async () => {
-      const body = (await list('kind=combat-log')).json() as Listed
-      expect(body.items).toHaveLength(1)
-      expect(body.items[0]).toMatchObject({ kind: 'combat-log', polled: true })
+    it('rejects kinds that are not listed', async () => {
+      expect((await list('kind=combat-log')).statusCode).toBe(400)
       expect((await list('kind=party')).statusCode).toBe(400)
     })
 
@@ -237,24 +235,6 @@ describe('player snapshots', () => {
       health = 80
       await read(id, '/data', '?refresh=true')
       expect(await rows(id, 'playerdata')).toHaveLength(2)
-    })
-
-    it('ignores the age of combat log lines and stores a new line', async () => {
-      const { id, stub } = await online()
-      let lines = ['5s\tPlayer hit by Wolf']
-      stub.handlers.set('servercombatlog', () => {
-        return { steamId: STEAM, lines }
-      })
-      await read(id, '/combat-log')
-      expect(await rows(id, 'combatlog')).toHaveLength(1)
-
-      lines = ['65s\tPlayer hit by Wolf']
-      await read(id, '/combat-log', '?refresh=true')
-      expect(await rows(id, 'combatlog')).toHaveLength(1)
-
-      lines = ['3s\tPlayer hit by Bear', '70s\tPlayer hit by Wolf']
-      await read(id, '/combat-log', '?refresh=true')
-      expect(await rows(id, 'combatlog')).toHaveLength(2)
     })
   })
 

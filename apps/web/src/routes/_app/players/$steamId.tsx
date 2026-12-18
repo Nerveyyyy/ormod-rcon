@@ -9,7 +9,7 @@ import {
   useNavigate,
 } from '@tanstack/react-router'
 import type { JSX } from 'react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
@@ -76,11 +76,6 @@ const PlayerPage = (): JSX.Element => {
   const leftAt = profile.sessions.find((item) => {
     return item.serverId === scope?.serverId
   })?.leftAt
-  const names = useMemo(() => {
-    return profile.names.map((entry) => {
-      return entry.name
-    })
-  }, [profile.names])
   const noServer = <EmptyState>{m.players_snapshot_no_server()}</EmptyState>
 
   return (
@@ -228,7 +223,7 @@ const PlayerPage = (): JSX.Element => {
           ))}
         {tab === 'combat' &&
           (scope ? (
-            <CombatLogTab key={scope.serverId} scope={scope} names={names} />
+            <CombatLogTab key={scope.serverId} scope={scope} />
           ) : (
             noServer
           ))}

@@ -16,6 +16,7 @@ import { server } from './servers.js'
 
 export const snapshotKindEnum = pgEnum('snapshot_kind', [
   'playerdata',
+  // old rows only, hits replaced it
   'combatlog',
   'inventory',
   // unused, kept because postgres cannot drop an enum value in place

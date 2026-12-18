@@ -1,10 +1,13 @@
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { JSX } from 'react'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { FilterChip } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
+import { FormError } from '@/components/ui/form-error'
 import { DROP, NUM, TABLE, TD, TH } from '@/components/ui/table'
+import { errorMessage } from '@/lib/errors'
 import { dateTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { m } from '@/paraglide/messages.js'
@@ -13,17 +16,15 @@ import type { Fight, Hit, HitFilter, HitResult } from '../combat-log'
 import {
   damageOf,
   filterHits,
-  fullName,
   groupFights,
   hitResult,
-  isRobot,
-  isSelf,
-  mergeCombatLogs,
+  hitTime,
 } from '../combat-log'
 import { ItemArt } from '../item-art'
 import { itemName, itemQuality, readableId } from '../items'
+import { hitsQueryOptions } from '../queries'
 import type { SnapshotScope } from './snapshots'
-import { SnapshotBar, useSnapshots } from './snapshots'
+import { InlineSelect } from './snapshots'
 
 // fights on the page before the caller asks for more
 const FIGHTS = 25
@@ -60,38 +61,35 @@ const num = (value: number): string => {
 }
 
 interface FighterProps {
-  name: string
+  name: string | null
+  steamId: string | null
   self: boolean
-  // a building or a turret has no player behind it
-  thing?: boolean
 }
 
-const Fighter = ({ name, self, thing }: FighterProps): JSX.Element => {
-  if (self) return <span className="font-medium">{fullName(name)}</span>
-  if (thing || isRobot(name) || name === '') {
+const Fighter = ({ name, steamId, self }: FighterProps): JSX.Element => {
+  const text = name ?? ''
+  if (self) return <span className="font-medium">{text}</span>
+  if (steamId === null) {
     return (
-      <span className="text-muted" title={name}>
-        {readableId(name)}
+      <span className="text-muted" title={text}>
+        {readableId(text)}
       </span>
     )
   }
-  const search = fullName(name)
-  // the game gives a name and no steam id, so this is a search
   return (
     <Link
-      to="/players"
-      search={{ q: search }}
-      title={m.players_combat_find({ name: search })}
+      to="/players/$steamId"
+      params={{ steamId }}
       className="font-medium text-accent-bright hover:underline"
     >
-      {search}
+      {text || steamId}
     </Link>
   )
 }
 
 const HpBar = ({ hit }: { hit: Hit }): JSX.Element => {
-  const before = Math.max(0, hit.before)
-  const after = Math.max(0, hit.after)
+  const before = Math.max(0, hit.oldHp)
+  const after = Math.max(0, hit.newHp)
   // a robot part can hold more than a player's 100
   const max = Math.max(100, before)
   return (
@@ -114,17 +112,25 @@ const HpBar = ({ hit }: { hit: Hit }): JSX.Element => {
 
 interface HitRowProps {
   hit: Hit
-  names: string[]
+  steamId: string
 }
 
-const HitRow = ({ hit, names }: HitRowProps): JSX.Element => {
+const HitRow = ({ hit, steamId }: HitRowProps): JSX.Element => {
   const result = hitResult(hit)
   const label = RESULT[result]?.()
-  const quality = itemQuality(hit.weapon)
+  const weapon = hit.weapon ?? hit.bulletType
+  const ammo =
+    hit.weapon !== null &&
+    hit.bulletType !== null &&
+    hit.bulletType !== hit.weapon
+      ? hit.bulletType
+      : null
+  const quality = weapon ? itemQuality(weapon) : null
   const faded = result === 'unconfirmed' || result === 'already_down'
   const damage = damageOf(hit)
-  const structure = hit.part === 'main'
-  const part = hit.part === 'plate' || structure ? null : hit.part
+  const location = hit.hitLocation ?? ''
+  const structure = location === 'main'
+  const part = location === 'plate' || structure ? null : location
   return (
     <tr
       className={cn(
@@ -134,28 +140,41 @@ const HitRow = ({ hit, names }: HitRowProps): JSX.Element => {
       )}
     >
       <td className={cn(TD, 'text-[13px] text-dim nav:text-[13.5px]')}>
-        {timeOf(hit.at)}
+        {timeOf(hitTime(hit))}
       </td>
       <td className={TD}>
-        <Fighter name={hit.attacker} self={isSelf(hit.attacker, names)} />
-        <span className="block truncate text-[13px] leading-tight text-dim nav:hidden">
-          {itemName(hit.weapon)}
-        </span>
+        <Fighter
+          name={hit.shooter}
+          steamId={hit.shooterSteamId}
+          self={hit.shooterSteamId === steamId}
+        />
+        {weapon && (
+          <span className="block truncate text-[13px] leading-tight text-dim nav:hidden">
+            {itemName(weapon)}
+          </span>
+        )}
       </td>
-      <td className={cn(TD, DROP)} title={hit.weapon}>
-        <span className="flex min-w-0 items-center gap-2.5">
-          <ItemArt id={hit.weapon} size={30} className="rounded-sm" />
-          <span className="truncate">{itemName(hit.weapon)}</span>
-          {quality && (
-            <span className="shrink-0 text-[13px] text-dim">{quality}</span>
-          )}
-        </span>
+      <td className={cn(TD, DROP)} title={weapon ?? undefined}>
+        {weapon && (
+          <span className="flex min-w-0 items-center gap-2.5">
+            <ItemArt id={weapon} size={30} className="rounded-sm" />
+            <span className="truncate">{itemName(weapon)}</span>
+            {quality && (
+              <span className="shrink-0 text-[13px] text-dim">{quality}</span>
+            )}
+            {ammo && (
+              <span className="shrink-0 text-[13px] text-dim">
+                {itemName(ammo)}
+              </span>
+            )}
+          </span>
+        )}
       </td>
       <td className={TD}>
         <Fighter
           name={hit.target}
-          self={isSelf(hit.target, names)}
-          thing={structure}
+          steamId={hit.targetSteamId}
+          self={hit.targetSteamId === steamId}
         />
         {part && (
           <span className="block truncate text-[13px] leading-tight text-dim nav:hidden">
@@ -204,10 +223,10 @@ const HitRow = ({ hit, names }: HitRowProps): JSX.Element => {
 
 interface FightRowsProps {
   fight: Fight
-  names: string[]
+  steamId: string
 }
 
-const FightRows = ({ fight, names }: FightRowsProps): JSX.Element => {
+const FightRows = ({ fight, steamId }: FightRowsProps): JSX.Element => {
   return (
     <tbody>
       <tr>
@@ -221,7 +240,7 @@ const FightRows = ({ fight, names }: FightRowsProps): JSX.Element => {
               <span className="text-[14.5px] font-semibold text-fg">
                 {fight.opponents
                   .map(({ name, person }) => {
-                    return person ? fullName(name) : readableId(name)
+                    return person ? name : readableId(name)
                   })
                   .join(', ')}
               </span>
@@ -260,11 +279,8 @@ const FightRows = ({ fight, names }: FightRowsProps): JSX.Element => {
           className={cn(DROP, 'border-b border-line-2')}
         />
       </tr>
-      {fight.hits.map((hit, index) => {
-        return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: one shot can log the same line twice
-          <HitRow key={`${hit.at}-${index}`} hit={hit} names={names} />
-        )
+      {fight.hits.map((hit) => {
+        return <HitRow key={hit.id} hit={hit} steamId={steamId} />
       })}
     </tbody>
   )
@@ -272,27 +288,39 @@ const FightRows = ({ fight, names }: FightRowsProps): JSX.Element => {
 
 interface Props {
   scope: SnapshotScope
-  // every name the player has used, the log has no steam ids
-  names: string[]
 }
 
-export const CombatLogTab = ({ scope, names }: Props): JSX.Element => {
-  const history = useSnapshots(scope, 'combat-log')
-  const { entries } = history
+export const CombatLogTab = ({ scope }: Props): JSX.Element => {
+  const { serverId, steamId } = scope
+  const query = useInfiniteQuery(hitsQueryOptions(serverId, steamId))
   const [filter, setFilter] = useState<HitFilter>('all')
   const [limit, setLimit] = useState(FIGHTS)
-  const { hits, unknown } = useMemo(() => {
-    return mergeCombatLogs(entries)
-  }, [entries])
+  const hits = useMemo(() => {
+    return (query.data?.pages ?? []).flatMap((page) => {
+      return page.items
+    })
+  }, [query.data])
   const fights = useMemo(() => {
-    return groupFights(filterHits(hits, filter, names), names)
-  }, [hits, filter, names])
-  const [latest] = entries
+    return groupFights(filterHits(hits, filter, steamId), steamId)
+  }, [hits, filter, steamId])
 
   return (
     <section aria-label={m.players_tab_combat()} className="space-y-3">
-      <SnapshotBar scope={scope} history={history} takenAt={latest?.takenAt} />
-      {latest && hits.length === 0 && unknown.length === 0 && (
+      {scope.servers.length > 1 && (
+        <div className="flex justify-end">
+          <InlineSelect
+            label={m.players_snapshot_server()}
+            hideLabel
+            value={serverId}
+            options={scope.servers.map((server) => {
+              return { value: server.id, label: server.name }
+            })}
+            onChange={scope.onServerChange}
+          />
+        </div>
+      )}
+      {query.error && <FormError>{errorMessage(query.error)}</FormError>}
+      {query.data && hits.length === 0 && (
         <EmptyState>{m.players_combat_empty()}</EmptyState>
       )}
       {hits.length > 0 && (
@@ -306,7 +334,7 @@ export const CombatLogTab = ({ scope, names }: Props): JSX.Element => {
                 <FilterChip
                   key={key}
                   active={filter === key}
-                  count={filterHits(hits, key, names).length}
+                  count={filterHits(hits, key, steamId).length}
                   onClick={() => {
                     setFilter(key)
                     setLimit(FIGHTS)
@@ -353,16 +381,18 @@ export const CombatLogTab = ({ scope, names }: Props): JSX.Element => {
                 </tr>
               </thead>
               {fights.slice(0, limit).map((fight) => {
-                return <FightRows key={fight.to} fight={fight} names={names} />
+                return (
+                  <FightRows key={fight.to} fight={fight} steamId={steamId} />
+                )
               })}
             </table>
           )}
-          {(fights.length > limit || history.hasOlder) && (
+          {(fights.length > limit || query.hasNextPage) && (
             <Button
               size="sm"
-              disabled={history.loadingOlder}
+              disabled={query.isFetchingNextPage}
               onClick={() => {
-                if (fights.length <= limit) history.loadOlder()
+                if (fights.length <= limit) void query.fetchNextPage()
                 setLimit(limit + FIGHTS)
               }}
             >
@@ -370,19 +400,6 @@ export const CombatLogTab = ({ scope, names }: Props): JSX.Element => {
             </Button>
           )}
         </>
-      )}
-      {unknown.length > 0 && (
-        <details className="text-[14px] text-muted">
-          <summary className="cursor-pointer">
-            {m.players_combat_unknown()}
-          </summary>
-          <ol className="mt-2 space-y-1 font-mono text-[13px]">
-            {unknown.map((line, index) => {
-              // biome-ignore lint/suspicious/noArrayIndexKey: log lines repeat and keep their order
-              return <li key={index}>{line}</li>
-            })}
-          </ol>
-        </details>
       )}
     </section>
   )

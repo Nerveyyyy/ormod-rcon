@@ -43,12 +43,6 @@ const KINDS: {
       return rcon.players.inventory(steamId)
     },
   },
-  {
-    kind: 'combatlog',
-    fetch: (rcon, steamId) => {
-      return rcon.players.combatLog(steamId)
-    },
-  },
 ]
 
 // A stable offset per player, up to a fifth of the interval, so players who
