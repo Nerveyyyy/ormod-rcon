@@ -549,6 +549,7 @@
   "players_flag_private_profile": "Private profile",
   "players_flag_game_bans": "Game bans",
   "players_flag_shared_ip": "Shares IP with a ban",
+  "players_flag_shared_base": "Shares a base with a ban",
   "players_flag_anticheat": "Anticheat",
   "players_flag_watched": "Watched",
   "players_flags_more": "+{count}",
@@ -646,6 +647,7 @@
   "players_reason_hosting": "Latest IP {ip} belongs to a hosting provider",
   "players_reason_vpn_unknown": "Latest IP is a VPN or hosting address",
   "players_reason_shared_ip": "Used an IP that a banned player also used",
+  "players_reason_shared_base": "Was authorized on a base that a banned player was also authorized on",
   "players_reason_anticheat": [
     {
       "declarations": [

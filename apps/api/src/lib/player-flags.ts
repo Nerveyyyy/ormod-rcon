@@ -1,8 +1,11 @@
 import type { DbClient, SQL, SQLWrapper } from '@ormod/database'
 import {
+  alias,
   and,
   anticheatAlert,
   ban,
+  base,
+  baseAuth,
   desc,
   eq,
   gt,
@@ -31,6 +34,8 @@ export const loadFlagSettings = async (
     .where(eq(organizationSettings.organizationId, organizationId))
   return FlagSettings.parse(row ?? {})
 }
+
+const mate = alias(baseAuth, 'mate')
 
 const exists = (query: SQLWrapper) => {
   return sql<boolean>`exists (${query})`
@@ -122,6 +127,40 @@ export const flagConditions = (
                   and(
                     sql`${playerSession.steamId} <> ${steamId}`,
                     inArray(playerSession.serverId, servers)
+                  )
+                )
+            )
+          )
+        )
+    ),
+    // authorized on a base of the community's, where someone with an active
+    // ban was authorized too
+    shared_base_with_banned: exists(
+      db
+        .select({ one: sql`1` })
+        .from(baseAuth)
+        .innerJoin(base, eq(base.id, baseAuth.baseId))
+        .where(
+          and(
+            eq(baseAuth.steamId, steamId),
+            inArray(base.serverId, servers),
+            exists(
+              db
+                .select({ one: sql`1` })
+                .from(mate)
+                .innerJoin(
+                  ban,
+                  and(
+                    eq(ban.steamId, mate.steamId),
+                    eq(ban.organizationId, organizationId),
+                    isNull(ban.liftedAt),
+                    or(isNull(ban.expiresAt), gt(ban.expiresAt, new Date()))
+                  )
+                )
+                .where(
+                  and(
+                    eq(mate.baseId, baseAuth.baseId),
+                    sql`${mate.steamId} <> ${steamId}`
                   )
                 )
             )

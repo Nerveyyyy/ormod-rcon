@@ -17,6 +17,7 @@ export const NoContent = z.undefined()
 export const PlayerFlag = z.enum([
   'game_bans',
   'shared_ip_with_banned',
+  'shared_base_with_banned',
   'anticheat',
   'vpn',
   'new_account',

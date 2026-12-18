@@ -45,6 +45,8 @@ export const flagReason = (
     }
     case 'shared_ip_with_banned':
       return m.players_reason_shared_ip()
+    case 'shared_base_with_banned':
+      return m.players_reason_shared_base()
     case 'anticheat':
       return community
         ? m.players_reason_anticheat({

@@ -2,6 +2,7 @@ import {
   IconClock,
   IconEye,
   IconGavel,
+  IconHome,
   IconLink,
   IconLock,
   IconShield,
@@ -34,6 +35,12 @@ const FLAG_LOOK = {
     icon: IconLink,
     colour: 'border-flag-shared-ip/45 bg-flag-shared-ip/10',
     text: 'text-flag-shared-ip',
+  },
+  shared_base_with_banned: {
+    label: m.players_flag_shared_base,
+    icon: IconHome,
+    colour: 'border-flag-shared-base/45 bg-flag-shared-base/10',
+    text: 'text-flag-shared-base',
   },
   anticheat: {
     label: m.players_flag_anticheat,

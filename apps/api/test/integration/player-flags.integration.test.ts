@@ -2,6 +2,8 @@ import { randomUUIDv7 } from 'node:crypto'
 import {
   anticheatAlert,
   ban,
+  base,
+  baseAuth,
   eq,
   ipInfo,
   organization,
@@ -299,6 +301,114 @@ describe('player flags', () => {
     })
   })
 
+  describe('shared base with a banned player', () => {
+    const banPlayer = (
+      id: string,
+      values: Partial<typeof ban.$inferInsert> = {}
+    ) => {
+      return app.db.insert(ban).values({
+        organizationId,
+        type: 'player',
+        steamId: id,
+        reason: 'cheating',
+        scope: 'all',
+        source: 'panel',
+        ...values,
+      })
+    }
+    const newBase = async (on = serverId): Promise<string> => {
+      counter += 1
+      const [row] = await app.db
+        .insert(base)
+        .values({
+          serverId: on,
+          gameBaseId: counter,
+          x: 0,
+          y: 0,
+          z: 0,
+          poi: false,
+          firstSeenAt: new Date(),
+          lastSeenAt: new Date(),
+        })
+        .returning({ id: base.id })
+      return row!.id
+    }
+    const authorize = (baseId: string, id: string, closed = false) => {
+      return app.db.insert(baseAuth).values({
+        baseId,
+        steamId: id,
+        authorizedAt: ago(5),
+        removedAt: closed ? ago(1) : null,
+      })
+    }
+
+    it('flags a player authorized on a base of a banned one, closed rows too', async () => {
+      const [player, banned] = [steamId(), steamId()]
+      const shared = await newBase()
+      await authorize(shared, banned)
+      await authorize(shared, player)
+      await banPlayer(banned)
+      expect(await flagsOf(player)).toEqual(['shared_base_with_banned'])
+
+      const [leaver, leaverBanned] = [steamId(), steamId()]
+      const closedBase = await newBase()
+      await authorize(closedBase, leaverBanned, true)
+      await authorize(closedBase, leaver, true)
+      await banPlayer(leaverBanned)
+      expect(await flagsOf(leaver)).toEqual(['shared_base_with_banned'])
+    })
+
+    it('ignores the banned player on their own base', async () => {
+      const banned = steamId()
+      await authorize(await newBase(), banned)
+      await banPlayer(banned)
+      expect(await flagsOf(banned)).toEqual([])
+    })
+
+    it('ignores a lifted or expired ban and a base that is not shared', async () => {
+      const [lifted, expired, apart] = [steamId(), steamId(), steamId()]
+      const [liftedBanned, expiredBanned, apartBanned] = [
+        steamId(),
+        steamId(),
+        steamId(),
+      ]
+      const one = await newBase()
+      await authorize(one, liftedBanned)
+      await authorize(one, lifted)
+      await banPlayer(liftedBanned, { liftedAt: new Date() })
+
+      const two = await newBase()
+      await authorize(two, expiredBanned)
+      await authorize(two, expired)
+      await banPlayer(expiredBanned, { expiresAt: new Date(Date.now() - 1000) })
+
+      await authorize(await newBase(), apartBanned)
+      await authorize(await newBase(), apart)
+      await banPlayer(apartBanned)
+
+      expect(await flagsOf(lifted)).toEqual([])
+      expect(await flagsOf(expired)).toEqual([])
+      expect(await flagsOf(apart)).toEqual([])
+    })
+
+    it('ignores a base on another community server and a ban in another org', async () => {
+      const [foreign, other] = [steamId(), steamId()]
+      const [foreignBanned, otherBanned] = [steamId(), steamId()]
+      const away = await newBase(otherServerId)
+      await authorize(away, foreignBanned)
+      await authorize(away, foreign)
+      await banPlayer(foreignBanned, { organizationId: otherOrganizationId })
+
+      const here = await newBase()
+      await authorize(here, otherBanned)
+      await authorize(here, other)
+      await banPlayer(otherBanned, { organizationId: otherOrganizationId })
+
+      expect(await flagsOf(foreign)).toEqual([])
+      expect(await flagsOf(other)).toEqual([])
+    })
+  })
+
   describe('anticheat', () => {
     const alerts = (
       id: string,
@@ -403,6 +513,7 @@ describe('player flags', () => {
     const noisy = steamId()
     const plain = steamId()
     const banned = steamId()
+    const crew = steamId()
 
     const known = (id: string, minutesAgo: number) => {
       const at = new Date(Date.now() - minutesAgo * 60_000)
@@ -464,6 +575,7 @@ describe('player flags', () => {
         noisy,
         plain,
         banned,
+        crew,
       ]
       for (const [index, id] of everyone.entries()) await known(id, index + 1)
 
@@ -503,6 +615,24 @@ describe('player flags', () => {
           }
         })
       )
+      const [crewBase] = await app.db
+        .insert(base)
+        .values({
+          serverId: hubServerId,
+          gameBaseId: 1,
+          x: 0,
+          y: 0,
+          z: 0,
+          poi: false,
+          firstSeenAt: new Date(),
+          lastSeenAt: new Date(),
+        })
+        .returning({ id: base.id })
+      await app.db.insert(baseAuth).values(
+        [banned, crew].map((id) => {
+          return { baseId: crewBase!.id, steamId: id, authorizedAt: ago(2) }
+        })
+      )
       // online: one on each server
       await joined(plain, null, hubServerId, true)
       await joined(watched, null, secondServerId, true)
@@ -515,6 +645,7 @@ describe('player flags', () => {
       ['private_profile', priv],
       ['game_bans', bans],
       ['shared_ip_with_banned', sharing],
+      ['shared_base_with_banned', crew],
       ['anticheat', noisy],
     ])('filters by the %s flag', async (flag, expected) => {
       const { items } = await list(`flag=${flag}&limit=100`)
