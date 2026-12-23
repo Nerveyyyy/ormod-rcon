@@ -28,13 +28,13 @@
     "knip": "knip"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
+    "@biomejs/biome": "^2.6.11",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@dotenvx/dotenvx": "^2.38.2",
     "@ormod/config": "workspace:*",
-    "knip": "^6.53.0",
-    "syncpack": "^15.4.0",
-    "turbo": "^2.11.13"
+    "knip": "^6.56.2",
+    "syncpack": "^15.5.0",
+    "turbo": "^2.11.16"
   }
 }
