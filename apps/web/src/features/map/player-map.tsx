@@ -375,7 +375,7 @@ export const PlayerMap = ({
             void heatQuery.refetch()
           }}
           world={world}
-          servers={filters.serverId === undefined ? servers : 1}
+          servers={filters.serverIds?.length ?? servers}
           status={filters.kind === 'deaths' ? undefined : status}
           onPlace={(x, z) => {
             map.current?.flyTo(x, z, 900)

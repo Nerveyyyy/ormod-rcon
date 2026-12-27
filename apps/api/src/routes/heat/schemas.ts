@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { DAY_MS, PgText, SteamId } from '#lib/schemas.js'
+import { ServerIds } from '../servers/schemas.js'
 
 const Time = z.coerce.number().int()
 
@@ -15,7 +16,14 @@ export type DeathBy = z.output<typeof DeathBy>
 export const HeatQuery = z
   .object({
     kind: HeatKind,
-    serverId: PgText.optional(),
+    serverIds: z
+      .union([
+        PgText.transform((id) => {
+          return [id]
+        }),
+        ServerIds,
+      ])
+      .optional(),
     from: Time.optional(),
     to: Time.optional(),
     steamId: SteamId.optional(),

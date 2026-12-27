@@ -198,7 +198,7 @@ describe('/api/heat', () => {
       [40, 1879.5, 1879.5],
       [50, -1879.5, -1879.5],
     ])
-    expect(await heat(`kind=deaths&serverId=${id}`)).toEqual({
+    expect(await heat(`kind=deaths&serverIds=${id}`)).toEqual({
       seed: null,
       servers: 1,
       every: 1,
@@ -237,7 +237,7 @@ describe('/api/heat', () => {
         ],
       ],
     ])
-    expect(await heat(`kind=visitors&serverId=${id}`)).toMatchObject({
+    expect(await heat(`kind=visitors&serverIds=${id}`)).toMatchObject({
       squares: only({ [cell(0, 0)]: 2, [cell(1870, 1870)]: 1 }),
       total: 2,
     })
@@ -260,7 +260,7 @@ describe('/api/heat', () => {
       [2000.001, [[ALEX, 500, 500]]],
       [3000.001, [[ALEX, 500, 500]]],
     ])
-    expect(await heat(`kind=time&serverId=${id}`)).toMatchObject({
+    expect(await heat(`kind=time&serverIds=${id}`)).toMatchObject({
       squares: only({
         [cell(0, 0)]: 20,
         [cell(100, 1870)]: 60,
@@ -287,7 +287,7 @@ describe('/api/heat', () => {
       ],
       [20, [[CARA, 0, 0]]],
     ])
-    const query = `serverId=${id}`
+    const query = `serverIds=${id}`
     expect(await heat(`kind=deaths&${query}`)).toMatchObject({
       squares: only({}),
       total: 0,
@@ -333,7 +333,7 @@ describe('/api/heat', () => {
       [30, 110, 10],
       [40, 500, 500],
     ])
-    const query = `serverId=${id}`
+    const query = `serverIds=${id}`
     expect(await heat(`kind=visitors&${query}`)).toMatchObject({
       seed: 'one',
       total: 3,
@@ -363,7 +363,7 @@ describe('/api/heat', () => {
     await world(id, 'one')
     await uploadPlots('two', [{ x: 10, z: 10 }])
     await deaths(id, [[10, 10, 10]])
-    expect(await heat(`kind=deaths&serverId=${id}`)).toMatchObject({
+    expect(await heat(`kind=deaths&serverIds=${id}`)).toMatchObject({
       total: 1,
       places: [],
     })
@@ -383,7 +383,7 @@ describe('/api/heat', () => {
     ])
     const squares = { [cell(100, 0)]: 1, [cell(200, 0)]: 1 }
     for (const kind of ['visitors', 'deaths']) {
-      const body = await heat(`kind=${kind}&serverId=${id}`)
+      const body = await heat(`kind=${kind}&serverIds=${id}`)
       expect(body.seed).toBe('new')
       expect(body.squares).toEqual(only(squares))
       expect(body.total).toBe(2)
@@ -447,7 +447,7 @@ describe('/api/heat', () => {
       servers: 1,
       total: 1,
     })
-    expect(await heat(`kind=deaths&serverId=${a}`, viewer)).toMatchObject({
+    expect(await heat(`kind=deaths&serverIds=${a}`, viewer)).toMatchObject({
       total: 1,
     })
     for (const kind of ['deaths', 'visitors', 'time']) {
@@ -455,7 +455,7 @@ describe('/api/heat', () => {
         app,
         viewer,
         'GET',
-        url(`kind=${kind}&serverId=${b}`)
+        url(`kind=${kind}&serverIds=${b}`)
       )
       expect(res.statusCode).toBe(403)
       expect(res.json().code).toBe('PERMISSION_DENIED')
@@ -484,10 +484,42 @@ describe('/api/heat', () => {
       app,
       owner,
       'GET',
-      url(`kind=deaths&serverId=${theirs}`)
+      url(`kind=deaths&serverIds=${theirs}`)
     )
     expect(res.statusCode).toBe(404)
     expect(res.json().code).toBe('SERVER_NOT_FOUND')
+  })
+
+  it('counts only the servers asked for', async () => {
+    const [a, b, c] = await Promise.all(
+      ['A', 'B', 'C'].map((name) => {
+        return insertServer(app, organizationId, name)
+      })
+    )
+    for (const id of [a!, b!, c!]) {
+      await deaths(id, [[10, 0, 0]])
+    }
+    const query = `serverIds=${a}&serverIds=${b}`
+    expect(await heat(`kind=deaths&${query}`)).toMatchObject({
+      servers: 2,
+      total: 2,
+    })
+  })
+
+  it('refuses a list with a server the member cannot read', async () => {
+    const a = await insertServer(app, organizationId, 'A')
+    const b = await insertServer(app, organizationId, 'B')
+    const viewer = await asMember(app, 'some', [
+      { serverId: a, role: 'viewer' },
+    ])
+    const res = await call(
+      app,
+      viewer,
+      'GET',
+      url(`kind=deaths&serverIds=${a}&serverIds=${b}`)
+    )
+    expect(res.statusCode).toBe(403)
+    expect(res.headers['cache-control']).toBeUndefined()
   })
 
   it('counts the world live at the end of the range', async () => {
@@ -495,7 +527,7 @@ describe('/api/heat', () => {
     const before = await world(id, 'old')
     await world(id, 'new', 7200)
     await positions(id, [[10, [[ALEX, 0, 0]]]], before)
-    expect(await heat(`kind=visitors&serverId=${id}`)).toMatchObject({
+    expect(await heat(`kind=visitors&serverIds=${id}`)).toMatchObject({
       seed: 'old',
       total: 1,
     })
@@ -533,7 +565,7 @@ describe('/api/heat', () => {
         array[${ALEX}::bigint], array[0::smallint], array[0::smallint], array[0::smallint]
       from generate_series(1, ${rows}::int) n
     `)
-    const body = await heat(`kind=time&serverId=${id}`, owner, 7 * 24)
+    const body = await heat(`kind=time&serverIds=${id}`, owner, 7 * 24)
     expect(body.every).toBe(2)
     expect(Math.abs(body.total - rows * 10)).toBeLessThanOrEqual(20)
   })
@@ -557,7 +589,7 @@ describe('/api/heat', () => {
       put(2701, 5, [ALEX, 500, 500])
       put(1, 20, [BEN, 100, 100])
       await positions(id, [...frames])
-      expect(await left(`serverId=${id}`)).toMatchObject({
+      expect(await left(`serverIds=${id}`)).toMatchObject({
         squares: only({
           [cell(100, 100)]: 1200,
           [cell(100, 160)]: 300,
@@ -566,7 +598,7 @@ describe('/api/heat', () => {
         total: 1800,
         hidden: { players: 1, seconds: 2400 },
       })
-      expect(await heat(`kind=time&serverId=${id}`, owner, 8)).toMatchObject({
+      expect(await heat(`kind=time&serverIds=${id}`, owner, 8)).toMatchObject({
         total: 4200,
         hidden: null,
       })
@@ -575,7 +607,7 @@ describe('/api/heat', () => {
     it('says nothing was left out when asked', async () => {
       const id = await insertServer(app, organizationId)
       await positions(id, run(1, 5, [[ALEX, 100, 100]]))
-      expect(await left(`serverId=${id}`)).toMatchObject({
+      expect(await left(`serverIds=${id}`)).toMatchObject({
         total: 300,
         hidden: { players: 0, seconds: 0 },
       })
@@ -587,7 +619,7 @@ describe('/api/heat', () => {
         ...run(1, 35, [[ALEX, 1870, 0]]),
         ...run(2101, 10, [[ALEX, -1870, 20]]),
       ])
-      expect(await left(`serverId=${id}`)).toMatchObject({
+      expect(await left(`serverIds=${id}`)).toMatchObject({
         squares: only({ [cell(-1870, 20)]: 600 }),
         hidden: { players: 1, seconds: 2100 },
       })
@@ -605,7 +637,7 @@ describe('/api/heat', () => {
         ],
         worldId
       )
-      expect(await left(`serverId=${id}`)).toMatchObject({
+      expect(await left(`serverIds=${id}`)).toMatchObject({
         squares: only({ [cell(100, 100)]: 2400, [cell(500, 500)]: 2160 }),
         total: 4560,
         hidden: { players: 0, seconds: 0 },
@@ -616,7 +648,7 @@ describe('/api/heat', () => {
     it('keeps a stay under 30 minutes', async () => {
       const id = await insertServer(app, organizationId)
       await positions(id, run(1, 29, [[ALEX, 100, 100]]))
-      expect(await left(`serverId=${id}`)).toMatchObject({
+      expect(await left(`serverIds=${id}`)).toMatchObject({
         squares: only({ [cell(100, 100)]: 1740 }),
         hidden: { players: 0, seconds: 0 },
       })
@@ -630,7 +662,7 @@ describe('/api/heat', () => {
           return run(2101 + i * 1800, 6, [[ALEX, 300 + i * 100, 300]], 300)
         }).flat(),
       ])
-      const body = await left(`serverId=${id}`)
+      const body = await left(`serverIds=${id}`)
       expect(body.hidden).toEqual({ players: 0, seconds: 0 })
       expect(body.total).toBe(20_100)
     })
@@ -681,7 +713,7 @@ describe('/api/heat', () => {
         ],
         worldId
       )
-      expect(await heat(`kind=visitors&serverId=${id}`)).toMatchObject({
+      expect(await heat(`kind=visitors&serverIds=${id}`)).toMatchObject({
         total: 3,
         places: [{ x: 10, z: 10, value: 3, stay: 20 }],
       })
@@ -697,7 +729,7 @@ describe('/api/heat', () => {
           array[${ALEX}::bigint], array[0::smallint], array[0::smallint], array[0::smallint]
         from generate_series(1, 180001) n
       `)
-      const body = await heat(`kind=visitors&serverId=${id}`, owner, 7 * 24)
+      const body = await heat(`kind=visitors&serverIds=${id}`, owner, 7 * 24)
       expect(body.every).toBe(7)
       expect(body.places).toEqual([{ x: 0, z: 0, value: 1, stay: null }])
     }, 60_000)
@@ -774,7 +806,7 @@ describe('/api/heat', () => {
 
     it('counts a reason per square, null and empty alike', async () => {
       const { id } = await seed()
-      const body = await heat(`kind=deaths&serverId=${id}`)
+      const body = await heat(`kind=deaths&serverIds=${id}`)
       const [a, b] = [cell(10, 10), cell(500, 500)]
       expect(body.total).toBe(13)
       expect(body.reasons).toHaveLength(10)
@@ -796,8 +828,8 @@ describe('/api/heat', () => {
 
     it('narrows the squares and places, not the reasons', async () => {
       const { id } = await seed()
-      const all = await heat(`kind=deaths&serverId=${id}`)
-      const machines = await heat(`kind=deaths&by=machine&serverId=${id}`)
+      const all = await heat(`kind=deaths&serverIds=${id}`)
+      const machines = await heat(`kind=deaths&by=machine&serverIds=${id}`)
       expect(machines).toMatchObject({
         total: 4,
         squares: only({ [cell(10, 10)]: 2, [cell(500, 500)]: 2 }),
@@ -816,7 +848,7 @@ describe('/api/heat', () => {
       const { id, worldId } = await seed()
       await positions(id, [[10, [[ALEX, 0, 0]]]], worldId)
       for (const kind of ['visitors', 'time']) {
-        expect((await heat(`kind=${kind}&serverId=${id}`)).reasons).toEqual([])
+        expect((await heat(`kind=${kind}&serverIds=${id}`)).reasons).toEqual([])
       }
     })
   })
@@ -833,7 +865,7 @@ describe('/api/heat', () => {
         steamId: BEN,
         cause: 'Fall',
       })
-      const body = await heat(`kind=deaths&steamId=${BEN}&serverId=${id}`)
+      const body = await heat(`kind=deaths&steamId=${BEN}&serverIds=${id}`)
       expect(body).toMatchObject({
         total: 2,
         squares: only({ [cell(0, 0)]: 1, [cell(100, 0)]: 1 }),
@@ -863,7 +895,7 @@ describe('/api/heat', () => {
         ],
       ])
       await session(id, ALEX)
-      const query = `steamId=${ALEX}&serverId=${id}`
+      const query = `steamId=${ALEX}&serverIds=${id}`
       expect(await heat(`kind=time&${query}`)).toMatchObject({
         squares: only({ [cell(0, 0)]: 60 }),
         total: 60,
@@ -883,7 +915,7 @@ describe('/api/heat', () => {
       await kill(id)
       for (const kind of ['deaths', 'visitors', 'time']) {
         expect(
-          await heat(`kind=${kind}&steamId=${DAN}&serverId=${id}`)
+          await heat(`kind=${kind}&steamId=${DAN}&serverIds=${id}`)
         ).toMatchObject({ squares: [], total: 0, reasons: [] })
       }
     })

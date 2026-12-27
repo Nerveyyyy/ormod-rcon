@@ -20,7 +20,7 @@ import {
   sql,
   worldMap,
 } from '@ormod/database'
-import { assertServer } from '#lib/assert-server.js'
+import { assertServers } from '#lib/assert-server.js'
 import { PermissionDenied } from '#lib/errors.js'
 import type { Handler } from '#lib/server.js'
 import { diedOnSeed } from '#lib/worlds.js'
@@ -489,18 +489,28 @@ export const getHeat: Handler<typeof getHeatSchema> = async (
 ) => {
   const { db } = request.server
   const { organizationId, grants } = request.member
-  const { kind, serverId, from, to, steamId, longestStays, by } = request.query
+  const {
+    kind,
+    serverIds: asked,
+    from,
+    to,
+    steamId,
+    longestStays,
+    by,
+  } = request.query
   // the permission check of the route only knows a server in the path
-  if (serverId) {
-    if (!canOnServer(grants, { server: ['read'] }, serverId)) {
-      throw new PermissionDenied()
+  if (asked) {
+    for (const id of asked) {
+      if (!canOnServer(grants, { server: ['read'] }, id)) {
+        throw new PermissionDenied()
+      }
     }
-    await assertServer(db, organizationId, serverId)
+    await assertServers(db, organizationId, asked)
   }
   const { seed, serverIds } = await findWorld(
     db,
     organizationId,
-    serverId ? [serverId] : serversWhere(grants, { server: ['read'] }),
+    asked ?? serversWhere(grants, { server: ['read'] }),
     new Date(to)
   )
   const plots = await loadPlots(db, organizationId, seed)

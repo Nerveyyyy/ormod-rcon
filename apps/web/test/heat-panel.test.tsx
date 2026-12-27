@@ -49,7 +49,7 @@ const onPlace = vi.fn()
 const onFilters = vi.fn()
 
 const filters: HeatFilters = {
-  serverId: undefined,
+  serverIds: undefined,
   kind: 'time',
   range: '24h',
   start: undefined,

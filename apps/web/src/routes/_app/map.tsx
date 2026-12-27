@@ -11,7 +11,7 @@ import { Tabs } from '@/components/ui/tabs'
 import { TitleStrip } from '@/components/ui/title-strip'
 import { canAnyInRoute, useAccess } from '@/features/auth/permissions'
 import { DEATH_BY, HEAT_KINDS, HEAT_RANGES } from '@/features/map/heat'
-import { Picker } from '@/features/map/picker'
+import { Picker, ServerSelect } from '@/features/map/picker'
 import { PlayerMap } from '@/features/map/player-map'
 import { SPANS } from '@/features/map/timeline'
 import { CommunityCrumb } from '@/features/servers/crumbs'
@@ -19,10 +19,28 @@ import { pageTitle } from '@/lib/page-title'
 import { m } from '@/paraglide/messages.js'
 
 const VIEWS = ['live', 'timeline', 'heat'] as const
-const ALL = 'all'
 // milliseconds, as far as a Date goes
 const Moment = z.int().min(0).max(8e15).optional().catch(undefined)
 const Day = z.iso.date().optional().catch(undefined)
+
+const Search = z.object({
+  server: z.string().optional().catch(undefined),
+  // the heat map counts these, all of them when left out
+  servers: z.array(z.string()).optional().catch(undefined),
+  view: z.enum(VIEWS).default('live').catch('live'),
+  kind: z.enum(HEAT_KINDS).default('deaths').catch('deaths'),
+  range: z.enum(HEAT_RANGES).default('24h').catch('24h'),
+  start: Day,
+  end: Day,
+  player: z.string().optional().catch(undefined),
+  stays: z.enum(['show', 'hide']).optional().catch(undefined),
+  by: z.enum(DEATH_BY).optional().catch(undefined),
+  from: Moment,
+  span: z.enum(SPANS).default('1h').catch('1h'),
+  at: Moment,
+  bases: z.boolean().default(false).catch(false),
+})
+type Search = z.output<typeof Search>
 
 const MapPage = (): JSX.Element => {
   const search = Route.useSearch()
@@ -45,12 +63,28 @@ const MapPage = (): JSX.Element => {
   const kind = steamId && search.kind === 'visitors' ? 'time' : search.kind
   const deaths = kind === 'deaths'
   const heat = view === 'heat'
-  // only the heat map adds servers up
-  const all = heat && search.server === ALL
-  const options = servers.map(({ id, name }) => {
-    return { value: id, label: name }
-  })
-  if (heat) options.unshift({ value: ALL, label: m.map_server_all() })
+  // sorted, the list moves with connection states and the url must not
+  const picked = servers
+    .flatMap(({ id }) => {
+      return search.servers?.includes(id) ? [id] : []
+    })
+    .sort()
+  const serverIds =
+    picked.length > 0 && picked.length < servers.length ? picked : undefined
+  // the bases shown are of a server the heat map counts
+  const mapped =
+    heat && serverIds && server && !serverIds.includes(server.id)
+      ? serverIds[0]
+      : server?.id
+
+  const change = (next: Partial<Search>, replace = true): void => {
+    void navigate({
+      search: (prev) => {
+        return { ...prev, ...next }
+      },
+      replace,
+    })
+  }
 
   return (
     <div data-fill className="flex min-h-0 flex-1 flex-col">
@@ -68,11 +102,7 @@ const MapPage = (): JSX.Element => {
               ]}
               value={view}
               onChange={(next) => {
-                void navigate({
-                  search: (prev) => {
-                    return { ...prev, view: next }
-                  },
-                })
+                change({ view: next }, false)
               }}
               // the line under the open one sits on the strip's lower edge
               className="-mb-[22px] self-end max-nav:gap-4 border-transparent nav:-mt-4 nav:ml-3 nav:[&>button]:h-16"
@@ -80,31 +110,37 @@ const MapPage = (): JSX.Element => {
           )
         }
         actions={
-          server && (
+          server &&
+          (heat ? (
+            <ServerSelect
+              servers={servers}
+              value={serverIds}
+              onChange={(next) => {
+                change({ servers: next })
+              }}
+            />
+          ) : (
             <Picker
               label={m.map_server()}
-              value={all ? ALL : server.id}
-              options={options}
+              value={server.id}
+              options={servers.map(({ id, name }) => {
+                return { value: id, label: name }
+              })}
               onChange={(next) => {
-                void navigate({
-                  search: (prev) => {
-                    return { ...prev, server: next }
-                  },
-                  replace: true,
-                })
+                change({ server: next })
               }}
               className="h-[38px] min-w-[140px] text-[14.5px] nav:min-w-[176px]"
             />
-          )
+          ))
         }
       />
-      {server ? (
+      {mapped ? (
         <PlayerMap
-          serverId={server.id}
+          serverId={mapped}
           filters={
             heat
               ? {
-                  serverId: all ? undefined : server.id,
+                  serverIds,
                   kind,
                   range,
                   start: search.start,
@@ -119,21 +155,16 @@ const MapPage = (): JSX.Element => {
           }
           onFiltersChange={(next) => {
             const { steamId: player, hideStays, ...rest } = next
-            void navigate({
-              search: (prev) => {
-                return {
-                  ...prev,
-                  ...rest,
-                  // another kind has other causes
-                  ...('kind' in next && { by: undefined }),
-                  ...('steamId' in next && { player, stays: undefined }),
-                  ...(hideStays !== undefined && {
-                    stays: hideStays ? 'hide' : 'show',
-                  }),
-                }
-              },
-              replace: true,
-            })
+            const patch: Partial<Search> = {
+              ...rest,
+              // another kind has other causes
+              ...('kind' in next && { by: undefined }),
+              ...('steamId' in next && { player, stays: undefined }),
+              ...(hideStays !== undefined && {
+                stays: hideStays ? 'hide' : 'show',
+              }),
+            }
+            change(patch)
           }}
           past={
             view === 'timeline'
@@ -160,26 +191,12 @@ const MapPage = (): JSX.Element => {
 }
 
 export const Route = createFileRoute('/_app/map')({
+  validateSearch: Search,
   beforeLoad: async ({ context }) => {
     if (!(await canAnyInRoute(context.queryClient, { server: ['read'] }))) {
       throw redirect({ to: '/' })
     }
   },
-  validateSearch: z.object({
-    server: z.string().optional().catch(undefined),
-    view: z.enum(VIEWS).default('live').catch('live'),
-    kind: z.enum(HEAT_KINDS).default('deaths').catch('deaths'),
-    range: z.enum(HEAT_RANGES).default('24h').catch('24h'),
-    start: Day,
-    end: Day,
-    player: z.string().optional().catch(undefined),
-    stays: z.enum(['show', 'hide']).optional().catch(undefined),
-    by: z.enum(DEATH_BY).optional().catch(undefined),
-    from: Moment,
-    span: z.enum(SPANS).default('1h').catch('1h'),
-    at: Moment,
-    bases: z.boolean().default(false).catch(false),
-  }),
   search: {
     middlewares: [
       stripSearchParams({

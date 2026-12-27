@@ -4,7 +4,7 @@ import { HeatBar } from '@/features/map/heat-bar'
 import type { HeatFilters } from '@/features/map/queries'
 
 const filters: HeatFilters = {
-  serverId: undefined,
+  serverIds: undefined,
   kind: 'time',
   range: '24h',
   start: undefined,

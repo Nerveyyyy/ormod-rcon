@@ -92,7 +92,37 @@ vi.stubGlobal(
   }
 )
 
-afterEach(cleanup)
+// the heat map has no server combobox to wait for
+const shown = async (): Promise<void> => {
+  await waitFor(() => {
+    expect(playerMap).toHaveBeenCalled()
+  })
+}
+
+// opens the server list, ticks and closes it, as the browser would
+const tick = async (...names: string[]): Promise<void> => {
+  const list = await waitFor(() => {
+    return document.querySelector('[popover][aria-label="Server"]')!
+  })
+  await screen.findByRole('checkbox', { name: 'All servers', hidden: true })
+  const toggle = (type: string, newState: string): void => {
+    fireEvent(list, Object.assign(new Event(type), { newState }))
+  }
+  act(() => {
+    toggle('beforetoggle', 'open')
+  })
+  for (const name of names) {
+    fireEvent.click(screen.getByRole('checkbox', { name, hidden: true }))
+  }
+  act(() => {
+    toggle('toggle', 'closed')
+  })
+}
+
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
 
 describe('/map', () => {
   it('opens the timeline from the url', async () => {
@@ -125,23 +155,23 @@ describe('/map', () => {
     )
   })
 
-  it('offers all servers in the heat map only', async () => {
+  it('offers a list of servers in the heat map only', async () => {
     const history = open('/map')
     expect(await options()).toEqual(['Alpha', 'Bravo'])
 
     fireEvent.click(screen.getByRole('tab', { name: 'Heat map' }))
-    await screen.findByRole('option', { name: 'All servers' })
-    expect(await options()).toEqual(['All servers', 'Alpha', 'Bravo'])
+    await screen.findByRole('checkbox', { name: 'All servers', hidden: true })
+    expect(screen.queryByRole('combobox', { name: 'Server' })).toBeNull()
     expect(history.location.search).toBe('?view=heat')
   })
 
   it('asks for every server without an id', async () => {
     open('/map?view=heat&server=all&kind=time')
-    await options()
+    await shown()
     expect(playerMap).toHaveBeenLastCalledWith(
       expect.objectContaining({
         filters: {
-          serverId: undefined,
+          serverIds: undefined,
           kind: 'time',
           range: '24h',
           start: undefined,
@@ -172,17 +202,18 @@ describe('/map', () => {
 
   it('hides the longest stays unless one player is picked', async () => {
     open('/map?view=heat&kind=time')
-    await options()
+    await shown()
     expect(lastProps().filters.hideStays).toBe(true)
     cleanup()
+    vi.clearAllMocks()
     open('/map?view=heat&kind=time&player=%221%22')
-    await options()
+    await shown()
     expect(lastProps().filters.hideStays).toBe(false)
   })
 
   it('keeps the switch in the url once it is flipped, until a player changes', async () => {
     const history = open('/map?view=heat&kind=time')
-    await options()
+    await shown()
     act(() => {
       lastProps().onFiltersChange({ hideStays: false })
     })
@@ -216,11 +247,12 @@ describe('/map', () => {
 
   it('leaves visitors for one player and forgets the cause on another kind', async () => {
     const history = open('/map?view=heat&kind=visitors&player=%221%22')
-    await options()
+    await shown()
     expect(lastProps().filters.kind).toBe('time')
     cleanup()
+    vi.clearAllMocks()
     const other = open('/map?view=heat&by=machine')
-    await options()
+    await shown()
     expect(lastProps().filters).toMatchObject({
       by: 'machine',
     })
@@ -231,5 +263,37 @@ describe('/map', () => {
       expect(other.location.search).toBe('?view=heat&kind=time')
     })
     expect(history.location.search).toContain('player=%221%22')
+  })
+
+  it('applies the ticked servers once, when the list closes', async () => {
+    const history = open('/map?view=heat')
+    await shown()
+    const changes = vi.fn()
+    history.subscribe(changes)
+    await tick('Bravo')
+    await waitFor(() => {
+      expect(lastProps().filters.serverIds).toEqual(['a'])
+    })
+    expect(changes).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Alpha' })).toBeDefined()
+    await tick('Bravo')
+    await waitFor(() => {
+      expect(history.location.search).toBe('?view=heat')
+    })
+    expect(lastProps().filters.serverIds).toBeUndefined()
+  })
+
+  it('keeps the old servers when none is ticked', async () => {
+    const history = open('/map?view=heat&servers=%5B%22b%22%5D')
+    await shown()
+    await tick('Bravo')
+    expect(lastProps().filters.serverIds).toEqual(['b'])
+    expect(history.location.search).toContain('servers=')
+  })
+
+  it('forgets servers the member cannot see', async () => {
+    open('/map?view=heat&servers=%5B%22gone%22%5D')
+    await shown()
+    expect(lastProps().filters.serverIds).toBeUndefined()
   })
 })

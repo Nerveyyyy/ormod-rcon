@@ -120,7 +120,7 @@ export const windowQueryOptions = (
 
 export interface HeatFilters {
   // every server of the community when left out
-  serverId: string | undefined
+  serverIds: string[] | undefined
   kind: HeatKind
   range: HeatRange
   // local days, and when both are set they replace the range
@@ -154,11 +154,11 @@ export const heatQueryOptions = (filters: HeatFilters | undefined) => {
     queryKey: [...MAP_KEY, 'heat', filters],
     queryFn: filters
       ? async () => {
-          const { serverId, kind, steamId, hideStays, by } = filters
+          const { serverIds, kind, steamId, hideStays, by } = filters
           const answer = await api<HeatResponse>('/api/heat', {
             query: {
               kind,
-              serverId,
+              serverIds,
               ...heatSpan(filters, Date.now()),
               steamId,
               longestStays: kind === 'time' ? !hideStays : undefined,

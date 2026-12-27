@@ -1433,6 +1433,7 @@
   "map_timeline_estimate": "Positions are saved every {seconds} s, so where a killer stood is an estimate.",
   "map_timeline_open": "Show on the timeline",
   "map_server_all": "All servers",
+  "map_server_count": "{count} of {total} servers",
   "map_heat_kind": "Show",
   "map_heat_kind_deaths": "Deaths",
   "map_heat_kind_visitors": "Unique visitors",
