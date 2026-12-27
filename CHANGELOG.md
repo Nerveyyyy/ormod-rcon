@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.8.0](https://github.com/Nerveyyyy/ormod-rcon/compare/v0.7.0...v0.8.0) (2026-12-27)
+
+
+### Features
+
+* last 30 days and custom dates on the heat map ([9d2e013](https://github.com/Nerveyyyy/ormod-rcon/commit/9d2e01351fcacbb435054ff5a021a5304208a383))
+* pick servers on the heat map ([67e948f](https://github.com/Nerveyyyy/ormod-rcon/commit/67e948feff8deec7eb267b978d5c84525555f98c))
+* **web:** remember map choices ([88bbf46](https://github.com/Nerveyyyy/ormod-rcon/commit/88bbf46199caaff03910d25cd85df50f511c6c1b))
+
+
+### Bug Fixes
+
+* **api:** prepare metric series of disabled servers at boot ([1ab22d5](https://github.com/Nerveyyyy/ormod-rcon/commit/1ab22d54a3abd9a9425e0a553f9119d14d1fc281))
+
 ## [0.7.0](https://github.com/Nerveyyyy/ormod-rcon/compare/v0.6.0...v0.7.0) (2026-12-18)
 
 
