@@ -33,19 +33,19 @@
     "auth:schema": "auth generate --config ./src/create-auth.ts --output ../database/src/schema/auth.ts --yes && biome check --write ../database/src/schema/auth.ts"
   },
   "dependencies": {
-    "@better-auth/mcp": "^1.7.30",
-    "@better-auth/passkey": "^1.7.30",
-    "@better-auth/redis-storage": "^1.7.30",
+    "@better-auth/mcp": "^1.7.31",
+    "@better-auth/passkey": "^1.7.31",
+    "@better-auth/redis-storage": "^1.7.31",
     "@ormod/database": "workspace:*",
     "@ormod/redis": "workspace:*",
-    "better-auth": "^1.7.30"
+    "better-auth": "^1.7.31"
   },
   "devDependencies": {
     "@ormod/config": "workspace:*",
-    "@types/node": "^26.6.11",
-    "auth": "1.7.30",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.1",
+    "@types/node": "^26.6.12",
+    "auth": "1.7.31",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
     "vitest": "^5.1.2"
   }
 }
