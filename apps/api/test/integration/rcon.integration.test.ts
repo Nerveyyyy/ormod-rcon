@@ -178,7 +178,7 @@ describe('RconManager', () => {
     expect(app.rcon.status(bootEnabled).state).toBe('connecting')
     expect(app.rcon.status(bootDisabled).state).toBe('disabled')
     expect(await exists(`ts:${bootEnabled}:frames`)).toBe(true)
-    expect(await exists(`ts:${bootDisabled}:frames`)).toBe(false)
+    expect(await exists(`ts:${bootDisabled}:frames:max:5s`)).toBe(true)
   })
 
   it('hands the decrypted password to createRcon', async () => {

@@ -114,7 +114,8 @@ export class RconManager extends EventEmitter<ManagerEvents> {
 
   async boot(): Promise<void> {
     const { db, log } = this.deps
-    const rows = await db.select().from(server).where(eq(server.enabled, true))
+    // disabled ones too, so enabling one later finds its metric series
+    const rows = await db.select().from(server)
     for (const row of rows) {
       try {
         await this.create(row)
