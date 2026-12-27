@@ -19,6 +19,7 @@ import { pageTitle } from '@/lib/page-title'
 import { m } from '@/paraglide/messages.js'
 
 const VIEWS = ['live', 'timeline', 'heat'] as const
+const CHOICES_KEY = 'ormod.map'
 // milliseconds, as far as a Date goes
 const Moment = z.int().min(0).max(8e15).optional().catch(undefined)
 const Day = z.iso.date().optional().catch(undefined)
@@ -27,7 +28,8 @@ const Search = z.object({
   server: z.string().optional().catch(undefined),
   // the heat map counts these, all of them when left out
   servers: z.array(z.string()).optional().catch(undefined),
-  view: z.enum(VIEWS).default('live').catch('live'),
+  // no default, so a url without it can be told from one that chose Live
+  view: z.enum(VIEWS).optional().catch(undefined),
   kind: z.enum(HEAT_KINDS).default('deaths').catch('deaths'),
   range: z.enum(HEAT_RANGES).default('24h').catch('24h'),
   start: Day,
@@ -41,6 +43,36 @@ const Search = z.object({
   bases: z.boolean().default(false).catch(false),
 })
 type Search = z.output<typeof Search>
+
+// what a plain /map brings back
+const Choices = Search.pick({
+  server: true,
+  servers: true,
+  view: true,
+  kind: true,
+  range: true,
+  start: true,
+  end: true,
+  stays: true,
+})
+
+const recall = (): z.output<typeof Choices> => {
+  try {
+    return Choices.parse(
+      JSON.parse(localStorage.getItem(CHOICES_KEY) ?? '{}') as unknown
+    )
+  } catch {
+    // unreadable, so start over
+    return Choices.parse({})
+  }
+}
+
+const remember = (next: Partial<Search>): void => {
+  localStorage.setItem(
+    CHOICES_KEY,
+    JSON.stringify(Choices.parse({ ...recall(), ...next }))
+  )
+}
 
 const MapPage = (): JSX.Element => {
   const search = Route.useSearch()
@@ -57,7 +89,8 @@ const MapPage = (): JSX.Element => {
     }) ??
     servers[0]
 
-  const { view, range } = search
+  const { range } = search
+  const view = search.view ?? 'live'
   const steamId = search.player
   // one person is not a count of visitors
   const kind = steamId && search.kind === 'visitors' ? 'time' : search.kind
@@ -77,10 +110,17 @@ const MapPage = (): JSX.Element => {
       ? serverIds[0]
       : server?.id
 
-  const change = (next: Partial<Search>, replace = true): void => {
+  // `kept` is what a later visit starts from
+  const change = (
+    next: Partial<Search>,
+    kept: Partial<Search> = next,
+    replace = true
+  ): void => {
+    remember({ view, ...kept })
     void navigate({
       search: (prev) => {
-        return { ...prev, ...next }
+        // without a view and a player, a url counts as a plain /map
+        return { ...prev, view, ...next }
       },
       replace,
     })
@@ -102,7 +142,7 @@ const MapPage = (): JSX.Element => {
               ]}
               value={view}
               onChange={(next) => {
-                change({ view: next }, false)
+                change({ view: next }, { view: next }, false)
               }}
               // the line under the open one sits on the strip's lower edge
               className="-mb-[22px] self-end max-nav:gap-4 border-transparent nav:-mt-4 nav:ml-3 nav:[&>button]:h-16"
@@ -164,7 +204,9 @@ const MapPage = (): JSX.Element => {
                 stays: hideStays ? 'hide' : 'show',
               }),
             }
-            change(patch)
+            const { stays, ...others } = patch
+            // with one player picked the switch means something else
+            change(patch, steamId || 'steamId' in next ? others : patch)
           }}
           past={
             view === 'timeline'
@@ -192,15 +234,23 @@ const MapPage = (): JSX.Element => {
 
 export const Route = createFileRoute('/_app/map')({
   validateSearch: Search,
-  beforeLoad: async ({ context }) => {
+  beforeLoad: async ({ context, search }) => {
     if (!(await canAnyInRoute(context.queryClient, { server: ['read'] }))) {
       throw redirect({ to: '/' })
+    }
+    // a link to a player or a server says what to show
+    if (!search.view && !search.player && !search.server) {
+      const saved = recall()
+      throw redirect({
+        to: '/map',
+        search: { ...saved, view: saved.view ?? 'live' },
+        replace: true,
+      })
     }
   },
   search: {
     middlewares: [
       stripSearchParams({
-        view: 'live',
         kind: 'deaths',
         range: '24h',
         span: '1h',

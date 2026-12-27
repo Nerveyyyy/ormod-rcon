@@ -121,6 +121,7 @@ const tick = async (...names: string[]): Promise<void> => {
 
 afterEach(() => {
   cleanup()
+  localStorage.clear()
   vi.clearAllMocks()
 })
 
@@ -158,6 +159,7 @@ describe('/map', () => {
   it('offers a list of servers in the heat map only', async () => {
     const history = open('/map')
     expect(await options()).toEqual(['Alpha', 'Bravo'])
+    expect(history.location.search).toBe('?view=live')
 
     fireEvent.click(screen.getByRole('tab', { name: 'Heat map' }))
     await screen.findByRole('checkbox', { name: 'All servers', hidden: true })
@@ -295,5 +297,68 @@ describe('/map', () => {
     open('/map?view=heat&servers=%5B%22gone%22%5D')
     await shown()
     expect(lastProps().filters.serverIds).toBeUndefined()
+  })
+
+  it('brings the choices back on a plain /map', async () => {
+    open('/map?view=heat')
+    await shown()
+    await tick('Alpha')
+    act(() => {
+      lastProps().onFiltersChange({ kind: 'time' })
+    })
+    act(() => {
+      lastProps().onFiltersChange({ start: '2026-12-01', end: '2026-12-07' })
+    })
+    act(() => {
+      lastProps().onFiltersChange({ hideStays: false })
+    })
+    await waitFor(() => {
+      expect(lastProps().filters.hideStays).toBe(false)
+    })
+    cleanup()
+    vi.clearAllMocks()
+    const history = open('/map')
+    await shown()
+    expect(lastProps().filters).toMatchObject({
+      serverIds: ['b'],
+      kind: 'time',
+      start: '2026-12-01',
+      end: '2026-12-07',
+      hideStays: false,
+    })
+    expect(history.location.search).toContain('view=heat')
+  })
+
+  it('stays on Live after the heat map, and keeps it on the sidebar link', async () => {
+    const history = open('/map?view=heat&kind=time')
+    await shown()
+    fireEvent.click(screen.getByRole('tab', { name: 'Live' }))
+    await options()
+    expect(history.location.search).toBe('?view=live&kind=time')
+    fireEvent.click(screen.getByRole('tab', { name: 'Heat map' }))
+    await screen.findByRole('checkbox', { name: 'All servers', hidden: true })
+    act(() => {
+      history.push('/map')
+    })
+    await waitFor(() => {
+      expect(history.location.search).toBe('?view=heat')
+    })
+    expect(lastProps().filters).toBeDefined()
+  })
+
+  it('leaves a link to a player or a server as it is', async () => {
+    localStorage.setItem('ormod.map', '{"view":"heat"}')
+    const history = open('/map?server=b&bases=true')
+    const picker = await screen.findByRole('combobox', { name: 'Server' })
+    expect((picker as HTMLSelectElement).value).toBe('b')
+    expect(history.location.search).toBe('?server=b&bases=true')
+    expect(lastProps().filters).toBeUndefined()
+  })
+
+  it('starts on Live when what was saved cannot be read', async () => {
+    localStorage.setItem('ormod.map', 'nonsense')
+    const history = open('/map')
+    await options()
+    expect(history.location.search).toBe('?view=live')
   })
 })
