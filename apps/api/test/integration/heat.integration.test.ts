@@ -490,10 +490,30 @@ describe('/api/heat', () => {
     expect(res.json().code).toBe('SERVER_NOT_FOUND')
   })
 
-  it('rejects a span over 7 days', async () => {
-    const ok = await call(app, owner, 'GET', url('kind=deaths', 7 * 24))
+  it('counts the world live at the end of the range', async () => {
+    const id = await insertServer(app, organizationId)
+    const before = await world(id, 'old')
+    await world(id, 'new', 7200)
+    await positions(id, [[10, [[ALEX, 0, 0]]]], before)
+    expect(await heat(`kind=visitors&serverId=${id}`)).toMatchObject({
+      seed: 'old',
+      total: 1,
+    })
+  })
+
+  it('lets the browser cache an answer, per cookie', async () => {
+    const ok = await call(app, owner, 'GET', url('kind=deaths'))
+    expect(ok.headers['cache-control']).toBe('private, max-age=300')
+    expect(String(ok.headers.vary).toLowerCase()).toContain('cookie')
+    const bad = await call(app, owner, 'GET', url('kind=nothing'))
+    expect(bad.statusCode).toBe(400)
+    expect(String(bad.headers['cache-control'])).not.toContain('max-age')
+  })
+
+  it('rejects a span over 31 days', async () => {
+    const ok = await call(app, owner, 'GET', url('kind=deaths', 31 * 24))
     expect(ok.statusCode).toBe(200)
-    for (const to of [T0 + 7 * DAY + 1, T0]) {
+    for (const to of [T0 + 31 * DAY + 1, T0]) {
       const res = await call(
         app,
         owner,

@@ -144,6 +144,8 @@ describe('/map', () => {
           serverId: undefined,
           kind: 'time',
           range: '24h',
+          start: undefined,
+          end: undefined,
           steamId: undefined,
           hideStays: true,
           by: undefined,

@@ -28,7 +28,10 @@ const RANGE_MS: Record<HeatRange, number> = {
   '6h': 6 * HOUR_MS,
   '24h': 24 * HOUR_MS,
   '7d': 7 * 24 * HOUR_MS,
+  '30d': 30 * 24 * HOUR_MS,
 }
+// as long as the api lets the browser keep a heat answer
+const HEAT_CACHE_MS = 300_000
 
 const mapPath = (seed: string): string => {
   return `/api/maps/${encodeURIComponent(seed)}`
@@ -120,6 +123,9 @@ export interface HeatFilters {
   serverId: string | undefined
   kind: HeatKind
   range: HeatRange
+  // local days, and when both are set they replace the range
+  start: string | undefined
+  end: string | undefined
   // only this player
   steamId: string | undefined
   // each player's longest stay is left out, of Time spent only
@@ -128,19 +134,32 @@ export interface HeatFilters {
   by: DeathBy | undefined
 }
 
+// Rounded down, so a reload asks for the same url and the browser has it.
+export const heatSpan = (
+  { range, start, end }: Pick<HeatFilters, 'range' | 'start' | 'end'>,
+  now: number
+): { from: number; to: number } => {
+  const rounded = Math.floor(now / HEAT_CACHE_MS) * HEAT_CACHE_MS
+  if (!start || !end) return { from: rounded - RANGE_MS[range], to: rounded }
+  const from = Date.parse(`${start}T00:00`)
+  const after = new Date(`${end}T00:00`)
+  after.setDate(after.getDate() + 1)
+  // in the first minutes of today there is no rounded moment inside it yet
+  const latest = rounded > from ? rounded : now
+  return { from, to: Math.min(after.getTime(), latest) }
+}
+
 export const heatQueryOptions = (filters: HeatFilters | undefined) => {
   return queryOptions({
     queryKey: [...MAP_KEY, 'heat', filters],
     queryFn: filters
       ? async () => {
-          const { serverId, kind, range, steamId, hideStays, by } = filters
-          const to = Date.now()
+          const { serverId, kind, steamId, hideStays, by } = filters
           const answer = await api<HeatResponse>('/api/heat', {
             query: {
               kind,
               serverId,
-              from: to - RANGE_MS[range],
-              to,
+              ...heatSpan(filters, Date.now()),
               steamId,
               longestStays: kind === 'time' ? !hideStays : undefined,
               by,
@@ -151,7 +170,7 @@ export const heatQueryOptions = (filters: HeatFilters | undefined) => {
         }
       : skipToken,
     placeholderData: keepPreviousData,
-    staleTime: 60_000,
+    staleTime: HEAT_CACHE_MS,
     structuralSharing: false,
   })
 }

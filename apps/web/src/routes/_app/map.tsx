@@ -22,6 +22,7 @@ const VIEWS = ['live', 'timeline', 'heat'] as const
 const ALL = 'all'
 // milliseconds, as far as a Date goes
 const Moment = z.int().min(0).max(8e15).optional().catch(undefined)
+const Day = z.iso.date().optional().catch(undefined)
 
 const MapPage = (): JSX.Element => {
   const search = Route.useSearch()
@@ -106,6 +107,8 @@ const MapPage = (): JSX.Element => {
                   serverId: all ? undefined : server.id,
                   kind,
                   range,
+                  start: search.start,
+                  end: search.end,
                   steamId,
                   hideStays: search.stays
                     ? search.stays === 'hide'
@@ -167,6 +170,8 @@ export const Route = createFileRoute('/_app/map')({
     view: z.enum(VIEWS).default('live').catch('live'),
     kind: z.enum(HEAT_KINDS).default('deaths').catch('deaths'),
     range: z.enum(HEAT_RANGES).default('24h').catch('24h'),
+    start: Day,
+    end: Day,
     player: z.string().optional().catch(undefined),
     stays: z.enum(['show', 'hide']).optional().catch(undefined),
     by: z.enum(DEATH_BY).optional().catch(undefined),

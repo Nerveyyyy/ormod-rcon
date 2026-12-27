@@ -54,6 +54,13 @@ export const toLocalInput = (time: string | number): string => {
   return new Date(date.getTime() - offset).toISOString().slice(0, 16)
 }
 
+// the local "2026-12-14", that many days on
+export const localDay = (time: string | number, add = 0): string => {
+  const date = new Date(time)
+  date.setDate(date.getDate() + add)
+  return toLocalInput(date.getTime()).slice(0, 10)
+}
+
 // "4h 48m", "12m", "3d 2h"
 export const duration = (ms: number): string => {
   const total = Math.max(0, Math.floor(ms / MINUTE))

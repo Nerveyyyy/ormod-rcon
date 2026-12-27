@@ -17,7 +17,7 @@ export const HEAT_KINDS = [
   'visitors',
   'time',
 ] as const satisfies HeatKind[]
-export const HEAT_RANGES = ['1h', '6h', '24h', '7d'] as const
+export const HEAT_RANGES = ['1h', '6h', '24h', '7d', '30d'] as const
 export type HeatRange = (typeof HEAT_RANGES)[number]
 
 // pixels of the picture along one square

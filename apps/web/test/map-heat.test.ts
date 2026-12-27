@@ -8,6 +8,7 @@ import {
   openHeat,
   reasonLines,
 } from '@/features/map/heat'
+import { heatSpan } from '@/features/map/queries'
 
 const COLS = 40
 const CELL = 20
@@ -195,5 +196,39 @@ describe('reasonLines', () => {
       ]
     )
     expect(reasonLines(heat, 5, 15, 'world')).toEqual(['1 Fall'])
+  })
+})
+
+const at = (local: string): number => {
+  return new Date(local).getTime()
+}
+const preset = { range: '30d', start: undefined, end: undefined } as const
+const NOW = at('2026-12-27T15:03:20')
+
+describe('heatSpan', () => {
+  it('rounds a preset down to 5 minutes', () => {
+    const span = heatSpan(preset, NOW)
+    expect(span.to).toBe(at('2026-12-27T15:00'))
+    expect(span.to - span.from).toBe(30 * 24 * 3_600_000)
+    expect(heatSpan(preset, NOW + 60_000)).toEqual(span)
+  })
+
+  it('takes local days, the last one whole', () => {
+    expect(
+      heatSpan({ ...preset, start: '2026-12-01', end: '2026-12-07' }, NOW)
+    ).toEqual({ from: at('2026-12-01T00:00'), to: at('2026-12-08T00:00') })
+  })
+
+  it('stops at now when the range ends today', () => {
+    expect(
+      heatSpan({ ...preset, start: '2026-12-27', end: '2026-12-27' }, NOW)
+    ).toEqual({ from: at('2026-12-27T00:00'), to: at('2026-12-27T15:00') })
+  })
+
+  it('is not empty in the first minutes of a day', () => {
+    const now = at('2026-12-27T00:02')
+    expect(
+      heatSpan({ ...preset, start: '2026-12-27', end: '2026-12-27' }, now)
+    ).toEqual({ from: at('2026-12-27T00:00'), to: now })
   })
 })

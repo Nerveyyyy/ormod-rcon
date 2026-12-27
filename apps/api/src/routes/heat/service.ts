@@ -92,7 +92,8 @@ const CELL_OF = sql.raw(
 const findWorld = async (
   db: DbClient,
   organizationId: string,
-  serverIds: string[] | null
+  serverIds: string[] | null,
+  to: Date
 ): Promise<Pick<Span, 'seed' | 'serverIds'>> => {
   const rows = await db
     .selectDistinctOn([server.id], {
@@ -101,7 +102,10 @@ const findWorld = async (
       wipedAt: serverWorld.wipedAt,
     })
     .from(server)
-    .leftJoin(serverWorld, eq(serverWorld.serverId, server.id))
+    .leftJoin(
+      serverWorld,
+      and(eq(serverWorld.serverId, server.id), lte(serverWorld.wipedAt, to))
+    )
     .where(
       and(
         eq(server.organizationId, organizationId),
@@ -479,7 +483,10 @@ const COUNTERS = {
   time: addTime,
 }
 
-export const getHeat: Handler<typeof getHeatSchema> = async (request) => {
+export const getHeat: Handler<typeof getHeatSchema> = async (
+  request,
+  reply
+) => {
   const { db } = request.server
   const { organizationId, grants } = request.member
   const { kind, serverId, from, to, steamId, longestStays, by } = request.query
@@ -493,7 +500,8 @@ export const getHeat: Handler<typeof getHeatSchema> = async (request) => {
   const { seed, serverIds } = await findWorld(
     db,
     organizationId,
-    serverId ? [serverId] : serversWhere(grants, { server: ['read'] })
+    serverId ? [serverId] : serversWhere(grants, { server: ['read'] }),
+    new Date(to)
   )
   const plots = await loadPlots(db, organizationId, seed)
   const plotOf = plotPerCell(plots)
@@ -542,5 +550,7 @@ export const getHeat: Handler<typeof getHeatSchema> = async (request) => {
         return { x, z, value, stay: stay ?? null }
       }),
   }
+  // set only now, so an error answer is not cached
+  reply.header('cache-control', 'private, max-age=300').header('vary', 'cookie')
   return response
 }

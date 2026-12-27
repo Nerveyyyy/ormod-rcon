@@ -30,9 +30,9 @@ export const HeatQuery = z
   })
   .refine(
     ({ from, to }) => {
-      return to > from && to - from <= 7 * DAY_MS
+      return to > from && to - from <= 31 * DAY_MS
     },
-    { message: 'the span must be positive and at most 7 days' }
+    { message: 'the span must be positive and at most 31 days' }
   )
 
 const Reason = z.object({
