@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.29.0
-FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS base
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 ENV TURBO_TELEMETRY_DISABLED=1
@@ -38,7 +38,7 @@ RUN --mount=type=cache,id=turbo,target=/app/.turbo \
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
   pnpm --filter @ormod/api deploy --prod --no-optional /prod/api
 
-FROM node:26-alpine@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS runner
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS runner
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
 ENV PATH="/app/node_modules/.bin:$PATH"
